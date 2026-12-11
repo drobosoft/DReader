@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Zmenšení na 80 % a vycentrování v rámci zóny 108x108 dp -->
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="10.8"
+        android:translateY="10.8">
+
+        <!-- Základní tělo otevřené knihy -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:strokeColor="#1C1B1F"
+            android:strokeWidth="3.5"
+            android:strokeLineJoin="round"
+            android:strokeLineCap="round"
+            android:pathData="M 18,34 Q 38,28 54,36 Q 70,28 90,34 L 90,78 Q 70,72 54,80 Q 38,72 18,78 Z" />
+
+        <!-- Hřbet knihy -->
+        <path
+            android:strokeColor="#1C1B1F"
+            android:strokeWidth="3.5"
+            android:strokeLineCap="round"
+            android:pathData="M 54,36 V 80" />
+
+        <!-- Záložka (Bookmark) -->
+        <path
+            android:fillColor="#1C1B1F"
+            android:pathData="M 40,28 H 50 V 52 L 45,47 L 40,52 Z" />
+
+        <!-- Řádky textu na levé stránce -->
+        <path
+            android:strokeColor="#1C1B1F"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M 27,48 H 44 M 27,56 H 44 M 27,64 H 38" />
+
+        <!-- Stylizované písmeno 'D' na pravé stránce -->
+        <path
+            android:fillColor="#1C1B1F"
+            android:pathData="M 64,46 H 72 C 79,46 83,50 83,57 C 83,64 79,68 72,68 H 64 Z M 69,51 V 63 H 72 C 76,63 78,61 78,57 C 78,53 76,51 72,51 Z" />
+    </group>
+
+</vector>
