@@ -4,8 +4,11 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.os.Build
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -50,7 +53,7 @@ internal class BooxyCredentialStore(context: Context) {
         val data = cipher.iv + cipher.doFinal(json.toByteArray(Charsets.UTF_8))
         val temporary = File(file.parentFile, "${file.name}.tmp")
         temporary.writeText(Base64.encodeToString(data, Base64.NO_WRAP), Charsets.UTF_8)
-        check(temporary.renameTo(file)) { "Nepodařilo se bezpečně uložit účet Booxy." }
+        replaceFileAtomically(temporary, file)
     }
 
     @Synchronized
@@ -77,6 +80,35 @@ internal class BooxyCredentialStore(context: Context) {
                 .build(),
         )
         return generator.generateKey()
+    }
+
+    private fun replaceFileAtomically(source: File, target: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                Files.move(
+                    source.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+                return
+            } catch (_: Exception) {
+                Files.move(
+                    source.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+                return
+            }
+        }
+        if (target.exists() && !target.delete()) {
+            throw IllegalStateException(
+                "Nepodařilo se nahradit uložený účet Booxy."
+            )
+        }
+        check(source.renameTo(target)) {
+            "Nepodařilo se bezpečně uložit účet Booxy."
+        }
     }
 
     private companion object {

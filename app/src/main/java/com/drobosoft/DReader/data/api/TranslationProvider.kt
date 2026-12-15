@@ -1,5 +1,6 @@
 package com.drobosoft.DReader.data.api
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -17,7 +18,6 @@ import org.jsoup.Jsoup
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 interface TranslationProvider {
     suspend fun translate(
@@ -46,14 +46,8 @@ sealed class ProviderFailure(message: String) : Exception(message) {
     class Unknown(message: String = "Unknown translation error") : ProviderFailure(message)
 }
 
-private val googleTranslateHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-    OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
-}
+private val googleTranslateHttpClient: OkHttpClient
+    get() = HttpClientProvider.googleTranslateClient
 
 internal suspend fun <T> retryRateLimitedWithFallback(
     providerCount: Int,
@@ -182,22 +176,11 @@ class CustomAiTranslationProvider(
         client.translateBatch(apiKey, texts, sourceLanguage, targetLanguage, model, temperature, reasoningEffort ?: this.reasoningEffort)
 }
 
-private val deepLHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-    OkHttpClient.Builder()
-        .connectionSpecs(listOf(okhttp3.ConnectionSpec.MODERN_TLS))
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
-        .build()
-}
+private val deepLHttpClient: OkHttpClient
+    get() = HttpClientProvider.modernTlsClient
 
-private val wiktionaryHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-    OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build()
-}
+private val wiktionaryHttpClient: OkHttpClient
+    get() = HttpClientProvider.wiktionaryClient
 
 class DeepLOneshotProvider(
     private val proToken: String? = null,
@@ -339,8 +322,8 @@ class DeepLOneshotProvider(
 
     private fun getDeeplIosVersion(): String {
         val now = System.currentTimeMillis()
-        if (cachedVersion != null && (now - versionFetchedAt) < VERSION_CACHE_TTL_MS) {
-            return cachedVersion!!
+        if ((now - versionFetchedAt) < VERSION_CACHE_TTL_MS) {
+            cachedVersion?.let { return it }
         }
         try {
             val request = Request.Builder().url(APP_STORE_LOOKUP_URL).get().build()
@@ -358,7 +341,9 @@ class DeepLOneshotProvider(
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w("TranslationProvider", "Failed to fetch DeepL/provider version", e)
+        }
 
         return cachedVersion ?: FALLBACK_IOS_APP_VERSION
     }

@@ -6,28 +6,56 @@ import org.json.JSONObject
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.io.IOException
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
-class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiCompatibleApi? = null) {
-    private var _service: OpenAiCompatibleApi? = api
+class OpenAiCompatibleClient(
+    customUrl: String? = null,
+    private val injectedApi: OpenAiCompatibleApi? = null,
+    private val httpClient: OkHttpClient = HttpClientProvider.openAiClient,
+) {
+    private val currentUrl = AtomicReference(
+        normalizeBaseUrl(customUrl ?: DEFAULT_BASE_URL)
+    )
+    private val servicesByUrl =
+        ConcurrentHashMap<String, OpenAiCompatibleApi>()
+    private val moshiConverterFactory = MoshiConverterFactory.create()
 
-    private val service: OpenAiCompatibleApi
-        get() {
-            if (_service != null) return _service!!
-            val client = OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
-                .callTimeout(90, TimeUnit.SECONDS).build()
-            val url = customUrl ?: "https://api.groq.com/openai/v1/"
-            _service = Retrofit.Builder().baseUrl(url).client(client)
-                .addConverterFactory(MoshiConverterFactory.create()).build().create(OpenAiCompatibleApi::class.java)
-            return _service!!
+    private fun serviceFor(baseUrl: String?): OpenAiCompatibleApi {
+        injectedApi?.let { return it }
+        val resolved =
+            if (baseUrl.isNullOrBlank()) currentUrl.get() else normalizeBaseUrl(baseUrl)
+        return servicesByUrl.computeIfAbsent(resolved) { url ->
+            Retrofit.Builder()
+                .baseUrl(url)
+                .client(httpClient)
+                .addConverterFactory(moshiConverterFactory)
+                .build()
+                .create(OpenAiCompatibleApi::class.java)
         }
+    }
 
     fun updateUrl(url: String) {
-        if (customUrl != url) {
-            customUrl = url
-            _service = null
+        currentUrl.set(normalizeBaseUrl(url))
+    }
+
+    private fun normalizeBaseUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return DEFAULT_BASE_URL
+        val withTrailingSlash =
+            if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+        require(
+            withTrailingSlash.startsWith("https://") ||
+                withTrailingSlash.startsWith("http://")
+        ) {
+            "Invalid AI base URL: $rawUrl"
         }
+        return withTrailingSlash
+    }
+
+    private companion object {
+        const val DEFAULT_BASE_URL =
+            "https://api.groq.com/openai/v1/"
     }
 
     suspend fun translateParagraph(
@@ -77,70 +105,70 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
         targetLanguage: String,
         model: String = "openai/gpt-oss-120b",
         temperature: Float = 0.2f,
-        reasoningEffort: String? = null
+        reasoningEffort: String? = null,
+        baseUrl: String? = null,
     ): String {
         val prompt = """
             TASK: Process the following text selection found in a book.
-            Selected Text: '$term'
-            Surrounding Context: $context
+            Selected Text: "$term"
+            Surrounding Context: "$context"
             Source Language: $sourceLanguage
             Target Language: $targetLanguage
 
             RULES BASED ON INPUT TYPE:
-            1. SINGLE WORD OR 2-WORD NOUN WITH ARTICLE (e.g., "apple", "das Pferd", "the home", "le chat"):
-               - "translation": Direct translation to $targetLanguage.
-               - "pronunciationIpa": IPA transcription of the selected word or short expression in $sourceLanguage, enclosed in /slashes/. Use "" if uncertain or unavailable.
-               - "lemma": Base/dictionary form in $sourceLanguage.
-               - "grammar": Grammatical info in $targetLanguage (part of speech, gender, case, etc.).
-               - "explanation": Brief contextual explanation/meaning in $targetLanguage.
-               - "wordBreakdown": Empty array [].
-               - "alternatives": Array of alternative translations/synonyms in $targetLanguage.
-               - "examples": Array of 2 short example sentences with "original" and "translated".
+            1. SINGLE WORD OR 2-WORD NOUN WITH ARTICLE (e.g., "apple", "das Pferd", "lief"):
+               - inputType: "WORD"
+               - translation: Direct contextual translation to $targetLanguage, matching the exact meaning in Surrounding Context.
+               - pronunciationIpa: IPA transcription in $sourceLanguage enclosed in slashes, or "" if uncertain.
+               - lemma: Base/dictionary form in $sourceLanguage (with article for German nouns, e.g., "das Pferd").
+               - grammar: Concise grammatical info in $targetLanguage (part of speech, gender, case/tense in this sentence).
+               - explanation: Brief contextual explanation/nuance in $targetLanguage (1-2 sentences).
+               - wordBreakdown: []
+               - alternatives: Up to 4 alternative translations/synonyms in $targetLanguage.
+               - examples: 2 short example sentences with "original" and "translated".
 
-            2. MULTI-WORD PHRASE / SINGLE SENTENCE SELECTION (Multiple words, 1 sentence or less):
-               - "translation": Translation of the whole selected phrase/sentence to $targetLanguage.
-               - "pronunciationIpa": "".
-               - "lemma": Base form of key phrase components or main verb if relevant, otherwise "".
-               - "grammar": Grammatical breakdown/explanation of the phrase structure or idioms in $targetLanguage.
-               - "explanation": Brief explanation of the overall phrase/sentence meaning in $targetLanguage.
-               - "wordBreakdown": Array of objects explaining EACH significant word in the phrase: {"word": "...", "translation": "..."}.
-               - "alternatives": Array of alternative phrasing in $targetLanguage if applicable, otherwise [].
-               - "examples": ALWAYS empty array []. Do NOT include examples for phrases or sentences.
+            2. MULTI-WORD PHRASE, IDIOM, OR SHORT SENTENCE:
+               - inputType: "PHRASE"
+               - translation: Natural idiomatic translation of the whole selection to $targetLanguage.
+               - pronunciationIpa: ""
+               - lemma: ""
+               - grammar: Short label in $targetLanguage (e.g., "idiom", "ustálené spojení", "fráze").
+               - explanation: Brief explanation of figurative/contextual meaning in $targetLanguage.
+               - wordBreakdown: Array of objects {"word": "...", "translation": "..."} for key words.
+               - alternatives: Up to 3 alternative phrasing translations in $targetLanguage.
+               - examples: 1-2 short example sentences with "original" and "translated".
 
-            3. MULTI-SENTENCE SELECTION (More than 1 sentence, containing multiple sentence end marks like . ! ?):
-               - "translation": Direct full translation of the whole selected text to $targetLanguage.
-               - "pronunciationIpa": "".
-               - "lemma": "".
-               - "grammar": "".
-               - "explanation": "".
-               - "wordBreakdown": [].
-               - "alternatives": [].
-               - "examples": [].
+            3. PROPER NOUN, FOREIGN EXPRESSION, HISTORICAL/GEOGRAPHICAL/TECHNICAL CONCEPT (e.g., "Am Rio de la Plata", "Sendador", Latin/archaic terms):
+               - inputType: "CONCEPT"
+               - translation: Natural name/equivalent in $targetLanguage (or original if untranslatable).
+               - pronunciationIpa: IPA transcription if helpful, otherwise "".
+               - lemma: Canonical name/origin language (e.g., "španělština" or "latina").
+               - grammar: Short category in $targetLanguage (e.g., "zeměpisný název", "historický pojem", "cizí výraz").
+               - explanation: Concise encyclopedic and contextual explanation in $targetLanguage (2-3 sentences).
+               - wordBreakdown: Optional literal breakdown if it's a foreign phrase, otherwise [].
+               - alternatives: []
+               - examples: []
 
-            OUTPUT INSTRUCTIONS:
-            - Return ONLY a valid JSON object. No markdown blocks or meta-talk.
-            JSON format:
-            {
-              "translation": "...",
-              "pronunciationIpa": "/.../",
-              "lemma": "...",
-              "grammar": "...",
-              "explanation": "...",
-              "wordBreakdown": [
-                {"word": "...", "translation": "..."}
-              ],
-              "alternatives": ["..."],
-              "examples": [
-                {"original": "...", "translated": "..."}
-              ]
-            }
+            OUTPUT FORMAT:
+            Return ONLY a valid JSON object with keys:
+            "inputType", "translation", "pronunciationIpa", "lemma", "grammar", "explanation", "wordBreakdown", "alternatives", "examples".
+            Do not include markdown or meta-commentary.
         """.trimIndent()
         
-        val response = fetchCompletion(apiKey, prompt, model, temperature, reasoningEffort, true)
+        val response =
+            fetchCompletion(apiKey, prompt, model, temperature, reasoningEffort, true, baseUrl)
         return response
     }
 
-    private suspend fun fetchCompletion(apiKey: String, prompt: String, model: String, temperature: Float, reasoning: String?, json: Boolean = false): String {
+    private suspend fun fetchCompletion(
+        apiKey: String,
+        prompt: String,
+        model: String,
+        temperature: Float,
+        reasoning: String?,
+        json: Boolean = false,
+        baseUrl: String? = null,
+    ): String {
         if (apiKey.isBlank()) throw TranslationFailure.Configuration()
         
         val systemMessage = """
@@ -156,7 +184,7 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
         ), if (json) ChatCompletionResponseFormat("json_object") else null, temperature.toDouble(), reasoning)
         
         try {
-            val response = service.getCompletion("Bearer $apiKey", request)
+            val response = serviceFor(baseUrl).getCompletion("Bearer $apiKey", request)
             if (response.isSuccessful) {
                 val content = response.body()?.choices?.firstOrNull()?.message?.content?.trim()
                 if (content.isNullOrBlank()) {

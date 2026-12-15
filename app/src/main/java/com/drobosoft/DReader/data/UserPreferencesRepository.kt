@@ -20,12 +20,12 @@ data class CustomAiProvider(
     val model: String = "openai/gpt-oss-120b",
     val apiKey: String = ""
 ) {
-    fun toJSON(): JSONObject = JSONObject().apply {
+    fun toJSON(includeApiKey: Boolean = false): JSONObject = JSONObject().apply {
         put("id", id)
         put("name", name)
         put("url", url)
         put("model", model)
-        put("apiKey", apiKey)
+        if (includeApiKey) put("apiKey", apiKey)
     }
 
     companion object {
@@ -143,7 +143,10 @@ data class UserSettings(
         }
 }
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository(
+    private val context: Context,
+    private val apiKeyStore: ApiKeyStore = ApiKeySecretStore(context),
+) {
 
     private object Keys {
         val LAST_BOOK_URI = stringPreferencesKey("last_book_uri")
@@ -202,14 +205,56 @@ class UserPreferencesRepository(private val context: Context) {
         val PDF_CROP_RIGHT_PCT = floatPreferencesKey("pdf_crop_right_pct")
     }
 
-    val userSettings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+    private fun parseProvidersWithSecrets(prefs: Preferences): List<CustomAiProvider> {
         val providersJson = prefs[Keys.CUSTOM_AI_PROVIDERS] ?: "[]"
-        val providers = try {
+        val storedKeys = apiKeyStore.readAll()
+        val parsed = try {
             val arr = JSONArray(providersJson)
-            List(arr.length()) { i -> CustomAiProvider.fromJSON(arr.getJSONObject(i)) }
-        } catch (e: Exception) {
-            emptyList<CustomAiProvider>()
+            List(arr.length()) { i ->
+                CustomAiProvider.fromJSON(arr.getJSONObject(i))
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
+        return parsed.map { provider ->
+            val resolvedKey =
+                storedKeys[provider.id]?.takeIf { it.isNotBlank() }
+                    ?: provider.apiKey
+            provider.copy(apiKey = resolvedKey)
+        }
+    }
+
+    suspend fun migratePlaintextApiKeysIfNeeded() {
+        context.dataStore.edit { prefs ->
+            val providersJson =
+                prefs[Keys.CUSTOM_AI_PROVIDERS] ?: return@edit
+            val parsed = try {
+                val arr = JSONArray(providersJson)
+                List(arr.length()) { i ->
+                    CustomAiProvider.fromJSON(arr.getJSONObject(i))
+                }
+            } catch (_: Exception) {
+                return@edit
+            }
+            val legacyKeys = parsed
+                .filter { it.apiKey.isNotBlank() }
+                .associate { it.id to it.apiKey }
+            if (legacyKeys.isEmpty()) return@edit
+
+            val merged = apiKeyStore.readAll().toMutableMap()
+            merged.putAll(legacyKeys)
+            apiKeyStore.writeAll(merged)
+
+            val sanitized = JSONArray()
+            parsed.forEach {
+                sanitized.put(it.toJSON(includeApiKey = false))
+            }
+            prefs[Keys.CUSTOM_AI_PROVIDERS] = sanitized.toString()
+        }
+    }
+
+    val userSettings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+        val providers = parseProvidersWithSecrets(prefs)
 
         UserSettings(
             fontSize = prefs[Keys.FONT_SIZE] ?: 20,
@@ -266,13 +311,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun updateSettings(update: (UserSettings) -> UserSettings) {
         context.dataStore.edit { prefs ->
-            val providersJson = prefs[Keys.CUSTOM_AI_PROVIDERS] ?: "[]"
-            val providers = try {
-                val arr = JSONArray(providersJson)
-                List(arr.length()) { i -> CustomAiProvider.fromJSON(arr.getJSONObject(i)) }
-            } catch (e: Exception) {
-                emptyList<CustomAiProvider>()
-            }
+            val providers = parseProvidersWithSecrets(prefs)
 
             val current = UserSettings(
                 fontSize = prefs[Keys.FONT_SIZE] ?: 20,
@@ -364,8 +403,16 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.REFRESH_MODE] = updated.refreshMode
             prefs[Keys.FULL_REFRESH_INTERVAL] = updated.fullRefreshInterval
 
+            apiKeyStore.writeAll(
+                updated.customAiProviders
+                    .filter { it.apiKey.isNotBlank() }
+                    .associate { it.id to it.apiKey }
+            )
+
             val updatedProvidersArr = JSONArray()
-            updated.customAiProviders.forEach { updatedProvidersArr.put(it.toJSON()) }
+            updated.customAiProviders.forEach {
+                updatedProvidersArr.put(it.toJSON(includeApiKey = false))
+            }
             prefs[Keys.CUSTOM_AI_PROVIDERS] = updatedProvidersArr.toString()
             prefs[Keys.ACTIVE_CUSTOM_AI_PROVIDER_ID] = updated.activeCustomAiProviderId ?: ""
             prefs[Keys.TRANSLATION_PROVIDER_ORDER] = JSONArray(updated.translationProviderOrder).toString()

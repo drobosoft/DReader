@@ -1,34 +1,25 @@
 package com.drobosoft.DReader.ui.reader
 
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import android.view.View
 import android.webkit.WebView
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.drobosoft.DReader.data.ReaderRepository
 import com.drobosoft.DReader.data.BookTranslationSettings
+import com.drobosoft.DReader.data.OnyxMetadataSync
+import com.drobosoft.DReader.data.ReaderRepository
 import com.drobosoft.DReader.data.UserPreferencesRepository
 import com.drobosoft.DReader.data.UserSettings
-import com.drobosoft.DReader.data.resolveBookTranslationSettings
-import com.drobosoft.DReader.data.OnyxMetadataSync
-import com.drobosoft.DReader.data.OnyxPagePosition
 import com.drobosoft.DReader.data.api.OpenAiCompatibleClient
-import com.drobosoft.DReader.data.api.formatCleanErrorMessage
 import com.drobosoft.DReader.data.db.TranslationDatabase
-import android.content.Context
-import android.graphics.Bitmap
-import com.drobosoft.DReader.reader.pdf.PdfBook
-import com.drobosoft.DReader.reader.pdf.PdfEngine
-import com.drobosoft.DReader.reader.pdf.PdfInternalLink
-import com.drobosoft.DReader.reader.pdf.PdfOutlineEntry
 import com.drobosoft.DReader.reader.pdf.PdfSettings
 import com.drobosoft.DReader.reader.epub.ChapterPageInfo
 import com.drobosoft.DReader.reader.epub.EpubBook
 import com.drobosoft.DReader.reader.epub.EpubEngine
 import com.drobosoft.DReader.reader.epub.EpubTarget
 import com.drobosoft.DReader.reader.epub.RenderedChapter
+import com.drobosoft.DReader.data.resolveBookTranslationSettings
 import com.drobosoft.DReader.ui.utils.EInkManager
 import com.drobosoft.DReader.ui.utils.RefreshMode
 import com.drobosoft.DReader.ui.utils.readerLifecycleDebug
@@ -38,101 +29,16 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import org.jsoup.Jsoup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import com.drobosoft.DReader.data.api.CronetManager
-import com.drobosoft.DReader.data.api.CustomAiTranslationProvider
-import com.drobosoft.DReader.data.api.DeepLOneshotProvider
-import com.drobosoft.DReader.data.api.GoogleTranslateProvider
-import com.drobosoft.DReader.data.api.LemmaResolver
-import com.drobosoft.DReader.data.api.MockTranslateProvider
-import com.drobosoft.DReader.data.api.TranslationProvider
-import com.drobosoft.DReader.data.api.WiktionaryProvider
-import com.drobosoft.DReader.data.api.ProviderFailure
-import com.drobosoft.DReader.data.api.TranslationFailure
-import com.drobosoft.DReader.data.api.retryRateLimitedWithFallback
-import com.drobosoft.DReader.data.api.retryInvalidAiResponseOnce
-import com.drobosoft.DReader.data.api.TranslationTextCleaner
-import com.drobosoft.DReader.data.db.CachedTranslation
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import org.json.JSONArray
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.io.File
 import java.io.IOException
-import java.util.Collections
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.roundToInt
-
-private const val MAX_READING_HISTORY_SIZE = 50
-
-data class BookProgress(
-    val currentChapterPage: Int,
-    val totalChapterPages: Int,
-    val totalProgression: Double,
-    val chapterMarkers: List<Float>,
-    val chapterWeights: List<Double>,
-    val estimatedCurrentBookPage: Int,
-    val estimatedTotalBookPages: Int
-)
-
-private data class ReadingHistoryEntry(
-    val chapterIndex: Int,
-    val scrollFraction: Float,
-    val paragraphIndex: Int? = null,
-    val paragraphPageOffset: Int = 0,
-    val paragraphProgress: Float? = null,
-    val pdfPage: Int? = null,
-    val segmentIndex: Int = 0,
-)
-
-internal fun failedTranslationIdsForRetry(clickedDomId: String, failedDomIds: Set<String>): List<String> =
-    if (clickedDomId in failedDomIds) failedDomIds.toList() else listOf(clickedDomId)
-
-sealed class ReaderState {
-    object Idle : ReaderState()
-    object Loading : ReaderState()
-    data class Success(
-        val book: EpubBook,
-        val currentChapterIndex: Int,
-        val currentSegmentIndex: Int = 0,
-        val currentChapter: RenderedChapter,
-        val initialScrollFraction: Float,
-        val pageInfo: ChapterPageInfo = ChapterPageInfo(1, 1),
-        val requestPage: Int? = null,
-        val pageRequestId: Long = 0L,
-        val initialParagraphIndex: Int? = null,
-        val initialParagraphPageOffset: Int = 0,
-        val initialParagraphProgress: Float? = null,
-        val positionRequestId: Long = 0L,
-        val bookProgress: BookProgress =
-            BookProgress(
-                currentChapterPage = 1,
-                totalChapterPages = 1,
-                totalProgression = 0.0,
-                chapterMarkers = emptyList(),
-                chapterWeights = emptyList(),
-                estimatedCurrentBookPage = 1,
-                estimatedTotalBookPages = 1
-            ),
-        val isPaginationStable: Boolean = false
-    ) : ReaderState()
-    data class PdfSuccess(
-        val pdfBook: PdfBook,
-        val currentPage: Int,
-        val totalPages: Int,
-        val pdfSettings: PdfSettings,
-        val currentBitmap: Bitmap? = null,
-        val outline: List<PdfOutlineEntry> = emptyList(),
-        val internalLinks: List<PdfInternalLink> = emptyList(),
-        val isRendering: Boolean = false,
-        val renderError: String? = null,
-    ) : ReaderState()
-    data class Error(val message: String) : ReaderState()
-}
 
 @OptIn(FlowPreview::class)
 class ReaderViewModel(
@@ -144,14 +50,22 @@ class ReaderViewModel(
 ) : ViewModel() {
 
     private val onyxMetadataSync = OnyxMetadataSync(readerRepository.context)
-    private val lemmaResolverLazy = lazy { LemmaResolver(readerRepository.context) }
-    private val lemmaResolver get() = lemmaResolverLazy.value
-
+    private val historyTracker = ReadingHistoryTracker()
+    private val pdfController = PdfReaderController(
+        scope = viewModelScope,
+        readerRepository = readerRepository,
+        userPrefs = userPrefs,
+        onyxMetadataSync = onyxMetadataSync,
+        currentState = { _state.value },
+        updateState = { _state.value = it },
+        isActiveSession = { openGeneration, uri ->
+            openGeneration == bookOpenGeneration && currentBookUri == uri
+        },
+        onBookmarksLoaded = { _bookmarks.value = it },
+    )
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Idle)
     val state: StateFlow<ReaderState> = _state.asStateFlow()
-    private val _canGoBackToPreviousPosition = MutableStateFlow(false)
-    val canGoBackToPreviousPosition: StateFlow<Boolean> = _canGoBackToPreviousPosition.asStateFlow()
-    private val readingHistory = ArrayDeque<ReadingHistoryEntry>()
+    val canGoBackToPreviousPosition: StateFlow<Boolean> = historyTracker.canGoBack
 
     val settings: StateFlow<UserSettings> = userPrefs.userSettings
         .stateIn(
@@ -160,42 +74,48 @@ class ReaderViewModel(
             initialValue = UserSettings()
         )
 
-    val translationDiagnostics = MutableStateFlow(TranslationDiagnostics())
     val rescanRequest = MutableSharedFlow<Unit>()
     val clearTranslationsRequest = MutableSharedFlow<Unit>()
     val resetParagraphRequest = MutableSharedFlow<String>()
-    
-    private val inFlightDomIds = Collections.synchronizedSet(mutableSetOf<String>())
-    private val failedTranslationDomIds = Collections.synchronizedSet(mutableSetOf<String>())
-    private val aiRequestMutex = Mutex()
-    private var lastAiRequestStartedAtMs = 0L
-    private var currentEpoch: String? = null
     private var lastChapterLoadTime: Long = 0
     @Volatile private var bookOpenGeneration = 0L
     private var chapterLoadGeneration = 0L
     private val chapterPageCounts = mutableMapOf<Int, Int>()
     private var pendingScrollFraction: Float? = null
-    private var estimatedCharsPerPage: Double? = null
+    private var ignoreNextReflowAnchorUpdate = false
     private var pendingPageRequest: Int? = null
     private var nextPageRequestId = 0L
     private var pendingPageRequestId: Long? = null
     private var currentReadingAnchorIndex: Int? = null
     private var currentReadingAnchorPageOffset: Int = 0
     private var currentReadingAnchorProgress: Float? = null
-    @Volatile private var bookSearchGeneration = 0L
-    private var bookSearchJob: Job? = null
+    private var positionSaveJob: Job? = null
 
-    private val _termExplanation = MutableStateFlow<TermExplanation?>(null)
-    val termExplanation: StateFlow<TermExplanation?> = _termExplanation.asStateFlow()
+    private val translationCoordinator = ReaderTranslationCoordinator(
+        context = readerRepository.context,
+        scope = viewModelScope,
+        database = database,
+        aiClient = aiClient,
+        currentSettings = { settings.value },
+        currentBookLanguage = { currentBook?.language },
+        currentChapterTitle = {
+            (_state.value as? ReaderState.Success)?.currentChapter?.title.orEmpty()
+        },
+        rescanRequest = rescanRequest,
+        clearTranslationsRequest = clearTranslationsRequest,
+        resetParagraphRequest = resetParagraphRequest,
+    )
 
-    private val _isExplainingTerm = MutableStateFlow(false)
-    val isExplainingTerm: StateFlow<Boolean> = _isExplainingTerm.asStateFlow()
-
-    private val _explanationError = MutableStateFlow<String?>(null)
-    val explanationError: StateFlow<String?> = _explanationError.asStateFlow()
-
-    private val _selectedText = MutableStateFlow("")
-    val selectedText: StateFlow<String> = _selectedText.asStateFlow()
+    val translationDiagnostics: StateFlow<TranslationDiagnostics> =
+        translationCoordinator.translationDiagnostics
+    val termExplanation: StateFlow<TermExplanation?> =
+        translationCoordinator.termExplanation
+    val isExplainingTerm: StateFlow<Boolean> =
+        translationCoordinator.isExplainingTerm
+    val explanationError: StateFlow<String?> =
+        translationCoordinator.explanationError
+    val selectedText: StateFlow<String> =
+        translationCoordinator.selectedText
 
     fun toggleTranslations() {
         updateSettings {
@@ -214,8 +134,7 @@ class ReaderViewModel(
     init {
         viewModelScope.launch {
             clearTranslationsRequest.collect {
-                inFlightDomIds.clear()
-                failedTranslationDomIds.clear()
+                translationCoordinator.clearTrackedParagraphs()
             }
         }
         
@@ -256,7 +175,7 @@ class ReaderViewModel(
                 .debounce(400)
                 .collectLatest { 
                     val s = _state.value as? ReaderState.Success ?: return@collectLatest
-                    estimatedCharsPerPage = null
+                    chapterPageCounts.clear()
                     loadChapter(
                         index = s.currentChapterIndex,
                         segmentIndex = s.currentSegmentIndex,
@@ -269,8 +188,7 @@ class ReaderViewModel(
     }
 
     fun progressToFraction(info: ChapterPageInfo): Float {
-        if (info.totalPages <= 1) return 0f
-        return (info.currentPage - 1).toFloat() / (info.totalPages - 1).toFloat().coerceAtLeast(1f)
+        return BookProgressCalculator.progressToFraction(info)
     }
 
     private val _isMenuOpen = MutableStateFlow(false)
@@ -299,14 +217,10 @@ class ReaderViewModel(
     fun openTranslationSettings() = openSettingsSection(SettingsSection.Translation)
     fun closeTranslationSettings() = closeSettings()
 
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    private val _searchResults = MutableStateFlow<List<BookSearchResult>>(emptyList())
-    val searchResults: StateFlow<List<BookSearchResult>> = _searchResults.asStateFlow()
-
-    private val _isSearching = MutableStateFlow(false)
-    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+    private val searchEngine = EpubSearchEngine(viewModelScope)
+    val searchQuery: StateFlow<String> = searchEngine.searchQuery
+    val searchResults: StateFlow<List<BookSearchResult>> = searchEngine.searchResults
+    val isSearching: StateFlow<Boolean> = searchEngine.isSearching
 
     private val _activeFootnote = MutableStateFlow<FootnoteData?>(null)
     val activeFootnote: StateFlow<FootnoteData?> = _activeFootnote.asStateFlow()
@@ -342,162 +256,19 @@ class ReaderViewModel(
     private var currentSegmentIndex: Int = 0
     private var currentPageInfo = ChapterPageInfo(1, 1)
 
-    @Volatile private var currentPdfEngine: PdfEngine? = null
-    private var pdfRenderJob: Job? = null
-    private var pdfSettingsUpdateJob: Job? = null
-    @Volatile private var pdfRenderGeneration = 0L
-    private var pdfTargetWidth = 1000
-    private var pdfTargetHeight = 1400
-    private var lastPdfRenderKey: PdfRenderKey? = null
-
-    private data class PdfRenderKey(
-        val uri: String,
-        val pageIndex: Int,
-        val width: Int,
-        val height: Int,
-        val settings: PdfSettings
-    )
-
     override fun onCleared() {
-        if (lemmaResolverLazy.isInitialized()) {
-            lemmaResolverLazy.value.close()
-        }
+        pdfController.close()
+        translationCoordinator.close()
         currentBook?.archive?.close()
         super.onCleared()
-        val engine = currentPdfEngine
-        currentPdfEngine = null
-        val activeRender = pdfRenderJob
-        activeRender?.cancel()
-        pdfSettingsUpdateJob?.cancel()
-        if (activeRender?.isActive == true) {
-            activeRender.invokeOnCompletion { engine?.close() }
-        } else {
-            engine?.close()
-        }
-    }
-
-    private fun isPdfUri(context: Context, uri: Uri): Boolean {
-        val uriStr = uri.toString().lowercase()
-        if (uriStr.endsWith(".pdf") || uriStr.contains(".pdf?")) return true
-        val mime = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
-        return mime != null && mime.equals("application/pdf", ignoreCase = true)
-    }
-
-    private fun openPdfBook(
-        uri: Uri,
-        uriString: String,
-        openGeneration: Long,
-        previousEngine: PdfEngine?,
-        previousRenderJob: Job?
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            var openedEngine: PdfEngine? = null
-            try {
-                previousRenderJob?.join()
-                previousEngine?.close()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val engine = PdfEngine.open(readerRepository.context, uri)
-                openedEngine = engine
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
-                    return@launch
-                }
-                val pdfOutline = engine.readOutline()
-
-                val (storagePath, fileName) = getRealBookPathAndFileName(null, uriString)
-                val savedTitle = userPrefs.getBookTitleOverride(uriString).first()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val pdfBook = PdfBook(uriString, savedTitle ?: fileName, engine.pageCount)
-
-                val globalSettings = settings.value
-                val savedPdfSettings = userPrefs.getPdfSettings(uriString).first()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val pdfSettings = savedPdfSettings ?: PdfSettings(
-                    autoCrop = globalSettings.pdfAutoCrop,
-                    manualCropTopPct = globalSettings.pdfCropTopPct,
-                    manualCropBottomPct = globalSettings.pdfCropBottomPct,
-                    manualCropLeftPct = globalSettings.pdfCropLeftPct,
-                    manualCropRightPct = globalSettings.pdfCropRightPct
-                )
-
-                val persistentUriString = if (uriString.startsWith("content://") && storagePath.isNotBlank() && File(storagePath).isFile) {
-                    Uri.fromFile(File(storagePath)).toString()
-                } else {
-                    uriString
-                }
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                userPrefs.saveLastBookUri(persistentUriString)
-
-                val savedPos = userPrefs.getReadingPosition(uriString).first()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val savedPage = (savedPos?.chapterIndex ?: userPrefs.getLastChapter(uriString).first() ?: 0) + 1
-                val currentPage = savedPage.coerceIn(1, engine.pageCount)
-                val savedBookmarks = userPrefs.getBookmarks(uriString).first()?.let { json ->
-                    val array = JSONArray(json)
-                    List(array.length()) { index -> Bookmark.fromJSON(array.getJSONObject(index)) }
-                }.orEmpty()
-
-                val accepted = withContext(Dispatchers.Main.immediate) {
-                    if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
-                        false
-                    } else {
-                        currentPdfEngine = engine
-                        _bookmarks.value = savedBookmarks
-                        _state.value = ReaderState.PdfSuccess(
-                            pdfBook = pdfBook,
-                            currentPage = currentPage,
-                            totalPages = engine.pageCount,
-                            pdfSettings = pdfSettings,
-                            outline = pdfOutline,
-                            currentBitmap = null
-                        )
-                        true
-                    }
-                }
-                if (!accepted) {
-                    return@launch
-                }
-                openedEngine = null
-
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                onyxMetadataSync.sync(
-                    bookPath = storagePath.ifBlank { uriString },
-                    currentPage = currentPage,
-                    totalPages = engine.pageCount,
-                    fileName = fileName,
-                    bookTitle = fileName
-                )
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (openGeneration == bookOpenGeneration && currentBookUri == uriString) {
-                    Log.e("ReaderLifecycle", "Failed to open PDF: ${e.message}", e)
-                    withContext(Dispatchers.Main.immediate) {
-                        if (openGeneration == bookOpenGeneration && currentBookUri == uriString) {
-                            _state.value = ReaderState.Error("Failed to open PDF: ${e.message}")
-                        }
-                    }
-                }
-            } finally {
-                openedEngine?.close()
-            }
-        }
     }
 
     fun renderPdfPage(width: Int, height: Int) {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
-        if (width <= 0 || height <= 0) return
-        pdfTargetWidth = width
-        pdfTargetHeight = height
-        if (pdfSettingsUpdateJob?.isActive == true) return
-        val key = PdfRenderKey(s.pdfBook.uriString, s.currentPage - 1, width, height, s.pdfSettings)
-        if (lastPdfRenderKey == key && (s.currentBitmap != null || s.isRendering)) return
-        requestPdfRender(s.currentPage, width, height, s.pdfSettings)
+        pdfController.renderPdfPage(width, height)
     }
 
     fun onPdfPageSelected(pageIndex: Int) {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
-        val targetPage = pageIndex.coerceIn(1, s.totalPages)
-        if (targetPage == s.currentPage && s.currentBitmap != null) return
-        requestPdfRender(targetPage, pdfTargetWidth, pdfTargetHeight, s.pdfSettings)
+        pdfController.onPdfPageSelected(pageIndex)
     }
 
     fun onSeekPdfPageSelected(pageIndex: Int) {
@@ -509,108 +280,12 @@ class ReaderViewModel(
     }
 
     fun updatePdfSettings(update: (PdfSettings) -> PdfSettings) {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
-        val newSettings = update(s.pdfSettings)
-        if (newSettings == s.pdfSettings) return
-        _state.value = s.copy(pdfSettings = newSettings, isRendering = true, renderError = null)
-        pdfSettingsUpdateJob?.cancel()
-        pdfSettingsUpdateJob = viewModelScope.launch {
-            delay(250)
-            val current = _state.value as? ReaderState.PdfSuccess ?: return@launch
-            if (current.pdfBook.uriString != s.pdfBook.uriString || current.pdfSettings != newSettings) return@launch
-            userPrefs.savePdfSettings(current.pdfBook.uriString, newSettings)
-            requestPdfRender(current.currentPage, pdfTargetWidth, pdfTargetHeight, newSettings)
-        }
-    }
-
-    private fun requestPdfRender(
-        targetPage: Int,
-        width: Int,
-        height: Int,
-        pdfSettings: PdfSettings
-    ) {
-        val current = _state.value as? ReaderState.PdfSuccess ?: return
-        val engine = currentPdfEngine ?: return
-        val safePage = targetPage.coerceIn(1, current.totalPages)
-        val key = PdfRenderKey(current.pdfBook.uriString, safePage - 1, width, height, pdfSettings)
-        if (lastPdfRenderKey == key && (current.currentBitmap != null || current.isRendering)) return
-
-        val renderId = ++pdfRenderGeneration
-        pdfRenderJob?.cancel()
-        lastPdfRenderKey = key
-        _state.value = current.copy(
-            currentPage = safePage,
-            pdfSettings = pdfSettings,
-            currentBitmap = if (safePage == current.currentPage) current.currentBitmap else null,
-            internalLinks = if (safePage == current.currentPage && current.currentBitmap != null) {
-                current.internalLinks
-            } else {
-                emptyList()
-            },
-            isRendering = true,
-            renderError = null
-        )
-
-        pdfRenderJob = viewModelScope.launch(Dispatchers.IO) {
-            val renderedPage = engine.renderPage(safePage - 1, width, height, pdfSettings)
-            val bitmap = renderedPage?.bitmap
-            var bitmapTransferredToState = false
-            try {
-                val acceptedTotalPages = withContext(Dispatchers.Main.immediate) {
-                    val activeState = _state.value as? ReaderState.PdfSuccess
-                        ?: return@withContext null
-                    if (renderId != pdfRenderGeneration ||
-                        currentPdfEngine !== engine ||
-                        activeState.pdfBook.uriString != key.uri
-                    ) return@withContext null
-
-                    if (bitmap == null) {
-                        _state.value = activeState.copy(
-                            isRendering = false,
-                            renderError = "Failed to render PDF page $safePage"
-                        )
-                    } else {
-                        _state.value = activeState.copy(
-                            currentPage = safePage,
-                            currentBitmap = bitmap,
-                            internalLinks = renderedPage.internalLinks,
-                            isRendering = false,
-                            renderError = null
-                        )
-                        bitmapTransferredToState = true
-                    }
-                    activeState.totalPages
-                }
-                if (acceptedTotalPages == null || bitmap == null) return@launch
-                userPrefs.saveReadingPosition(key.uri, safePage - 1, 0)
-
-                if (renderId != pdfRenderGeneration || currentBookUri != key.uri) return@launch
-                val (storagePath, fileName) = getRealBookPathAndFileName(null, key.uri)
-                if (renderId != pdfRenderGeneration || currentBookUri != key.uri) return@launch
-                onyxMetadataSync.sync(
-                    bookPath = storagePath.ifBlank { key.uri },
-                    currentPage = safePage,
-                    totalPages = acceptedTotalPages,
-                    fileName = fileName,
-                    bookTitle = fileName
-                )
-            } finally {
-                if (!bitmapTransferredToState) bitmap?.recycle()
-            }
-        }
+        pdfController.updatePdfSettings(update)
     }
 
     fun resetPdfSettingsToGlobal() {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
         val global = settings.value
-        val defaultSettings = PdfSettings(
-            autoCrop = global.pdfAutoCrop,
-            manualCropTopPct = global.pdfCropTopPct,
-            manualCropBottomPct = global.pdfCropBottomPct,
-            manualCropLeftPct = global.pdfCropLeftPct,
-            manualCropRightPct = global.pdfCropRightPct
-        )
-        updatePdfSettings { defaultSettings }
+        pdfController.resetPdfSettingsToGlobal(global)
     }
 
     fun openPdfSettings() {
@@ -666,35 +341,23 @@ class ReaderViewModel(
         _isPagePickerOpen.value = false
         _isTOCVisible.value = false
         _activeFootnote.value = null
-        _termExplanation.value = null
-        _isExplainingTerm.value = false
-        _explanationError.value = null
+        translationCoordinator.closeTermExplanation()
+        translationCoordinator.clearTrackedParagraphs()
         _selection.value = null
         _fullscreenImageUri.value = null
-        _searchQuery.value = ""
-        _searchResults.value = emptyList()
+        searchEngine.clear()
         _bookmarks.value = emptyList()
-        readingHistory.clear()
-        _canGoBackToPreviousPosition.value = false
+        historyTracker.clear()
         _settingsSection.value = null
         val openGeneration = ++bookOpenGeneration
         chapterLoadGeneration++
-        val previousPdfEngine = currentPdfEngine
-        val previousPdfRenderJob = pdfRenderJob
-        previousPdfRenderJob?.cancel()
-        pdfRenderJob = null
-        pdfSettingsUpdateJob?.cancel()
-        currentPdfEngine = null
-        pdfRenderGeneration++
-        lastPdfRenderKey = null
-        pdfTargetWidth = 1000
-        pdfTargetHeight = 1400
+        val (previousPdfEngine, previousPdfRenderJob) = pdfController.resetAndDetach()
         val uriString = uri.toString()
         currentBookUri = uriString
         currentBook?.archive?.close()
         currentBook = null
-        estimatedCharsPerPage = null
         chapterPageCounts.clear()
+        ignoreNextReflowAnchorUpdate = false
         currentPageInfo = ChapterPageInfo(1, 1)
         pendingPageRequest = null
         pendingPageRequestId = null
@@ -705,12 +368,18 @@ class ReaderViewModel(
         currentReadingAnchorPageOffset = 0
         currentReadingAnchorProgress = null
 
-        if (isPdfUri(readerRepository.context, uri)) {
-            openPdfBook(uri, uriString, openGeneration, previousPdfEngine, previousPdfRenderJob)
+        if (readerRepository.isPdfUri(uri)) {
+            pdfController.openPdfBook(
+                uri,
+                uriString,
+                openGeneration,
+                settings.value,
+                previousPdfEngine,
+                previousPdfRenderJob,
+            )
             return
         }
         currentBookUri = uriString
-        estimatedCharsPerPage = null
         viewModelScope.launch {
             if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
             _state.value = ReaderState.Loading
@@ -783,7 +452,7 @@ class ReaderViewModel(
 
                 // One-time check and populate missing book metadata in BOOX database
                 viewModelScope.launch(Dispatchers.IO) {
-                    val (storagePath, _) = getRealBookPathAndFileName(book, uriString)
+                    val (storagePath, _) = readerRepository.resolveBookPathAndFileName(book, uriString)
                     if (storagePath.isNotBlank()) {
                         onyxMetadataSync.ensureMetadataPopulated(
                             bookPath = storagePath,
@@ -804,28 +473,8 @@ class ReaderViewModel(
         }
     }
 
-    private fun normalizeLanguageCode(lang: String): String {
-        val clean = lang.trim().lowercase()
-        return when {
-            clean.startsWith("cs") || clean.startsWith("cz") || clean.contains("czech") || clean.contains("čeština") || clean == "ces" -> "cs"
-            clean.startsWith("sk") || clean.contains("slovak") || clean.contains("slovenčina") || clean == "slk" -> "sk"
-            clean.startsWith("en") || clean.contains("english") || clean == "eng" -> "en"
-            clean.startsWith("de") || clean.contains("german") || clean.contains("deutsch") || clean == "ger" -> "de"
-            clean.startsWith("es") || clean.contains("spanish") || clean.contains("español") || clean == "spa" -> "es"
-            clean.startsWith("fr") || clean.contains("french") || clean.contains("français") || clean == "fra" -> "fr"
-            clean.startsWith("it") || clean.contains("italian") || clean.contains("italiano") || clean == "ita" -> "it"
-            clean.startsWith("pl") || clean.contains("polish") || clean.contains("polski") || clean == "pol" -> "pl"
-            clean.startsWith("ru") || clean.contains("russian") || clean.contains("русский") || clean == "rus" -> "ru"
-            clean.length >= 2 -> clean.take(2)
-            else -> clean
-        }
-    }
-
     private fun isSameLanguage(bookLanguage: String, targetLanguage: String): Boolean {
-        if (bookLanguage.isBlank() || targetLanguage.isBlank()) return false
-        val code1 = normalizeLanguageCode(bookLanguage)
-        val code2 = normalizeLanguageCode(targetLanguage)
-        return code1 == code2
+        return com.drobosoft.DReader.ui.reader.isSameLanguage(bookLanguage, targetLanguage)
     }
 
     private suspend fun loadChapter(
@@ -849,6 +498,7 @@ class ReaderViewModel(
         val isNewSegment = safeIndex != currentChapterIndex || safeSeg != currentSegmentIndex
         currentChapterIndex = safeIndex
         currentSegmentIndex = safeSeg
+        ignoreNextReflowAnchorUpdate = false
         (_state.value as? ReaderState.Success)?.let { current ->
             _state.value = current.copy(isPaginationStable = false)
         }
@@ -938,119 +588,32 @@ class ReaderViewModel(
         chapterIndex: Int,
         segmentIndex: Int,
         info: ChapterPageInfo
-    ): BookProgress {
-        val chapters = book.chapters
+    ): BookProgress = BookProgressCalculator.calculateBookProgress(
+        book = book,
+        chapterIndex = chapterIndex,
+        segmentIndex = segmentIndex,
+        info = info,
+        estimatedCharsPerPage = BookProgressCalculator.estimateCharsPerPageFromSettings(settings.value),
+        measuredChapterPages = emptyMap(),
+    )
 
-        if (chapters.isEmpty()) {
-            return BookProgress(
-                currentChapterPage = 1,
-                totalChapterPages = 1,
-                totalProgression = 0.0,
-                chapterMarkers = emptyList(),
-                chapterWeights = emptyList(),
-                estimatedCurrentBookPage = 1,
-                estimatedTotalBookPages = 1
-            )
-        }
+    private fun recordMeasuredChapterPages(
+        book: EpubBook,
+        chapterIndex: Int,
+        segmentIndex: Int,
+        pages: Int,
+    ) {
+        val chapter = book.chapters.getOrNull(chapterIndex) ?: return
+        if (segmentIndex != 0 || chapter.segments.size != 1 || pages <= 0) return
 
-        /*
-         * Global book position is based only on text length.
-         *
-         * This is intentionally independent of chapter pagination.
-         * The current chapter still uses the exact WebView page information.
-         */
-        val weights = chapters.map { chapter ->
-            chapter.charCount.toDouble().coerceAtLeast(1.0)
-        }
-
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
-        val totalCharacters = totalWeight
-        val charsPerPage = estimatedCharsPerPage ?: 1500.0
-
-        val estimatedTotalBookPages =
-            ceil(totalCharacters / charsPerPage)
-                .toInt()
-                .coerceAtLeast(1)
-
-        /*
-         * Exact local progress inside the currently rendered chapter.
-         */
-        val chapterObj = chapters[chapterIndex]
-        val chapterProgression = if (chapterObj.segments.size > 1) {
-            val segWeights = chapterObj.segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
-            val segTotal = segWeights.sum().coerceAtLeast(1.0)
-            val segBefore = segWeights.take(segmentIndex.coerceIn(0, segWeights.size)).sum()
-            val curSegWeight = segWeights.getOrElse(segmentIndex) { 1.0 }
-            val segProg = if (info.totalPages > 1) {
-                (info.currentPage - 1).toDouble() / (info.totalPages - 1).toDouble()
-            } else {
-                0.0
-            }
-            ((segBefore + curSegWeight * segProg) / segTotal).coerceIn(0.0, 1.0)
-        } else if (info.totalPages > 1) {
-            (info.currentPage - 1).toDouble() / (info.totalPages - 1).toDouble()
-        } else {
-            0.0
-        }
-
-        /*
-         * Position of the current chapter in the logical book text.
-         */
-        val weightBefore = weights
-            .take(chapterIndex)
-            .sum()
-
-        /*
-         * Combine:
-         *   - logical text position of previous chapters
-         *   - exact local page position of current chapter
-         *
-         * This gives us a stable global progress without knowing
-         * the page counts of any other chapters.
-         */
-        val chapterWeight = weights[chapterIndex]
-
-        val currentLogicalCharacters = weightBefore + chapterWeight * chapterProgression
-
-        val totalProgression = (currentLogicalCharacters / totalWeight).coerceIn(0.0, 1.0)
-
-        val safeCurrentBookPage = estimatedBookPageFromProgress(totalProgression, estimatedTotalBookPages)
-
-        /*
-         * Chapter markers are also based on logical text position.
-         */
-        var cumulativeWeight = 0.0
-
-        val markers = weights.map { weight ->
-            val position = (cumulativeWeight / totalWeight).toFloat()
-            cumulativeWeight += weight
-            position.coerceIn(0f, 1f)
-        }
-
-        readerLifecycleDebug { "BOOK_PAGE_ESTIMATE: charsPerPage=$charsPerPage totalCharacters=$totalCharacters estimatedTotalPages=$estimatedTotalBookPages" }
-        readerLifecycleDebug { "BOOK_PAGE_POSITION: chapter=$chapterIndex chapterProgress=$chapterProgression globalCharacters=$currentLogicalCharacters estimatedPage=$safeCurrentBookPage/$estimatedTotalBookPages" }
-
-        return BookProgress(
-            currentChapterPage = info.currentPage,
-            totalChapterPages = info.totalPages,
-            totalProgression = totalProgression,
-            chapterMarkers = markers,
-            chapterWeights = weights,
-            estimatedCurrentBookPage = safeCurrentBookPage,
-            estimatedTotalBookPages = estimatedTotalBookPages
-        )
+        chapterPageCounts[chapterIndex] = pages
     }
 
     private fun estimatedBookPageFromProgress(
         progress: Double,
         totalPages: Int
     ): Int {
-        if (totalPages <= 1) return 1
-
-        return (
-            progress.coerceIn(0.0, 1.0) *
-                (totalPages - 1)
-            ).roundToInt() + 1
+        return BookProgressCalculator.estimatedBookPageFromProgress(progress, totalPages)
     }
 
     fun onPageInfoChanged(
@@ -1091,9 +654,10 @@ class ReaderViewModel(
         if (info.totalPages <= 1 && activeCharCount > 10_000) return
 
         if (fromReflow) {
+            ignoreNextReflowAnchorUpdate = true
             if (pendingPageRequestId != null) return
             if (currentPageInfo != info) {
-                if (segmentIndex == 0) chapterPageCounts[chapterIndex] = info.totalPages
+                recordMeasuredChapterPages(s.book, chapterIndex, segmentIndex, info.totalPages)
                 currentPageInfo = info
                 val bookProgress = calculateBookProgress(s.book, s.currentChapterIndex, s.currentSegmentIndex, info)
                 _state.value = s.copy(
@@ -1130,10 +694,7 @@ class ReaderViewModel(
         }
 
         if (currentPageInfo != info || !s.isPaginationStable || s.requestPage != null) {
-            if (segmentIndex == 0) chapterPageCounts[chapterIndex] = info.totalPages
-            if (estimatedCharsPerPage == null && info.totalPages > 1 && activeCharCount >= 3000) {
-                estimatedCharsPerPage = (activeCharCount.toDouble() / info.totalPages.toDouble()).coerceIn(800.0, 3000.0)
-            }
+            recordMeasuredChapterPages(s.book, chapterIndex, segmentIndex, info.totalPages)
 
             currentPageInfo = info
             val book = s.book
@@ -1151,7 +712,7 @@ class ReaderViewModel(
             val title = book.title
             viewModelScope.launch {
                 rescanRequest.emit(Unit)
-                val (storagePath, fileName) = getRealBookPathAndFileName(book, bookUri)
+                val (storagePath, fileName) = readerRepository.resolveBookPathAndFileName(book, bookUri)
                 onyxMetadataSync.sync(
                     bookPath = storagePath,
                     currentPage = bookProgress.estimatedCurrentBookPage,
@@ -1170,6 +731,10 @@ class ReaderViewModel(
         pageOffset: Int,
         paragraphProgress: Float?,
     ) {
+        if (ignoreNextReflowAnchorUpdate && currentReadingAnchorIndex != null) {
+            ignoreNextReflowAnchorUpdate = false
+            return
+        }
         if (paragraphIndex < 0 || chapterIndex != currentChapterIndex || segmentIndex != currentSegmentIndex) return
         val state = _state.value as? ReaderState.Success ?: return
         if (chapterIndex != state.currentChapterIndex || segmentIndex != state.currentSegmentIndex) return
@@ -1183,10 +748,7 @@ class ReaderViewModel(
         currentReadingAnchorIndex = paragraphIndex
         currentReadingAnchorPageOffset = safePageOffset
         currentReadingAnchorProgress = safeProgress
-        val bookUri = currentBookUri ?: return
-        viewModelScope.launch {
-            userPrefs.saveReadingPosition(bookUri, chapterIndex, paragraphIndex, safePageOffset, safeProgress, segmentIndex)
-        }
+        flushReadingPosition()
     }
 
     private fun isChapterTransitionSafe(s: ReaderState.Success): Boolean {
@@ -1199,6 +761,7 @@ class ReaderViewModel(
     }
 
     fun onNextPage() {
+        ignoreNextReflowAnchorUpdate = false
         val pdfState = _state.value as? ReaderState.PdfSuccess
         if (pdfState != null) {
             if (pdfState.currentPage < pdfState.totalPages) {
@@ -1237,6 +800,7 @@ class ReaderViewModel(
     }
 
     fun onPrevPage() {
+        ignoreNextReflowAnchorUpdate = false
         val pdfState = _state.value as? ReaderState.PdfSuccess
         if (pdfState != null) {
             if (pdfState.currentPage > 1) {
@@ -1294,12 +858,42 @@ class ReaderViewModel(
         }
     }
 
-    fun onScrollProgressChanged(progress: Float) {
+    fun flushReadingPosition() {
         val bookUri = currentBookUri ?: return
-        viewModelScope.launch { userPrefs.saveLastScroll(bookUri, progress) }
+        val state = _state.value as? ReaderState.Success ?: return
+        val chapterIdx = state.currentChapterIndex
+        val segmentIdx = state.currentSegmentIndex
+        val scrollFraction = if (currentPageInfo.totalPages > 1) {
+            progressToFraction(currentPageInfo)
+        } else {
+            0f
+        }
+        val anchorIdx = currentReadingAnchorIndex
+        val anchorOffset = currentReadingAnchorPageOffset
+        val anchorProgress = currentReadingAnchorProgress
+
+        positionSaveJob?.cancel()
+        positionSaveJob = viewModelScope.launch {
+            if (anchorIdx != null) {
+                userPrefs.saveReadingPosition(
+                    bookUri,
+                    chapterIdx,
+                    anchorIdx,
+                    anchorOffset,
+                    anchorProgress,
+                    segmentIdx,
+                )
+            }
+            userPrefs.saveLastScroll(bookUri, scrollFraction)
+        }
+    }
+
+    fun onScrollProgressChanged(progress: Float) {
+        if (progress.isFinite()) flushReadingPosition()
     }
 
     fun onSeekPage(page: Int) {
+        ignoreNextReflowAnchorUpdate = false
         val s = _state.value as? ReaderState.Success ?: return
         val targetPage = page.coerceIn(1, currentPageInfo.totalPages.coerceAtLeast(1))
         pendingPageRequest = targetPage
@@ -1309,160 +903,23 @@ class ReaderViewModel(
     }
 
     fun onSeekFraction(fraction: Float) {
-        val s = _state.value as? ReaderState.Success ?: return
-        val book = s.book
-
+        val state = _state.value as? ReaderState.Success ?: return
         val safeFraction = fraction.coerceIn(0f, 1f)
-        if (kotlin.math.abs(s.bookProgress.totalProgression.toFloat() - safeFraction) < 0.0001f) return
+        if (kotlin.math.abs(state.bookProgress.totalProgression.toFloat() - safeFraction) < 0.0001f) return
         addCurrentPositionToHistory()
-
-        readerLifecycleDebug { "SEEK_LOGICAL: fraction=$safeFraction" }
-
-        /*
-         * The whole book is treated as one continuous logical text.
-         * No chapter page counts are used here.
-         */
-        val weights = book.chapters.map { chapter ->
-            chapter.charCount.toDouble().coerceAtLeast(1.0)
-        }
-
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
-        val targetPosition = safeFraction.toDouble() * totalWeight
-
-        var cumulativeWeight = 0.0
-
-        for (i in book.chapters.indices) {
-            val chapterWeight = weights[i]
-
-            val chapterEnd = cumulativeWeight + chapterWeight
-
-            if (targetPosition <= chapterEnd || i == book.chapters.lastIndex) {
-
-                val fractionInChapter =
-                    if (chapterWeight > 0.0) {
-                        (
-                            (targetPosition - cumulativeWeight) /
-                                    chapterWeight
-                            ).coerceIn(0.0, 1.0)
-                    } else {
-                        0.0
-                    }
-
-                readerLifecycleDebug {
-                    "SEEK_LOGICAL_TARGET: " +
-                            "chapter=$i " +
-                            "chapterFraction=$fractionInChapter"
-                }
-
-                val segments = book.chapters[i].segments
-                var targetSegmentIndex = 0
-                var targetSegmentFraction = fractionInChapter
-                if (segments.isNotEmpty()) {
-                    val segmentWeights = segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
-                    val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
-                    val segmentPosition = fractionInChapter * segmentTotal
-                    var segmentStart = 0.0
-                    for (segmentIndex in segments.indices) {
-                        val segmentEnd = segmentStart + segmentWeights[segmentIndex]
-                        if (segmentPosition <= segmentEnd || segmentIndex == segments.lastIndex) {
-                            targetSegmentIndex = segmentIndex
-                            targetSegmentFraction = ((segmentPosition - segmentStart) / segmentWeights[segmentIndex])
-                                .coerceIn(0.0, 1.0)
-                            break
-                        }
-                        segmentStart = segmentEnd
-                    }
-                }
-
-                viewModelScope.launch {
-                    loadChapter(
-                        index = i,
-                        segmentIndex = targetSegmentIndex,
-                        scrollFraction = targetSegmentFraction.toFloat(),
-                    )
-                }
-
-                return
-            }
-
-            cumulativeWeight = chapterEnd
+        val target = BookProgressCalculator.resolveSeekTarget(state.book, safeFraction)
+        viewModelScope.launch {
+            loadChapter(
+                index = target.chapterIndex,
+                segmentIndex = target.segmentIndex,
+                scrollFraction = target.scrollFraction,
+            )
         }
     }
 
     fun requestRefresh(view: View, mode: RefreshMode) {
         if (settings.value.booxOptimization) eInkManager.requestRefresh(view, mode)
     }
-
-    private suspend fun getRealBookPathAndFileName(book: EpubBook?, uriString: String): Pair<String, String> =
-        withContext(Dispatchers.IO) {
-            val archivePath = book?.archiveFile?.absolutePath
-
-            if (uriString.startsWith("file://")) {
-                val path = Uri.parse(uriString).path.orEmpty()
-                return@withContext Pair(path, path.substringAfterLast('/'))
-            }
-
-            if (uriString.startsWith("content://")) {
-                val uri = try { Uri.parse(uriString) } catch (_: Exception) { null }
-                if (uri != null) {
-                    try {
-                        readerRepository.context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                            if (cursor.moveToFirst()) {
-                                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it != -1 }
-                                val dataIdx = cursor.getColumnIndex("_data").takeIf { it != -1 }
-                                val name = if (nameIdx != null) cursor.getString(nameIdx) else null
-                                val data = if (dataIdx != null) cursor.getString(dataIdx) else null
-                                if (!data.isNullOrBlank() && File(data).isFile) {
-                                    return@withContext Pair(data, name ?: data.substringAfterLast('/'))
-                                }
-                                if (!name.isNullOrBlank()) {
-                                    val candidate = File("/storage/emulated/0/Books/$name")
-                                    if (candidate.isFile) {
-                                        return@withContext Pair(candidate.absolutePath, name)
-                                    }
-                                }
-                            }
-                        }
-                    } catch (_: Throwable) {}
-
-                    val uriPath = uri.path.orEmpty()
-                    val fileName = uriPath.substringAfterLast('/').ifBlank { uri.lastPathSegment.orEmpty() }
-
-                    val relPath = when {
-                        uriPath.contains("/external_files/") -> uriPath.substringAfter("/external_files/")
-                        uriPath.contains("/external/") -> uriPath.substringAfter("/external/")
-                        else -> uriPath.trimStart('/')
-                    }
-                    val candidate1 = File("/storage/emulated/0", relPath)
-                    if (candidate1.isFile) {
-                        return@withContext Pair(candidate1.absolutePath, fileName.ifBlank { candidate1.name })
-                    }
-
-                    if (fileName.isNotBlank()) {
-                        val searchDirs = listOf(
-                            "/storage/emulated/0/Books",
-                            "/storage/emulated/0/Download",
-                            "/storage/emulated/0/Documents",
-                            "/storage/emulated/0"
-                        )
-                        for (dir in searchDirs) {
-                            val candidate = File(dir, fileName)
-                            if (candidate.isFile) {
-                                return@withContext Pair(candidate.absolutePath, fileName)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!archivePath.isNullOrBlank() && !archivePath.contains("/cache/")) {
-                return@withContext Pair(archivePath, archivePath.substringAfterLast('/'))
-            }
-
-            val fallbackPath = archivePath ?: uriString
-            val fileName = book?.title?.let { "$it.epub" } ?: fallbackPath.substringAfterLast('/')
-            Pair(fallbackPath, fileName)
-        }
 
     private var pageCountSinceFullRefresh = 0
     fun onPageTurned(view: View) {
@@ -1488,100 +945,12 @@ class ReaderViewModel(
     fun openTOC() { _isTOCVisible.value = true }
     fun closeTOC() { _isTOCVisible.value = false }
     fun onSearchQueryChanged(query: String) {
-        _searchQuery.value = query
-        bookSearchGeneration++
-        val generation = bookSearchGeneration
-        bookSearchJob?.cancel()
-
-        if (query.length < 2) {
-            _searchResults.value = emptyList()
-            _isSearching.value = false
-            return
-        }
-
-        val book = currentBook ?: return
-        bookSearchJob = viewModelScope.launch(Dispatchers.Default) {
-            try {
-                delay(250)
-                ensureActive()
-                _isSearching.value = true
-
-                val results = mutableListOf<BookSearchResult>()
-                val totalWeight = book.chapters
-                    .sumOf { it.charCount.toDouble().coerceAtLeast(1.0) }
-                    .coerceAtLeast(1.0)
-                var cumulativeWeight = 0.0
-
-                for ((index, chapter) in book.chapters.withIndex()) {
-                    ensureActive()
-                    val segmentTexts = try {
-                        EpubEngine.readChapterSegmentTexts(book, index)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                    val segmentWeights = segmentTexts.indices.map { segmentIndex ->
-                        chapter.segments.getOrNull(segmentIndex)?.charCount?.toDouble()?.coerceAtLeast(1.0)
-                            ?: chapter.charCount.toDouble().coerceAtLeast(1.0)
-                    }
-                    val chapterWeight = chapter.charCount.toDouble().coerceAtLeast(1.0)
-                    val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
-                    var weightBeforeSegment = 0.0
-
-                    for ((segmentIndex, plainText) in segmentTexts.withIndex()) {
-                        var startIndex = 0
-                        while (true) {
-                            ensureActive()
-                            val foundIndex = plainText.indexOf(query, startIndex, ignoreCase = true)
-                            if (foundIndex == -1) break
-
-                            val contextStart = (foundIndex - 40).coerceAtLeast(0)
-                            val contextEnd = (foundIndex + query.length + 40).coerceAtMost(plainText.length)
-                            val context = plainText.substring(contextStart, contextEnd)
-                            val segmentFraction = (foundIndex.toDouble() / plainText.length.toDouble()).coerceIn(0.0, 1.0)
-                            val chapterFraction = ((weightBeforeSegment + segmentWeights[segmentIndex] * segmentFraction) /
-                                segmentTotal).coerceIn(0.0, 1.0)
-                            val globalProgression = (cumulativeWeight + chapterWeight * chapterFraction) / totalWeight
-
-                            val totalPages = (_state.value as? ReaderState.Success)?.bookProgress?.estimatedTotalBookPages ?: 1
-                            val estimatedPage = estimatedBookPageFromProgress(globalProgression, totalPages)
-                            results.add(
-                                BookSearchResult(
-                                    chapterIndex = index,
-                                    segmentIndex = segmentIndex,
-                                    chapterTitle = chapter.title,
-                                    context = context,
-                                    queryMatch = plainText.substring(foundIndex, foundIndex + query.length),
-                                    scrollFraction = segmentFraction.toFloat(),
-                                    estimatedPage = estimatedPage,
-                                )
-                            )
-                            startIndex = foundIndex + 1
-                            if (results.size >= 100) break
-                        }
-                        weightBeforeSegment += segmentWeights[segmentIndex]
-                        if (results.size >= 100) break
-                    }
-                    cumulativeWeight += chapterWeight
-                    if (results.size >= 100) break
-                }
-                if (generation == bookSearchGeneration) _searchResults.value = results
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (generation == bookSearchGeneration) Log.e("ReaderSearch", "Search failed", e)
-            } finally {
-                if (generation == bookSearchGeneration) _isSearching.value = false
-            }
-        }
+        val totalPages = (_state.value as? ReaderState.Success)?.bookProgress?.estimatedTotalBookPages ?: 1
+        searchEngine.onQueryChanged(query, currentBook, totalPages)
     }
 
     private fun cancelBookSearch() {
-        bookSearchGeneration++
-        bookSearchJob?.cancel()
-        bookSearchJob = null
-        _isSearching.value = false
+        searchEngine.cancel()
     }
 
     fun onSearchResultClicked(result: BookSearchResult) {
@@ -1627,6 +996,10 @@ class ReaderViewModel(
                             ""
                         }
                         val snippet = extractCleanSnippet(plainText, currentFraction, targetLength = 180)
+                        val anchorParagraphIndex = currentReadingAnchorIndex?.takeIf {
+                            currentChapterIndex == currentState.currentChapterIndex &&
+                                currentSegmentIndex == currentState.currentSegmentIndex
+                        }
                         val updatedBookmarks = _bookmarks.value + Bookmark(
                             chapterIndex = currentState.currentChapterIndex,
                             segmentIndex = currentState.currentSegmentIndex,
@@ -1634,6 +1007,7 @@ class ReaderViewModel(
                             scrollFraction = currentFraction,
                             estimatedPage = currentState.bookProgress.estimatedCurrentBookPage,
                             snippet = snippet,
+                            paragraphIndex = anchorParagraphIndex,
                         )
                         _bookmarks.value = updatedBookmarks
                         saveBookmarks(bookUri, updatedBookmarks)
@@ -1678,6 +1052,7 @@ class ReaderViewModel(
                         bookmark.chapterIndex,
                         segmentIndex = bookmark.segmentIndex,
                         scrollFraction = bookmark.scrollFraction,
+                        initialParagraphIndex = bookmark.paragraphIndex,
                     )
                 }
                 is ReaderState.PdfSuccess -> {
@@ -1700,97 +1075,12 @@ class ReaderViewModel(
     }
 
     fun extractCleanSnippet(plainText: String, progressFraction: Float, targetLength: Int = 180): String {
-        if (plainText.isBlank()) return ""
-
-        val cleanText = plainText.replace("\\s+".toRegex(), " ").trim()
-        if (cleanText.length <= targetLength) return cleanText
-
-        val rawStart = (cleanText.length * progressFraction.toDouble()).toInt().coerceIn(0, cleanText.length - 1)
-        var start = rawStart
-
-        var foundSentenceStart = -1
-        for (i in (start downTo (start - 200).coerceAtLeast(0))) {
-            if (i == 0) {
-                foundSentenceStart = 0
-                break
-            }
-            if (i >= 2 && (cleanText[i - 2] == '.' || cleanText[i - 2] == '!' || cleanText[i - 2] == '?') && cleanText[i - 1].isWhitespace()) {
-                if (cleanText[i].isUpperCase() || cleanText[i].isLetter()) {
-                    foundSentenceStart = i
-                    break
-                }
-            }
-        }
-
-        if (foundSentenceStart != -1) {
-            start = foundSentenceStart
-        } else {
-            for (i in (start until (start + 100).coerceAtMost(cleanText.length - 1))) {
-                if (i >= 2 && (cleanText[i - 2] == '.' || cleanText[i - 2] == '!' || cleanText[i - 2] == '?') && cleanText[i - 1].isWhitespace()) {
-                    if (cleanText[i].isUpperCase() || cleanText[i].isLetter()) {
-                        start = i
-                        foundSentenceStart = i
-                        break
-                    }
-                }
-            }
-        }
-
-        if (start > 0 && !cleanText[start - 1].isWhitespace() && foundSentenceStart == -1) {
-            while (start < cleanText.length && !cleanText[start].isWhitespace()) {
-                start++
-            }
-            while (start < cleanText.length && cleanText[start].isWhitespace()) {
-                start++
-            }
-        }
-
-        if (start >= cleanText.length) {
-            start = (cleanText.length - targetLength).coerceAtLeast(0)
-        }
-
-        var end = (start + targetLength).coerceAtMost(cleanText.length)
-
-        if (end < cleanText.length && !cleanText[end].isWhitespace()) {
-            val lastSpace = cleanText.lastIndexOf(' ', end)
-            if (lastSpace > start) {
-                end = lastSpace
-            }
-        }
-
-        val snippet = cleanText.substring(start, end).trim(' ', ',', '.', ';', ':', '-', '—', '“', '”', '\"', '\'')
-        if (snippet.isBlank()) return ""
-
-        val prefix = if (start > 0 && foundSentenceStart == -1) "…" else ""
-        val suffix = if (end < cleanText.length) "…" else ""
-        return "$prefix$snippet$suffix"
+        return BookmarkSnippetExtractor.extractCleanSnippet(plainText, progressFraction, targetLength)
     }
 
     fun getEstimatedPageForBookmark(bookmark: Bookmark): Int {
-        val s = _state.value as? ReaderState.Success ?: return bookmark.estimatedPage
-        val weights = s.bookProgress.chapterWeights
-        if (weights.isEmpty() || weights.size <= bookmark.chapterIndex) return bookmark.estimatedPage
-
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
-        val totalPages = s.bookProgress.estimatedTotalBookPages
-        val weightBefore = weights.take(bookmark.chapterIndex).sum()
-        val chapterWeight = weights[bookmark.chapterIndex]
-        val chapter = s.book.chapters.getOrNull(bookmark.chapterIndex)
-        val chapterProgression = if (chapter != null && chapter.segments.size > 1) {
-            val segmentWeights = chapter.segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
-            val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
-            val segmentIndex = bookmark.segmentIndex.coerceIn(0, segmentWeights.lastIndex)
-            val segmentBefore = segmentWeights.take(segmentIndex).sum()
-            val segmentFraction = bookmark.scrollFraction.toDouble().coerceIn(0.0, 1.0)
-            ((segmentBefore + segmentWeights[segmentIndex] * segmentFraction) / segmentTotal).coerceIn(0.0, 1.0)
-        } else {
-            bookmark.scrollFraction.toDouble().coerceIn(0.0, 1.0)
-        }
-
-        val currentLogicalCharacters = weightBefore + chapterWeight * chapterProgression
-        val totalProgression = (currentLogicalCharacters / totalWeight).coerceIn(0.0, 1.0)
-
-        return estimatedBookPageFromProgress(totalProgression, totalPages)
+        val state = _state.value as? ReaderState.Success
+        return BookProgressCalculator.getEstimatedPageForBookmark(state, bookmark)
     }
 
     fun deleteBookmark(bookmark: Bookmark) {
@@ -1856,8 +1146,7 @@ class ReaderViewModel(
     }
 
     fun goBackToPreviousPosition() {
-        val previous = readingHistory.removeLastOrNull() ?: return
-        _canGoBackToPreviousPosition.value = readingHistory.isNotEmpty()
+        val previous = historyTracker.pop() ?: return
         if (previous.pdfPage != null) {
             onPdfPageSelected(previous.pdfPage)
             return
@@ -1900,10 +1189,7 @@ class ReaderViewModel(
             )
             else -> return
         }
-        if (readingHistory.lastOrNull() == entry) return
-        if (readingHistory.size == MAX_READING_HISTORY_SIZE) readingHistory.removeFirst()
-        readingHistory.addLast(entry)
-        _canGoBackToPreviousPosition.value = true
+        historyTracker.push(entry)
     }
 
     fun updateSelection(text: String, locator: Any?, isDragging: Boolean) {
@@ -1912,488 +1198,30 @@ class ReaderViewModel(
 
     fun clearSelection() { _selection.value = null }
 
-    fun retryTranslation(domId: String) {
-        viewModelScope.launch {
-            failedTranslationIdsForRetry(domId, failedTranslationDomIds.toSet()).forEach { failedDomId ->
-                inFlightDomIds.remove(failedDomId)
-                failedTranslationDomIds.remove(failedDomId)
-                resetParagraphRequest.emit(failedDomId)
-            }
-            rescanRequest.emit(Unit)
-        }
-    }
+    fun retryTranslation(domId: String) =
+        translationCoordinator.retryTranslation(domId)
 
-    private var termExplanationJob: Job? = null
+    fun closeTermExplanation() =
+        translationCoordinator.closeTermExplanation()
 
-    fun closeTermExplanation() {
-        termExplanationJob?.cancel()
-        termExplanationJob = null
-        _termExplanation.value = null
-        _isExplainingTerm.value = false
-        _explanationError.value = null
-        _selectedText.value = ""
-    }
-
-    private fun unescapeJsResult(s: String): String {
-        return if (s.startsWith("\"") && s.endsWith("\"") && s.length >= 2) {
-            s.substring(1, s.length - 1)
-                .replace("\\\"", "\"")
-                .replace("\\\\", "\\")
-                .replace("\\n", "\n")
-                .replace("\\r", "\r")
-                .replace("\\t", "\t")
-        } else s
-    }
-
-    fun explainTerm(rawInput: String) {
-        val input = unescapeJsResult(rawInput)
-        if (input.isBlank()) return
-        var termStr: String
-        var contextText: String
-        try {
-            val json = JSONObject(input)
-            termStr = json.optString("term", "")
-            contextText = json.optString("context", "")
-        } catch (e: Exception) {
-            termStr = input
-            contextText = ""
-        }
-        if (termStr.isBlank()) return
-        _selectedText.value = termStr
-        
-        val currentSettings = settings.value
-        val activeProvider = currentSettings.termExplanationProvider
-        val isWiktionaryPrimary = currentSettings.termExplanationProviderId == "none" || (activeProvider == null && currentSettings.useWiktionaryFallback)
-        
-        termExplanationJob?.cancel()
-        termExplanationJob = viewModelScope.launch {
-            var attempts = 0
-            val maxAttempts = 3
-            var lastError: Exception? = null
-
-            if (!isWiktionaryPrimary && activeProvider != null && activeProvider.apiKey.isNotBlank()) {
-                while (attempts < maxAttempts) {
-                    _isExplainingTerm.value = true
-                    _termExplanation.value = null
-                    _explanationError.value = if (attempts > 0) "Retrying ($attempts/$maxAttempts)..." else null
-                    
-                    try {
-                        val bookLanguage = currentBook?.language?.ifBlank { null } ?: currentSettings.sourceLanguage
-                        val targetLanguage = currentSettings.targetLanguage
-                        if (contextText.isBlank()) {
-                            contextText = _state.value.let { if (it is ReaderState.Success) it.currentChapter.title else "" }
-                        }
-                        
-                        val jsonResult = withAiRequestLock {
-                            awaitAiRequestSlot()
-                            aiClient.updateUrl(activeProvider.url)
-                            aiClient.explainTerm(
-                                apiKey = activeProvider.apiKey, term = termStr, context = contextText,
-                                sourceLanguage = bookLanguage, targetLanguage = targetLanguage,
-                                model = activeProvider.model, temperature = currentSettings.temperature,
-                                reasoningEffort = currentSettings.reasoningEffort
-                            )
-                        }
-                        
-                        val explanation = TermExplanation.fromJson(termStr, jsonResult)
-                        if (explanation != null) {
-                            withContext(Dispatchers.Main.immediate) {
-                                _termExplanation.value = explanation
-                                _explanationError.value = null
-                                _isExplainingTerm.value = false
-                            }
-                            return@launch
-                        }
-
-                        throw Exception("No valid JSON explanation from AI provider")
-                        
-                    } catch (e: Exception) {
-                        lastError = e
-                        attempts++
-                        
-                        if (e is CancellationException) throw e
-                        
-                        val isRateLimit = e.message?.contains("429") == true || e is TranslationFailure.RateLimit
-                        if (isRateLimit && attempts < maxAttempts) {
-                            withContext(Dispatchers.Main.immediate) {
-                                _explanationError.value = "Rate limited. Waiting to retry..."
-                            }
-                            delay(2000L * attempts)
-                            continue
-                        } else if (attempts < maxAttempts) {
-                            withContext(Dispatchers.Main.immediate) {
-                                _explanationError.value = "Error occurred. Retrying..."
-                            }
-                            delay(1000L)
-                            continue
-                        }
-                        break
-                    }
-                }
-            }
-            
-            // Try Wiktionary if configured as primary or as fallback after AI attempt
-            if (isWiktionaryPrimary || currentSettings.useWiktionaryFallback) {
-                _isExplainingTerm.value = true
-                _termExplanation.value = null
-                _explanationError.value = null
-
-                try {
-                    val wiktionary = WiktionaryProvider(lemmaResolver = lemmaResolver)
-                    val sourceLanguage = currentBook?.language?.ifBlank { null } ?: currentSettings.sourceLanguage
-                    val entry = wiktionary.lookupEntry(termStr, sourceLanguage, currentSettings.targetLanguage)
-                    if (entry != null && !entry.isEmpty()) {
-                        withContext(Dispatchers.Main.immediate) {
-                            _termExplanation.value = TermExplanation(
-                                term = entry.term,
-                                translation = "",
-                                lemma = entry.lemma.orEmpty(),
-                                grammar = entry.partOfSpeech.orEmpty(),
-                                explanation = entry.definitions.mapIndexed { i, d -> "${i + 1}. $d" }.joinToString("\n"),
-                                alternatives = emptyList(),
-                                examples = entry.examples.map { TermExample(it, "") },
-                                ipa = entry.ipa,
-                                etymology = entry.etymology,
-                                inflectionTables = entry.inflectionTables,
-                                synonyms = entry.synonyms,
-                                antonyms = entry.antonyms,
-                                audioUrl = entry.audioUrl
-                            )
-                            _explanationError.value = null
-                            _isExplainingTerm.value = false
-                        }
-                        return@launch
-                    } else {
-                        lastError = Exception("No Wiktionary definition found for '$termStr'")
-                    }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    lastError = e
-                }
-            }
-
-            withContext(Dispatchers.Main.immediate) {
-                Log.e("ReaderDebug", "explainTerm failed after $attempts attempts", lastError)
-                _explanationError.value = "Failed to explain '$termStr': ${lastError?.localizedMessage ?: "No provider available or lookup failed"}"
-                _isExplainingTerm.value = false
-            }
-        }
-    }
+    fun explainTerm(rawInput: String) =
+        translationCoordinator.explainTerm(rawInput)
 
     data class ReaderSelection(val text: String, val isDragging: Boolean = false)
     
-    fun onVisibleParagraphsScan(scan: Any, webView: WebView, epoch: String) {
-        if (scan !is VisibleParagraphScan) return
-        if (epoch != currentEpoch) {
-            currentEpoch = epoch
-            inFlightDomIds.clear()
-            failedTranslationDomIds.clear()
-        }
-        val currentSettings = settings.value
-        if (!currentSettings.isLoaded) return
-        if (!isTranslationEnabled()) {
-            webView.post {
-                webView.evaluateJavascript(TranslationBridgeContract.clearTranslationsScript(), null)
-            }
-            return
-        }
-        if (isManualTranslationEnabled()) return
-        if (scan.paragraphs.isEmpty()) return
-        val provider = getTranslationProvider(currentSettings)
-        val cacheIdentity = TranslationCacheKey.settingsIdentity(currentSettings)
-        val dao = database.translationDao()
-        val batchSize = if (currentSettings.translationProvider.lowercase() == "custom") 5 else 20
-        val paragraphsToProcess = scan.paragraphs.filter { paragraph ->
-            if (paragraph.status == "translated" || paragraph.status == "pending" || paragraph.status == "error" || paragraph.text.isBlank()) return@filter false
-            inFlightDomIds.add(paragraph.domId)
-        }
-        if (paragraphsToProcess.isEmpty()) return
-        viewModelScope.launch {
-            val batchToTranslate = mutableListOf<VisibleParagraph>()
-            try {
-                paragraphsToProcess.forEach { paragraph ->
-                    val hash = TranslationCacheKey.create(paragraph.text, currentSettings)
-                    val cached = dao.getTranslation(hash)
-                    if (cached != null) {
-                        if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                        val cleanCached = TranslationTextCleaner.clean(cached.translation)
-                        val chunkResult = TranslationChunker.chunk(paragraph.text, cleanCached, longParagraphThreshold = currentSettings.longParagraphThreshold)
-                        webView.post { webView.evaluateJavascript(TranslationBridgeContract.targetTranslationInjectionScript(paragraph.domId, epoch, cleanCached, chunkResult)) { inFlightDomIds.remove(paragraph.domId) } }
-                    } else {
-                        batchToTranslate.add(paragraph)
-                    }
-                }
-                if (batchToTranslate.isEmpty()) return@launch
-                webView.post { batchToTranslate.forEach { webView.evaluateJavascript(TranslationBridgeContract.setPendingTranslationScript(it.domId), null) } }
-                batchToTranslate.chunked(batchSize).forEach { batch ->
-                    try {
-                        val texts = batch.map { it.text }
-                        val results = if (currentSettings.translationProvider.equals("custom", true) && currentSettings.orderedCustomAiProviders.isNotEmpty()) {
-                            translateCustomBatchWithFallback(texts, currentSettings)
-                        } else {
-                            provider.translateBatch(texts = texts, sourceLanguage = currentSettings.sourceLanguage, targetLanguage = currentSettings.targetLanguage, reasoningEffort = currentSettings.reasoningEffort)
-                        }
-                        if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) {
-                            batch.forEach { inFlightDomIds.remove(it.domId) }
-                            return@launch
-                        }
-                        batch.zip(results).forEach { (paragraph, rawTranslated) ->
-                            failedTranslationDomIds.remove(paragraph.domId)
-                            val cleanTranslated = TranslationTextCleaner.clean(rawTranslated)
-                            val hash = TranslationCacheKey.create(paragraph.text, currentSettings)
-                            dao.insertTranslation(CachedTranslation(hash, cleanTranslated))
-                            val chunkResult = TranslationChunker.chunk(paragraph.text, cleanTranslated, longParagraphThreshold = currentSettings.longParagraphThreshold)
-                            webView.post { webView.evaluateJavascript(TranslationBridgeContract.targetTranslationInjectionScript(paragraph.domId, epoch, cleanTranslated, chunkResult)) { inFlightDomIds.remove(paragraph.domId) } }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) { batch.forEach { inFlightDomIds.remove(it.domId) }; throw e }
-                        if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) {
-                            batch.forEach { inFlightDomIds.remove(it.domId) }
-                            return@launch
-                        }
-                        failedTranslationDomIds.addAll(batch.map { it.domId })
-                        
-                        val isRateLimit = e is ProviderFailure.RateLimit ||
-                                         e is TranslationFailure.RateLimit ||
-                                         e is ProviderFailure.Server && e.code == 503 ||
-                                         e is TranslationFailure.Server && e.code == 503
-                        
-                        val retryAfterSeconds = when (e) {
-                            is TranslationFailure.RateLimit -> e.retryAfter?.toIntOrNull() ?: 30
-                            is ProviderFailure.RateLimit -> e.retryAfter?.toIntOrNull() ?: 30
-                            is ProviderFailure.Server -> if (e.code == 503) 30 else 0
-                            is TranslationFailure.Server -> if (e.code == 503) 30 else 0
-                            else -> 0
-                        }
-                        
-                        val rawMessage = when (e) {
-                            is ProviderFailure.Configuration -> "Config: ${e.message}"
-                            is ProviderFailure.Authentication -> "Auth failed (${e.code})"
-                            is ProviderFailure.Server -> "Server error (${e.code})"
-                            is ProviderFailure.Connection -> "Network/Timeout"
-                            is ProviderFailure.Empty -> "Empty response"
-                            is ProviderFailure.RateLimit -> "Rate limited"
-                            is TranslationFailure.Configuration -> e.detailedMessage
-                            is TranslationFailure.Authentication -> e.detailedMessage
-                            is TranslationFailure.Server -> e.detailedMessage
-                            is TranslationFailure.Connection -> e.detailedMessage
-                            is TranslationFailure.RateLimit -> "Rate limited"
-                            is TranslationFailure.Invalid -> e.detailedMessage
-                            is TranslationFailure.Empty -> e.detailedMessage
-                            else -> e.localizedMessage ?: "Unknown error"
-                        }
-                        
-                        val errorMessage = formatCleanErrorMessage(rawMessage)
-                        
-                        webView.post { 
-                            batch.forEach { paragraph -> 
-                                webView.evaluateJavascript(TranslationBridgeContract.targetTranslationErrorInjectionScript(paragraph.domId, errorMessage, retryAfterSeconds)) { 
-                                    inFlightDomIds.remove(paragraph.domId) 
-                                } 
-                            } 
-                        }
-
-                        if (isRateLimit && retryAfterSeconds > 0) {
-                            viewModelScope.launch {
-                                delay(retryAfterSeconds * 1000L)
-                                // Reset status of failed paragraphs so they are picked up again
-                                batch.forEach {
-                                    failedTranslationDomIds.remove(it.domId)
-                                    resetParagraphRequest.emit(it.domId)
-                                }
-                                delay(100) // Small buffer
-                                rescanRequest.emit(Unit)
-                            }
-                        }
-                    }
-                }
-            } finally {
-                batchToTranslate.forEach { inFlightDomIds.remove(it.domId) }
-            }
+    fun onVisibleParagraphsScan(
+        scan: Any,
+        webView: WebView,
+        epoch: String,
+    ) {
+        if (scan is VisibleParagraphScan) {
+            translationCoordinator.onVisibleParagraphsScan(scan, webView, epoch)
         }
     }
 
-    fun onManualTranslateParagraph(domId: String, text: String, webView: WebView) {
-        if (!isTranslationEnabled() || text.isBlank()) return
-        if (!inFlightDomIds.add(domId)) return
-
-        val currentSettings = settings.value
-        val cacheIdentity = TranslationCacheKey.settingsIdentity(currentSettings)
-        val epoch = currentEpoch ?: System.currentTimeMillis().toString()
-        val provider = getTranslationProvider(currentSettings)
-        val dao = database.translationDao()
-
-        viewModelScope.launch {
-            var awaitingInjection = false
-            try {
-                val hash = TranslationCacheKey.create(text, currentSettings)
-                val cached = dao.getTranslation(hash)
-                if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                if (cached != null) {
-                    val cleanCached = TranslationTextCleaner.clean(cached.translation)
-                    val chunkResult = TranslationChunker.chunk(
-                        text,
-                        cleanCached,
-                        longParagraphThreshold = currentSettings.longParagraphThreshold,
-                    )
-                    awaitingInjection = webView.post {
-                        webView.evaluateJavascript(
-                            TranslationBridgeContract.targetTranslationInjectionScript(domId, epoch, cleanCached, chunkResult)
-                        ) { inFlightDomIds.remove(domId) }
-                    }
-                    return@launch
-                }
-
-                webView.post {
-                    webView.evaluateJavascript(TranslationBridgeContract.setPendingTranslationScript(domId), null)
-                }
-                val rawTranslated = if (currentSettings.translationProvider.equals("custom", true) && currentSettings.orderedCustomAiProviders.isNotEmpty()) {
-                    translateCustomParagraphWithFallback(text, currentSettings)
-                } else {
-                    provider.translate(
-                        text = text,
-                        sourceLanguage = currentSettings.sourceLanguage,
-                        targetLanguage = currentSettings.targetLanguage,
-                    )
-                }
-                if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                val cleanTranslated = TranslationTextCleaner.clean(rawTranslated)
-                failedTranslationDomIds.remove(domId)
-                dao.insertTranslation(CachedTranslation(hash, cleanTranslated))
-                val chunkResult = TranslationChunker.chunk(
-                    text,
-                    cleanTranslated,
-                    longParagraphThreshold = currentSettings.longParagraphThreshold,
-                )
-                awaitingInjection = webView.post {
-                    webView.evaluateJavascript(
-                        TranslationBridgeContract.targetTranslationInjectionScript(domId, epoch, cleanTranslated, chunkResult)
-                    ) { inFlightDomIds.remove(domId) }
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                failedTranslationDomIds.add(domId)
-                val rawMessage = e.localizedMessage ?: "Translation error"
-                val errorMessage = formatCleanErrorMessage(rawMessage)
-                awaitingInjection = webView.post {
-                    webView.evaluateJavascript(
-                        TranslationBridgeContract.targetTranslationErrorInjectionScript(domId, errorMessage, 0)
-                    ) { inFlightDomIds.remove(domId) }
-                }
-            } finally {
-                if (!awaitingInjection) inFlightDomIds.remove(domId)
-            }
-        }
-    }
-
-    private fun getTranslationProvider(settings: UserSettings): TranslationProvider {
-        return when (settings.translationProvider.lowercase()) {
-            "google" -> GoogleTranslateProvider()
-            "deepl" -> DeepLOneshotProvider(
-                client = CronetManager.getCallFactory(readerRepository.context)
-            )
-            "custom" -> {
-                val active = settings.activeCustomAiProvider
-                if (active != null) {
-                    CustomAiTranslationProvider(aiClient, active.apiKey, active.model, settings.temperature, settings.reasoningEffort)
-                } else GoogleTranslateProvider()
-            }
-            "wiktionary" -> WiktionaryProvider(lemmaResolver = lemmaResolver)
-            "dummy", "debug_fake" -> MockTranslateProvider()
-            else -> GoogleTranslateProvider()
-        }
-    }
-
-    private suspend fun translateCustomBatchWithFallback(texts: List<String>, settings: UserSettings): List<String> =
-        translateCustomWithFallback(settings) { provider ->
-            provider.translateBatch(texts, settings.sourceLanguage, settings.targetLanguage, settings.reasoningEffort)
-        }
-
-    private suspend fun translateCustomParagraphWithFallback(text: String, settings: UserSettings): String =
-        translateCustomWithFallback(settings) { provider ->
-            provider.translate(text, settings.sourceLanguage, settings.targetLanguage)
-        }
-
-    private suspend fun <T> translateCustomWithFallback(
-        settings: UserSettings,
-        request: suspend (CustomAiTranslationProvider) -> T
-    ): T = withAiRequestLock {
-        val providers = settings.orderedCustomAiProviders
-        retryRateLimitedWithFallback(providers.size) { providerIndex ->
-            val profile = providers[providerIndex]
-            awaitAiRequestSlot()
-            aiClient.updateUrl(profile.url)
-            val provider = CustomAiTranslationProvider(aiClient, profile.apiKey, profile.model, settings.temperature, settings.reasoningEffort)
-            retryInvalidAiResponseOnce(
-                beforeRetry = { awaitAiRequestSlot() }
-            ) { request(provider) }
-        }
-    }
-
-    private suspend fun <T> withAiRequestLock(action: suspend () -> T): T {
-        aiRequestMutex.lock()
-        try {
-            return action()
-        } finally {
-            aiRequestMutex.unlock()
-        }
-    }
-
-    private suspend fun awaitAiRequestSlot() {
-        val minimumIntervalMs = 1000L
-        val waitMs = minimumIntervalMs - (System.currentTimeMillis() - lastAiRequestStartedAtMs)
-        if (waitMs > 0) delay(waitMs)
-        lastAiRequestStartedAtMs = System.currentTimeMillis()
-    }
-
+    fun onManualTranslateParagraph(
+        domId: String,
+        text: String,
+        webView: WebView,
+    ) = translationCoordinator.onManualTranslateParagraph(domId, text, webView)
 }
-
-data class FootnoteData(
-    val title: String,
-    val content: String
-)
-
-data class BookSearchResult(
-    val chapterIndex: Int,
-    val chapterTitle: String,
-    val context: String,
-    val queryMatch: String,
-    val scrollFraction: Float,
-    val estimatedPage: Int,
-    val segmentIndex: Int = 0,
-)
-
-data class Bookmark(
-    val chapterIndex: Int,
-    val chapterTitle: String,
-    val scrollFraction: Float,
-    val estimatedPage: Int,
-    val snippet: String = "",
-    val timestamp: Long = System.currentTimeMillis(),
-    val segmentIndex: Int = 0,
-) {
-    fun toJSON() = JSONObject().apply {
-        put("chapterIndex", chapterIndex)
-        put("segmentIndex", segmentIndex)
-        put("chapterTitle", chapterTitle)
-        put("scrollFraction", scrollFraction.toDouble())
-        put("estimatedPage", estimatedPage)
-        put("snippet", snippet)
-        put("timestamp", timestamp)
-    }
-    companion object {
-        fun fromJSON(json: JSONObject) = Bookmark(
-            chapterIndex = json.getInt("chapterIndex"),
-            segmentIndex = json.optInt("segmentIndex", 0).coerceAtLeast(0),
-            chapterTitle = json.optString("chapterTitle", "Chapter"),
-            scrollFraction = json.getDouble("scrollFraction").toFloat(),
-            estimatedPage = json.getInt("estimatedPage"),
-            snippet = json.optString("snippet", ""),
-            timestamp = json.optLong("timestamp", 0)
-        )
-    }
-}
-
-data class TranslationResult(val domId: String, val translation: String, val failure: String? = null, val target: Any? = null)
-data class PendingTranslation(val domId: String, val handle: Any)

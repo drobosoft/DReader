@@ -27,8 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,10 +35,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.drobosoft.DReader.data.ReaderRepository
-import com.drobosoft.DReader.data.UserPreferencesRepository
-import com.drobosoft.DReader.data.api.OpenAiCompatibleClient
-import com.drobosoft.DReader.data.db.TranslationDatabase
 import com.drobosoft.DReader.ui.reader.ReaderScreen
 import com.drobosoft.DReader.ui.reader.ReaderViewModel
 import com.drobosoft.DReader.ui.settings.AppearanceSettingsScreen
@@ -50,7 +44,6 @@ import com.drobosoft.DReader.ui.settings.SettingsViewModel
 import com.drobosoft.DReader.ui.settings.SettingsSection
 import com.drobosoft.DReader.ui.settings.TranslationSettingsScreen
 import com.drobosoft.DReader.ui.theme.DReaderTheme
-import com.drobosoft.DReader.ui.utils.EInkManager
 import com.drobosoft.DReader.ui.utils.ImmersiveModeHelper
 import com.drobosoft.DReader.ui.utils.readerLifecycleDebug
 import kotlinx.coroutines.flow.first
@@ -67,10 +60,6 @@ sealed class NavRoute : NavKey {
 }
 
 class MainActivity : ComponentActivity() {
-    
-    private lateinit var readerRepository: ReaderRepository
-    private lateinit var userPrefsRepository: UserPreferencesRepository
-    private lateinit var eInkManager: EInkManager
     private var bookOpenHandler: ((Uri) -> Unit)? = null
     private var pendingBookUri: Uri? = null
     
@@ -91,6 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appContainer = (application as DReaderApplication).container
 
         val dm = resources.displayMetrics
         Log.d(
@@ -98,12 +88,12 @@ class MainActivity : ComponentActivity() {
             "densityDpi=${dm.densityDpi}, density=${dm.density}"
         )
         
-        readerRepository = ReaderRepository(this)
-        userPrefsRepository = UserPreferencesRepository(this)
-        eInkManager = EInkManager.create()
+        lifecycleScope.launch {
+            appContainer.userPrefsRepository.migratePlaintextApiKeysIfNeeded()
+        }
 
         lifecycleScope.launch {
-            userPrefsRepository.userSettings.collect { settings ->
+            appContainer.userPrefsRepository.userSettings.collect { settings ->
                 reverseButtonsSetting = settings.reverseHwButtons
                 useHwButtonsSetting = settings.useHwButtons
             }
@@ -120,7 +110,8 @@ class MainActivity : ComponentActivity() {
                         persistReadPermission(explicitUri, intent.flags)
                         initialRoute = NavRoute.Reader(explicitUri.toString())
                     } else {
-                        val lastUri = userPrefsRepository.getLastBookUri().first()
+                        val lastUri =
+                            appContainer.userPrefsRepository.getLastBookUri().first()
                         initialRoute = NavRoute.Reader(lastUri ?: "")
                     }
                     startReady = true
@@ -128,15 +119,14 @@ class MainActivity : ComponentActivity() {
                 
                 @OptIn(ExperimentalMaterial3Api::class)
                 CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                    if (startReady && initialRoute != null) {
+                    val route = initialRoute
+                    if (startReady && route != null) {
                         @Suppress("UNCHECKED_CAST")
-                        val backStack = rememberNavBackStack(initialRoute!! as NavKey) as NavBackStack<NavRoute>
+                        val backStack = rememberNavBackStack(route) as NavBackStack<NavRoute>
                         
                         DReaderApp(
                             backStack = backStack,
-                            readerRepository = readerRepository,
-                            userPrefsRepository = userPrefsRepository,
-                            eInkManager = eInkManager,
+                            appContainer = appContainer,
                             toggleImmersive = { enabled ->
                                 ImmersiveModeHelper.setImmersiveMode(window, enabled)
                             },
@@ -270,21 +260,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DReaderApp(
     backStack: NavBackStack<NavRoute>,
-    readerRepository: ReaderRepository,
-    userPrefsRepository: UserPreferencesRepository,
-    eInkManager: EInkManager,
+    appContainer: AppContainer,
     toggleImmersive: (Boolean) -> Unit,
     onPageKeyProvider: (((Boolean) -> Boolean) -> (() -> Unit)),
     onExternalBookOpenProvider: (((Uri) -> Unit)?) -> Unit,
     onOpenBookPicker: () -> Unit
 ) {
     val settingsViewModel: SettingsViewModel = viewModel(
-        factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                @Suppress("UNCHECKED_CAST")
-                return SettingsViewModel(userPrefsRepository) as T
-            }
-        }
+        factory = appContainer.settingsViewModelFactory(),
     )
 
     DisposableEffect(backStack) {
@@ -306,20 +289,7 @@ fun DReaderApp(
                 is NavRoute.Reader -> NavEntry(route) {
                     toggleImmersive(true)
                     val readerViewModel: ReaderViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val database = TranslationDatabase.getDatabase(readerRepository.context)
-                                val aiClient = OpenAiCompatibleClient()
-                                @Suppress("UNCHECKED_CAST")
-                                return ReaderViewModel(
-                                    readerRepository,
-                                    userPrefsRepository,
-                                    database,
-                                    aiClient,
-                                    eInkManager
-                                ) as T
-                            }
-                        }
+                        factory = appContainer.readerViewModelFactory(),
                     )
                     
                     LaunchedEffect(route.bookUri) {

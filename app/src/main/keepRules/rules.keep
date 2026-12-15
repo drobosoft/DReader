@@ -10,3 +10,32 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# WebView JavaScript bridge
+-keepattributes *Annotation*
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Onyx BOOX EPD SDK reflection
+-keep class com.onyx.android.sdk.api.device.** { *; }
+-dontwarn com.onyx.android.sdk.**
+
+# Retrofit and Moshi API models
+-keep class com.drobosoft.DReader.data.api.** { *; }
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-dontwarn com.gemalto.jp2.JP2Decoder
+
+# Kotlinx Serialization
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.drobosoft.DReader.**$$serializer { *; }
+-keepclassmembers class com.drobosoft.DReader.** {
+    *** Companion;
+}

@@ -2,21 +2,24 @@ package com.drobosoft.DReader.data.booxy
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
+import com.drobosoft.DReader.BuildConfig
+import com.drobosoft.DReader.data.api.HttpClientProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 import org.jsoup.Jsoup
-import org.jsoup.parser.Parser
 import java.io.IOException
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 data class BooxyBook(
     val id: Int,
@@ -40,7 +43,11 @@ data class BooxyBookUserState(
     val remotePercent: Int? = null,
     val remotePage: Int? = null,
     val remoteTotalPages: Int? = null,
-)
+    val inReadingList: Boolean = false,
+    val inReadList: Boolean = false,
+) {
+    val isInAnyList: Boolean get() = inReadingList || inReadList
+}
 
 data class BooxySearchOutcome(
     val books: List<BooxyBook>,
@@ -50,12 +57,21 @@ data class BooxySearchOutcome(
 data class BooxyBooklist(val id: Int, val name: String)
 
 class BooxyRepository(context: Context) {
-    private val credentialStore = BooxyCredentialStore(context.applicationContext)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .build()
+    private val appContext = context.applicationContext
+    private val credentialStore = BooxyCredentialStore(appContext)
+    private val client: OkHttpClient = HttpClientProvider.booxyClient
+    private val linkPrefs by lazy {
+        appContext.getSharedPreferences("booxy_book_links", Context.MODE_PRIVATE)
+    }
+
+    fun getLinkedBookId(bookKey: String): Int? =
+        linkPrefs.getInt(bookKey, -1).takeIf { it > 0 }
+
+    fun saveLinkedBookId(bookKey: String, cbdbBookId: Int) {
+        if (bookKey.isNotBlank() && cbdbBookId > 0) {
+            linkPrefs.edit().putInt(bookKey, cbdbBookId).apply()
+        }
+    }
 
     suspend fun savedUsername(): String? = withContext(Dispatchers.IO) {
         runCatching { credentialStore.read()?.username }.getOrNull()
@@ -84,65 +100,79 @@ class BooxyRepository(context: Context) {
     suspend fun signOut() = withContext(Dispatchers.IO) { credentialStore.clear() }
 
     /**
-     * Searches CBDB without any language filters via public web adv_search (with API fallback),
-     * tries smart title variants when needed, and scores results by author + title + ISBN.
+     * Searches by ISBN, the standard and original-title APIs, then CBDB fulltext as a fallback.
+     * Results are scored by author, title, and ISBN across smart title variants.
      */
     suspend fun searchBooksSmart(
         title: String,
         authorHint: String,
         isbn: String?,
+        preferOriginalTitles: Boolean = false,
     ): BooxySearchOutcome = withContext(Dispatchers.IO) {
         val found = linkedMapOf<Int, BooxyBook>()
         val usedQueries = ArrayList<String>()
 
         val cleanIsbn = isbn.orEmpty().filter(Char::isLetterOrDigit)
         if (cleanIsbn.length in 10..13) {
-            val response = runCatching {
-                api("/Search/FindByISBNExtended/${Uri.encode(cleanIsbn)}")
-            }.getOrNull()
+            val response = runCatching { api("/Search/FindByISBNExtended/${Uri.encode(cleanIsbn)}") }
+                .onFailure { debugLog("ISBN lookup failed: ${it.message}") }
+                .getOrNull()
             if (response != null && status(response) == "OK") {
-                usedQueries += "ISBN: $cleanIsbn"
+                usedQueries += "ISBN $cleanIsbn"
                 booksArray(response.optJSONObject("search_results"))?.forEach { book ->
                     found[book.id] = book.copy(isbnMatched = true)
                 }
             }
         }
 
-        val variants = buildTitleSearchQueries(title, authorHint)
+        val variants = buildTitleSearchQueries(title, authorHint).toMutableList()
+        val authorSurname = normalizeAuthorForInput(authorHint)
+            .split(Regex("\\s+"))
+            .lastOrNull { it.length >= 3 }
+            .orEmpty()
+        if (variants.isNotEmpty() && authorSurname.isNotBlank()) {
+            val withAuthor = "${variants.first()} $authorSurname"
+            if (withAuthor !in variants) variants += withAuthor
+        }
+
         for (query in variants) {
             if (found.values.any { it.isbnMatched }) break
-            val hasStrongMatch = found.values.any {
+            usedQueries += query
+
+            if (!preferOriginalTitles) {
+                searchBooxyApi(query, searchOriginal = false)
+                    .forEach { found.putIfAbsent(it.id, it) }
+            }
+
+            var hasStrongHit = found.values.any {
                 val scored = scoreBook(it, title, authorHint)
                 scored.matchScore >= STRONG_MATCH_THRESHOLD &&
                     (authorHint.isBlank() || scored.authorMatched)
             }
-            if (hasStrongMatch) break
-
-            usedQueries += query
-            val webResults = runCatching { searchWebAdv(query, fromPage = 1) }.getOrNull()
-            if (webResults != null) {
-                webResults.books.forEach { book -> found.putIfAbsent(book.id, book) }
-                // If page 1 is full (50) and still no author match, fetch page 2 once
-                if (webResults.totalReturned >= 50 && authorHint.isNotBlank() &&
-                    found.values.none { scoreBook(it, title, authorHint).authorMatched }
-                ) {
-                    runCatching { searchWebAdv(query, fromPage = 2) }.getOrNull()?.books?.forEach { book ->
-                        found.putIfAbsent(book.id, book)
-                    }
-                }
-            } else {
-                val form = listOf(
-                    "name" to query,
-                    "is_books" to "1",
-                    "search_original" to "1",
-                )
-                val response = api("/Search/FindByName/", form = form)
-                if (status(response) == "OK") {
-                    booksArray(response.optJSONObject("search_results"))?.forEach { book ->
-                        found.putIfAbsent(book.id, book)
-                    }
-                }
+            if (preferOriginalTitles || !hasStrongHit) {
+                searchBooxyApi(query, searchOriginal = true)
+                    .forEach { found.putIfAbsent(it.id, it) }
             }
+
+            hasStrongHit = found.values.any {
+                val scored = scoreBook(it, title, authorHint)
+                scored.matchScore >= STRONG_MATCH_THRESHOLD &&
+                    (authorHint.isBlank() || scored.authorMatched)
+            }
+
+            if (!hasStrongHit) {
+                runCatching { searchCbdbFulltext(query) }
+                    .onFailure { debugLog("CBDB fulltext failed for '$query': ${it.message}") }
+                    .getOrDefault(emptyList())
+                    .forEach { found.putIfAbsent(it.id, it) }
+            }
+
+            val done = found.values.any {
+                val scored = scoreBook(it, title, authorHint)
+                scored.matchScore >= STRONG_MATCH_THRESHOLD &&
+                    (authorHint.isBlank() || scored.authorMatched)
+            }
+            if (done) break
         }
 
         val scored = found.values
@@ -155,81 +185,107 @@ class BooxyRepository(context: Context) {
                     .thenBy { it.title.lowercase(Locale.ROOT) },
             )
 
-        BooxySearchOutcome(books = scored, executedQueries = usedQueries)
+        debugLog("searchBooksSmart('$title', author='$authorHint') -> ${scored.size} books")
+        BooxySearchOutcome(
+            books = scored,
+            executedQueries = usedQueries,
+        )
     }
 
-    private data class WebSearchBatch(
-        val books: List<BooxyBook>,
-        val totalReturned: Int,
-    )
+    private fun searchBooxyApi(query: String, searchOriginal: Boolean): List<BooxyBook> {
+        val form = buildList {
+            add("name" to query)
+            add("is_books" to "1")
+            if (searchOriginal) add("search_original" to "1")
+        }
+        val response = runCatching { api("/Search/FindByName", form = form) }
+            .onFailure {
+                debugLog(
+                    "Booxy API Search/FindByName(orig=$searchOriginal) failed for '$query': ${it.message}",
+                )
+            }
+            .getOrNull() ?: return emptyList()
 
-    private fun searchWebAdv(query: String, fromPage: Int = 1, isbn: String = ""): WebSearchBatch {
-        val url = "https://www.cbdb.cz/ajax_server/adv_search.php".toHttpUrl().newBuilder()
-            .addQueryParameter("action", "adv_search")
-            .addQueryParameter("from", fromPage.toString())
-            .addQueryParameter("name", query)
-            .addQueryParameter("orig", "1")
-            .addQueryParameter("category_1", "")
-            .addQueryParameter("category_2", "")
-            .addQueryParameter("category_3", "")
-            .addQueryParameter("tag_1", "")
-            .addQueryParameter("tag_2", "")
-            .addQueryParameter("tag_3", "")
-            .addQueryParameter("publisher", "")
-            .addQueryParameter("rating", "")
-            .addQueryParameter("isbn", isbn)
-            .addQueryParameter("readed", "")
-            .addQueryParameter("in_serie", "")
-            .addQueryParameter("lang", "")
-            .addQueryParameter("is_audiobook", "0")
-            .addQueryParameter("is_ebook", "0")
+        val responseStatus = status(response)
+        if (responseStatus != "OK") {
+            debugLog(
+                "Booxy API Search/FindByName(orig=$searchOriginal) status='$responseStatus' for '$query'",
+            )
+            return emptyList()
+        }
+        val books = booksArray(response.optJSONObject("search_results")).orEmpty()
+        debugLog("Booxy API Search/FindByName(orig=$searchOriginal) '$query' -> ${books.size} books")
+        return books
+    }
+
+    private fun searchCbdbFulltext(query: String): List<BooxyBook> {
+        val url = "https://www.cbdb.cz/hledat".toHttpUrl().newBuilder()
+            .addQueryParameter("text", query)
             .build()
-
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "DReader/1.0 (Android)")
-            .header("X-Requested-With", "XMLHttpRequest")
-            .header("Referer", "https://www.cbdb.cz/")
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            )
+            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+            .header("Accept-Language", "cs-CZ,cs;q=0.9,en;q=0.5")
             .get()
             .build()
-
-        val xml = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("CBDB Web HTTP ${response.code}.")
-            response.body?.string().orEmpty()
+        val (finalUrl, html) = client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            debugLog(
+                "FULLTEXT GET $url -> HTTP ${response.code}, finalUrl=${response.request.url}, len=${body.length}",
+            )
+            if (!response.isSuccessful) {
+                debugLog("FULLTEXT error snippet: ${body.take(400)}")
+                throw IOException("CBDB fulltext HTTP ${response.code}.")
+            }
+            response.request.url.toString() to body
         }
-        if (xml.isBlank()) return WebSearchBatch(emptyList(), 0)
+        if (html.isBlank()) return emptyList()
+        val doc = Jsoup.parse(html, "https://www.cbdb.cz")
 
-        val doc = Jsoup.parse(xml, "", Parser.xmlParser())
-        val totalNum = doc.selectFirst("num")?.text()?.trim()?.toIntOrNull() ?: 0
-        val books = doc.select("item").mapNotNull { item ->
-            val bookUrl = item.selectFirst("url")?.text()?.trim().orEmpty()
-            val id = Regex("""kniha-(\d+)""").find(bookUrl)?.groupValues?.get(1)?.toIntOrNull()
-                ?: return@mapNotNull null
-            val rawName = item.selectFirst("name")?.text().orEmpty()
-            val rawOrig = item.selectFirst("orig_name")?.text().orEmpty()
-            val rawAuthors = item.selectFirst("authors")?.text().orEmpty()
-
-            val cleanName = Jsoup.parse(rawName).text().trim()
-            val cleanOrig = Jsoup.parse(rawOrig).text().trim()
-            // <authors> contains <a> tags separated by whitespace/newlines
-            val authorLinks = Jsoup.parse(rawAuthors).select("a")
+        val directId = Regex("""kniha-(\d+)-""").find(finalUrl)?.groupValues?.get(1)?.toIntOrNull()
+        if (directId != null) {
+            val title = doc.selectFirst("h1")?.text()?.trim().orEmpty()
+            val authors = doc.select("a[href*='autor-']")
                 .map { it.text().trim() }
                 .filter(String::isNotBlank)
-            val cleanAuthors = if (authorLinks.isNotEmpty()) {
-                authorLinks.joinToString(", ")
-            } else {
-                Jsoup.parse(rawAuthors).text().replace(Regex("\\s+"), " ").trim()
+                .distinct()
+                .joinToString(", ")
+            if (title.isNotBlank()) {
+                debugLog("FULLTEXT direct redirect -> id=$directId, title='$title', authors='$authors'")
+                return listOf(BooxyBook(id = directId, title = title, authors = authors))
             }
-
-            BooxyBook(
-                id = id,
-                title = cleanName.ifBlank { cleanOrig },
-                originalTitle = cleanOrig,
-                authors = cleanAuthors,
-                rating = null,
-            )
         }
-        return WebSearchBatch(books = books, totalReturned = totalNum.coerceAtLeast(books.size))
+
+        val parsed = doc.select("a[href*='kniha-']")
+            .mapNotNull { link ->
+                val href = link.attr("href")
+                val id = Regex("""kniha-(\d+)-""").find(href)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: return@mapNotNull null
+                val row = link.closest("div, li, tr") ?: link.parent() ?: return@mapNotNull null
+                val title = link.text().trim()
+                if (title.isBlank()) return@mapNotNull null
+                val authors = row.select("a[href*='autor-']")
+                    .map { it.text().trim() }
+                    .filter(String::isNotBlank)
+                    .distinct()
+                    .joinToString(", ")
+                val year = Regex("""\b(1[5-9]\d{2}|20\d{2})\b""")
+                    .find(row.text())?.value.orEmpty()
+                BooxyBook(id = id, title = title, authors = authors, year = year)
+            }
+            .distinctBy(BooxyBook::id)
+        debugLog("FULLTEXT parsed ${parsed.size} books for '$query'")
+        return parsed
+    }
+
+    private fun debugLog(message: String) {
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, message)
+        }
     }
 
     suspend fun bookDetails(bookId: Int): BooxyBook = withContext(Dispatchers.IO) {
@@ -285,11 +341,47 @@ class BooxyRepository(context: Context) {
             }
         }
 
+        var inReadingList = false
+        var inReadList = false
+        runCatching {
+            val lists = api("/Booklist/GetUserBooklists/${account.userId}", account.token)
+            if (status(lists) == "OK") {
+                val booklists = jsonArray(lists, "booklists").mapNotNull(::parseBooklist)
+                val readingList = booklists.firstOrNull { isReadingList(it.name) }
+                val readList = booklists.firstOrNull { isReadList(it.name) }
+
+                fun listContainsBook(listId: Int): Boolean {
+                    val response = api(
+                        "/Booklist/GetBooksFromBooklist/$listId",
+                        account.token,
+                        listOf(
+                            "user" to account.userId.toString(),
+                            "sort" to "book_name",
+                        ),
+                    )
+                    if (status(response) != "OK") return false
+                    return jsonArray(response, "books").any { entry ->
+                        val book = entry.optJSONObject("book") ?: entry
+                        book.optInt("id", book.optInt("book_id", 0)) == bookId
+                    }
+                }
+
+                if (readingList != null) {
+                    inReadingList = runCatching { listContainsBook(readingList.id) }.getOrDefault(false)
+                }
+                if (readList != null) {
+                    inReadList = runCatching { listContainsBook(readList.id) }.getOrDefault(false)
+                }
+            }
+        }.onFailure { debugLog("Failed to fetch user booklists: ${it.message}") }
+
         BooxyBookUserState(
             userStars = stars,
             remotePercent = remotePercent,
             remotePage = remotePage,
             remoteTotalPages = remoteTotalPages,
+            inReadingList = inReadingList,
+            inReadList = inReadList,
         )
     }
 
@@ -393,6 +485,7 @@ class BooxyRepository(context: Context) {
         token: String? = null,
         form: List<Pair<String, String>>? = null,
     ): JSONObject {
+        val endpoint = "$API/${path.trimStart('/')}"
         val headers = okhttp3.Headers.Builder()
             .add("App-Version", "4755")
             .add("App-Platform", "android")
@@ -410,19 +503,85 @@ class BooxyRepository(context: Context) {
                 .build()
         }
         val request = Request.Builder()
-            .url("$API$path")
+            .url(endpoint)
             .headers(headers.build())
             .apply { if (body != null) post(body) }
             .build()
+        val safeFormSummary = form?.joinToString(", ") { (key, value) ->
+            if (isSensitiveLogField(key)) "$key=***" else "$key=$value"
+        }.orEmpty()
+        debugLog(
+            "API -> $endpoint${if (safeFormSummary.isNotBlank()) " [$safeFormSummary]" else ""}",
+        )
         return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("CBDB HTTP ${response.code}.")
             val text = response.body?.string().orEmpty()
+            val containsSensitiveData = !token.isNullOrBlank() ||
+                path.contains("login", ignoreCase = true) ||
+                form.orEmpty().any { (key, _) -> isSensitiveLogField(key) }
+            val responseSnippet = if (containsSensitiveData) {
+                "[redacted]"
+            } else {
+                safeResponseForLog(text).take(500)
+            }
+            debugLog("API <- $path HTTP ${response.code} (${text.length} chars): $responseSnippet")
+            if (!response.isSuccessful) throw IOException("CBDB HTTP ${response.code}.")
             try {
                 JSONObject(text)
             } catch (_: JSONException) {
                 throw IOException("CBDB vrátilo neplatnou odpověď.")
             }
         }
+    }
+
+    private fun safeResponseForLog(text: String): String =
+        try {
+            when (val value = JSONTokener(text).nextValue()) {
+                is JSONObject -> redactJsonForLog(value).toString()
+                is JSONArray -> redactJsonForLog(value).toString()
+                else -> "[non-JSON response omitted]"
+            }
+        } catch (_: Exception) {
+            "[unparseable response omitted]"
+        }
+
+    private fun redactJsonForLog(value: JSONObject): JSONObject = JSONObject().apply {
+        val keys = value.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val item = value.opt(key)
+            put(
+                key,
+                if (isSensitiveLogField(key)) "[redacted]" else redactJsonValueForLog(item),
+            )
+        }
+    }
+
+    private fun redactJsonForLog(value: JSONArray): JSONArray = JSONArray().apply {
+        for (index in 0 until value.length()) {
+            put(redactJsonValueForLog(value.opt(index)))
+        }
+    }
+
+    private fun redactJsonValueForLog(value: Any?): Any? = when (value) {
+        is JSONObject -> redactJsonForLog(value)
+        is JSONArray -> redactJsonForLog(value)
+        else -> value
+    }
+
+    private fun isSensitiveLogField(name: String): Boolean {
+        val normalizedName = name.lowercase(Locale.ROOT)
+        return listOf(
+            "password",
+            "token",
+            "secret",
+            "authorization",
+            "cookie",
+            "username",
+            "nick",
+            "email",
+            "apikey",
+            "api_key",
+        ).any(normalizedName::contains)
     }
 
     private fun parseBook(json: JSONObject): BooxyBook {
@@ -514,43 +673,48 @@ class BooxyRepository(context: Context) {
     }
 
     internal fun buildTitleSearchQueries(rawTitle: String, rawAuthor: String): List<String> {
-        val cleaned = rawTitle
+        var cleaned = rawTitle
+            .replace(Regex("""\.(epub|pdf|mobi|azw3)$""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\([^)]*\)"""), " ")
             .replace(Regex("""\[[^\]]*]"""), " ")
+            .replace(Regex("""^\s*\d+\s*[-–—.:]\s*"""), "")
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (cleaned.isBlank()) return emptyList()
 
-        val candidates = LinkedHashSet<String>()
-        candidates += cleaned
+        val seriesNumber = Regex("""\b(?:\d{1,3}|(?:vol|volume|book|part)\s*\d+)\b""", RegexOption.IGNORE_CASE)
+        cleaned = cleaned.replace(seriesNumber, " ").replace(Regex("""\s+"""), " ").trim()
+        if (cleaned.isBlank()) return emptyList()
 
-        // Subtitle split (e.g. "El Sendador: Am Rio de la Plata")
-        val splitParts = cleaned.split(Regex("""\s*[:–—-]\s*"""))
-            .map(String::trim)
+        val segments = cleaned.split(Regex("""\s*[:–—-]\s*"""))
+            .map { part ->
+                part.replace(seriesNumber, " ").replace(Regex("""\s+"""), " ").trim()
+            }
             .filter { it.length >= 4 }
-        splitParts.maxByOrNull { it.length }?.let { candidates += it }
-
-        // Strip leading prepositions / articles (e.g. "Na Rio de la Plata" -> "Rio de la Plata")
-        val withoutLeadingStopWords = cleaned.split(Regex("""\s+"""))
+        val candidates = LinkedHashSet<String>()
+        segments.maxByOrNull(String::length)?.let { candidates += it }
+        candidates += segments.joinToString(" ")
+        candidates += segments.filterNot { it.matches(Regex("""\d+""")) }.joinToString(" ")
+        candidates += cleaned
+        val withoutLeadingStopWords = candidates.firstOrNull().orEmpty().split(Regex("""\s+"""))
             .dropWhile { normalized(it) in LEADING_STOP_WORDS }
             .joinToString(" ")
             .trim()
-        if (withoutLeadingStopWords.length >= 4) {
-            candidates += withoutLeadingStopWords
-        }
+        if (withoutLeadingStopWords.length >= 4) candidates += withoutLeadingStopWords
 
-        // Distinctive keywords (e.g. "Rio Plata") and single strongest keyword fallback ("Plata")
-        val contentWords = normalized(cleaned).split(' ')
-            .filter { it.length >= 3 && it !in ALL_STOP_WORDS }
+        return candidates.map { it.trim() }
+            .filter { it.length >= 3 }
             .distinct()
-        if (contentWords.size >= 2) {
-            candidates += contentWords.sortedByDescending { it.length }.take(3).joinToString(" ")
-        }
-        contentWords.maxByOrNull { it.length }?.takeIf { it.length >= 4 }?.let { strongest ->
-            candidates += strongest
-        }
+            .take(MAX_SEARCH_VARIANTS)
+    }
 
-        return candidates.filter { it.length >= 3 }.take(MAX_SEARCH_VARIANTS)
+    fun normalizeAuthorForInput(rawAuthor: String): String {
+        val value = rawAuthor.trim()
+            .takeUnless { it.equals("Unknown Author", ignoreCase = true) }
+            .orEmpty()
+        if (!value.contains(',')) return value
+        val parts = value.split(',').map(String::trim).filter(String::isNotBlank)
+        return if (parts.size == 2) "${parts[1]} ${parts[0]}" else value
     }
 
     internal fun scoreBook(book: BooxyBook, queryTitle: String, queryAuthor: String): BooxyBook {
@@ -710,6 +874,7 @@ class BooxyRepository(context: Context) {
 
     private companion object {
         const val API = "https://ms.cbdb.cz/v2"
+        private const val TAG = "BooxyRepository"
         const val MAX_SEARCH_VARIANTS = 5
         const val STRONG_MATCH_THRESHOLD = 120
         val LEADING_STOP_WORDS = setOf(

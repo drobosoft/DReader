@@ -2,39 +2,90 @@ package com.drobosoft.DReader.data.api
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.os.Build
+import android.util.Log
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.GZIPInputStream
 
-class LemmaResolver(private val context: Context) {
+class LemmaResolver(context: Context) {
 
+    private val appContext = context.applicationContext
     private val dbFile: File by lazy {
-        val target = context.getDatabasePath("lemma_index.db")
-        if (!target.exists()) {
+        val target = appContext.getDatabasePath(DB_FILE_NAME)
+        if (!target.exists() || target.length() == 0L) {
             target.parentFile?.mkdirs()
-            try {
-                context.assets.open("lemma_index.db").use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            } catch (_: Exception) {
-                // Asset might not exist or copy failed
-            }
+            cleanupOldVersions(target.parentFile)
+            extractAssetToTarget(target)
         }
         target
     }
 
     private val db: SQLiteDatabase? by lazy {
-        if (dbFile.exists() && dbFile.length() > 0) {
+        if (dbFile.exists() && dbFile.length() > 0L) {
             try {
                 SQLiteDatabase.openDatabase(
                     dbFile.path,
                     null,
-                    SQLiteDatabase.OPEN_READONLY
+                    SQLiteDatabase.OPEN_READONLY,
                 )
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                logWarning(
+                    "Failed to open lemma database ${dbFile.name}; deleting corrupt file",
+                    e,
+                )
+                dbFile.delete()
                 null
             }
         } else {
             null
         }
+    }
+
+    private fun extractAssetToTarget(target: File) {
+        val temp = File(target.parentFile, "$DB_FILE_NAME.tmp")
+        try {
+            val gzipOpened = runCatching { appContext.assets.open(ASSET_GZ_NAME) }.getOrNull()
+            if (gzipOpened != null) {
+                gzipOpened.use { raw ->
+                    GZIPInputStream(raw).use { gzip ->
+                        temp.outputStream().use { output -> gzip.copyTo(output) }
+                    }
+                }
+            } else {
+                appContext.assets.open(ASSET_PLAIN_NAME).use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } else {
+                check(temp.renameTo(target)) { "Failed to rename $temp to $target" }
+            }
+        } catch (e: Exception) {
+            logWarning("Failed to extract lemma database from assets", e)
+            if (temp.exists()) temp.delete()
+        }
+    }
+
+    private fun logWarning(message: String, error: Exception) {
+        try {
+            Log.w(TAG, message, error)
+        } catch (_: RuntimeException) {
+            // Android's Log methods are unavailable in local JVM unit tests.
+        }
+    }
+
+    private fun cleanupOldVersions(dir: File?) {
+        dir?.listFiles { file ->
+            file.name.startsWith("lemma_index") && file.name != DB_FILE_NAME
+        }?.forEach { it.delete() }
     }
 
     /**
@@ -100,5 +151,13 @@ class LemmaResolver(private val context: Context) {
 
     fun close() {
         db?.let { if (it.isOpen) it.close() }
+    }
+
+    private companion object {
+        const val TAG = "LemmaResolver"
+        const val DB_VERSION = 1
+        const val DB_FILE_NAME = "lemma_index_v$DB_VERSION.db"
+        const val ASSET_GZ_NAME = "lemma_index.db.gz"
+        const val ASSET_PLAIN_NAME = "lemma_index.db"
     }
 }

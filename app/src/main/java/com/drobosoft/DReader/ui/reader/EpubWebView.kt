@@ -356,7 +356,8 @@ internal fun EpubWebView(
         }
 
         val archive = latestBook?.archive ?: return false
-        val html = runCatching { archive.readEntryText(targetArchivePath!!) }.getOrNull() ?: return false
+        val archivePath = targetArchivePath ?: return false
+        val html = runCatching { archive.readEntryText(archivePath) }.getOrNull() ?: return false
         val doc = Jsoup.parse(html)
         val el = doc.getElementById(anchor)
             ?: doc.select("[name=$anchor]").first()
@@ -449,9 +450,8 @@ internal fun EpubWebView(
 
                     @JavascriptInterface
                     fun onInitialLayoutReady(snapshotJson: String) {
-                        val expectedSig = latestChapterSignature
                         post {
-                            if (tag != expectedSig) return@post
+                            if (tag != latestChapterSignature) return@post
                             val snapshot = TranslationBridgeContract.parseReaderSnapshot(snapshotJson)
                             evaluateJavascript(
                                 TranslationBridgeContract.setChapterIdentityScript(
@@ -687,7 +687,7 @@ internal fun EpubWebView(
                                         val cleanResult = result?.trim()?.removeSurrounding("\"")
                                         if (cleanResult == "true") {
                                             v.performClick()
-                                            evaluateJavascript("document.elementFromPoint($cssX, $cssY).click();", null)
+                                            evaluateJavascript("document.elementFromPoint($cssX, $cssY)?.click();", null)
                                         } else {
                                             val edge = if (latestUseEdgeZones) viewWidth * latestEdgeZoneWidth else 0f
                                             if (edge > 0 && upX < edge) {

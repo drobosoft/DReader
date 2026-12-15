@@ -48,13 +48,12 @@ fun TranslationSettingsScreen(
     val editingProviderId = editingProviderIdState ?: settings.customAiProviders.firstOrNull()?.id
 
     // Delete Confirmation Dialog
-    if (providerToDelete != null) {
+    providerToDelete?.let { provider ->
         AlertDialog(
             onDismissRequest = { providerToDelete = null },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val provider = providerToDelete!!
                         val newList = settings.customAiProviders.filter { it.id != provider.id }
                         val newOrder = settings.orderedCustomAiProviders.map { it.id }.filterNot { it == provider.id }
                         editingProviderIdState = newOrder.firstOrNull()
@@ -78,7 +77,7 @@ fun TranslationSettingsScreen(
                 }
             },
             title = { Text("Delete Provider?", color = Color.Black, fontWeight = FontWeight.Black) },
-            text = { Text("Are you sure you want to delete '${providerToDelete?.name}'?", color = Color.Black) },
+            text = { Text("Are you sure you want to delete '${provider.name}'?", color = Color.Black) },
             containerColor = Color.White,
             shape = RoundedCornerShape(12.dp),
             tonalElevation = 0.dp

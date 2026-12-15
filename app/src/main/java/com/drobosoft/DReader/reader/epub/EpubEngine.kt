@@ -447,9 +447,9 @@ object EpubEngine {
             var docEl = document.documentElement;
             if (docEl) {
                 var r = docEl.getBoundingClientRect();
-                if (r && r.width > 0) return r.width;
+                if (r && r.width > 0) return Math.floor(r.width);
             }
-            return Math.max(1, window.innerWidth || 1);
+            return Math.max(1, Math.floor(window.innerWidth || 1));
         }
 
         function dreaderApplySegmentBounds() {
@@ -598,19 +598,27 @@ object EpubEngine {
         function dreaderNotifyInitialReady() {
             dreaderInitPagination();
             dreaderRunInitialNavigation();
-            if (window.AndroidBridge && typeof window.AndroidBridge.onInitialLayoutReady === 'function') {
-                var info = dreaderGetPageInfo();
-                var rawAnchor = window.dreaderSelection && window.dreaderSelection.getReadingAnchor
-                    ? window.dreaderSelection.getReadingAnchor()
-                    : null;
-                var anchor = null;
-                try { anchor = rawAnchor ? JSON.parse(rawAnchor) : null; } catch (_) {}
-                window.AndroidBridge.onInitialLayoutReady(JSON.stringify({ pageInfo: info, readingAnchor: anchor }));
-            }
+            requestAnimationFrame(function() {
+                if (window.AndroidBridge && typeof window.AndroidBridge.onInitialLayoutReady === 'function') {
+                    var info = dreaderGetPageInfo();
+                    var rawAnchor = window.dreaderSelection && window.dreaderSelection.getReadingAnchor
+                        ? window.dreaderSelection.getReadingAnchor()
+                        : null;
+                    var anchor = null;
+                    try { anchor = rawAnchor ? JSON.parse(rawAnchor) : null; } catch (_) {}
+                    window.AndroidBridge.onInitialLayoutReady(JSON.stringify({ pageInfo: info, readingAnchor: anchor }));
+                }
+            });
+        }
+
+        function dreaderHandleResize() {
+            var prevPage = dreaderGetPageInfo().currentPage;
+            dreaderInitPagination();
+            dreaderGoToPage(prevPage);
         }
 
         window.addEventListener('DOMContentLoaded', dreaderInitPagination);
-        window.addEventListener('resize', dreaderInitPagination);
+        window.addEventListener('resize', dreaderHandleResize);
         window.addEventListener('load', function() {
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(function() {

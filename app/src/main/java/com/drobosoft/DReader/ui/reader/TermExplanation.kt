@@ -1,6 +1,23 @@
 package com.drobosoft.DReader.ui.reader
 
 import org.json.JSONObject
+import java.util.Locale
+
+enum class ExplanationInputType(val badgeLabel: String) {
+    WORD("SLOVO"),
+    PHRASE("FRÁZE"),
+    CONCEPT("POJEM"),
+    ;
+
+    companion object {
+        fun fromJsonValue(raw: String?): ExplanationInputType =
+            when (raw?.trim()?.uppercase(Locale.ROOT)) {
+                "PHRASE", "IDIOM" -> PHRASE
+                "CONCEPT", "ENTITY", "FOREIGN" -> CONCEPT
+                else -> WORD
+            }
+    }
+}
 
 data class TermExample(
     val original: String,
@@ -27,8 +44,28 @@ data class TermExplanation(
     val inflectionTables: List<List<List<String>>> = emptyList(),
     val synonyms: List<String> = emptyList(),
     val antonyms: List<String> = emptyList(),
-    val audioUrl: String? = null
+    val audioUrl: String? = null,
+    val inputType: ExplanationInputType = ExplanationInputType.WORD,
+    val wiktionaryDefinitions: List<String> = emptyList(),
+    val isAiEnriching: Boolean = false,
+    val aiEnrichmentError: String? = null,
 ) {
+    fun mergeWithAi(ai: TermExplanation): TermExplanation = copy(
+        translation = ai.translation.ifBlank { translation },
+        pronunciationIpa = ai.pronunciationIpa.ifBlank { pronunciationIpa },
+        lemma = ai.lemma.ifBlank { lemma },
+        grammar = ai.grammar.ifBlank { grammar },
+        explanation = ai.explanation.ifBlank { explanation },
+        wordBreakdown = ai.wordBreakdown.ifEmpty { wordBreakdown },
+        alternatives = ai.alternatives.ifEmpty { alternatives },
+        examples = (ai.examples + examples)
+            .distinctBy { it.original.lowercase(Locale.ROOT) }
+            .take(4),
+        inputType = ai.inputType,
+        isAiEnriching = false,
+        aiEnrichmentError = null,
+    )
+
     companion object {
         fun fromJson(term: String, json: String): TermExplanation? {
             return try {
@@ -69,7 +106,10 @@ data class TermExplanation(
                     alternatives = alternatives,
                     examples = examples,
                     wordBreakdown = breakdown,
-                    pronunciationIpa = obj.optString("pronunciationIpa", "").trim()
+                    pronunciationIpa = obj.optString("pronunciationIpa", "").trim(),
+                    inputType = ExplanationInputType.fromJsonValue(
+                        obj.optString("inputType", ""),
+                    ),
                 )
             } catch (e: Exception) {
                 null

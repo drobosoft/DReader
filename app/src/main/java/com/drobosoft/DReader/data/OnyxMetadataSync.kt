@@ -94,7 +94,22 @@ class OnyxMetadataSync(
         private var columnsLogged = false
     }
 
+    private val hasMetadataProvider: Boolean by lazy {
+        context == null || context.packageManager.resolveContentProvider(
+            "com.onyx.content.database.ContentProvider",
+            0,
+        ) != null
+    }
+
+    private val hasStatisticsProvider: Boolean by lazy {
+        context == null || context.packageManager.resolveContentProvider(
+            "com.onyx.kreader.statistics.provider",
+            0,
+        ) != null
+    }
+
     suspend fun readMetadata(bookPath: String): String = withContext(Dispatchers.IO) {
+        if (!hasMetadataProvider) return@withContext "Metadata provider unavailable"
         if (bookPath.isBlank()) return@withContext "Empty bookPath"
 
         val searchFileName = bookPath.substringAfterLast('/')
@@ -158,6 +173,7 @@ class OnyxMetadataSync(
         isbn: String,
         description: String
     ) = withContext(Dispatchers.IO) {
+        if (!hasMetadataProvider) return@withContext
         if (bookPath.isBlank()) return@withContext
 
         try {
@@ -223,6 +239,7 @@ class OnyxMetadataSync(
         bookTitle: String = "",
         position: OnyxPagePosition? = null
     ) = withContext(Dispatchers.IO) {
+        if (!hasMetadataProvider && !hasStatisticsProvider) return@withContext
         if (bookPath.isBlank()) return@withContext
 
         if (position != null && position.chapterIndex < 0) {
@@ -233,125 +250,127 @@ class OnyxMetadataSync(
         try {
             val searchFileName = fileName.ifBlank { bookPath.substringAfterLast('/') }
 
-            // Inspect columns once for diagnostics if needed
-            if (!columnsLogged) {
-                try {
-                    ops.query(METADATA_URI_STRING, null, null, null, null)?.use { cursor ->
-                        logger(TAG, "Available Metadata columns: ${cursor.columnNames.joinToString(", ")}")
-                        columnsLogged = true
-                    }
-                } catch (e: Exception) {
-                    logger(TAG, "Column inspection query failed: ${e.message}")
-                }
-            }
-
-            val progressStr = "$currentPage/$totalPages"
-            val now = System.currentTimeMillis()
-            val readingStatus = if (currentPage >= totalPages && totalPages > 1) 2 else 1
-
-            val selection = "nativeAbsolutePath = ? OR location = ? OR nocasePath = ? OR name = ?"
-            val selectionArgs = arrayOf(bookPath, bookPath, bookPath, searchFileName)
-
-            // 1. Query Metadata provider to fetch uuid (docId) and hashTag (md5) created during BOOX library scan
             var docId: String? = null
             var md5: String? = null
 
-            try {
-                ops.query(METADATA_URI_STRING, arrayOf("uuid", "hashTag", "nativeAbsolutePath", "progress", "readingStatus"), selection, selectionArgs, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val uuidIdx = cursor.getColumnIndex("uuid").takeIf { it != -1 }
-                        val md5Idx = cursor.getColumnIndex("hashTag").takeIf { it != -1 }
-                        if (uuidIdx != null) docId = cursor.getString(uuidIdx)
-                        if (md5Idx != null) md5 = cursor.getString(md5Idx)
+            if (hasMetadataProvider) {
+                // Inspect columns once for diagnostics if needed
+                if (!columnsLogged) {
+                    try {
+                        ops.query(METADATA_URI_STRING, null, null, null, null)?.use { cursor ->
+                            logger(TAG, "Available Metadata columns: ${cursor.columnNames.joinToString(", ")}")
+                            columnsLogged = true
+                        }
+                    } catch (e: Exception) {
+                        logger(TAG, "Column inspection query failed: ${e.message}")
                     }
                 }
-            } catch (e: Exception) {
-                logger(TAG, "Metadata query for docId/md5 failed: ${e.message}")
-            }
 
-            // 2. Values for Onyx Metadata ContentProvider:
-            // Only update reading progress and timestamps! Never overwrite scanned book metadata.
-            val values = mutableMapOf<String, Any?>(
-                "progress" to progressStr,
-                "readingStatus" to readingStatus,
-                "lastAccess" to now,
-                "updatedAt" to now,
-                "type" to "epub"
-            )
+                val progressStr = "$currentPage/$totalPages"
+                val now = System.currentTimeMillis()
+                val readingStatus = if (currentPage >= totalPages && totalPages > 1) 2 else 1
 
-            val writeLog = StringBuilder()
-            writeLog.appendLine("=== ONYX METADATA WRITE REQUEST ===")
-            writeLog.appendLine("URI: $METADATA_URI_STRING")
-            writeLog.appendLine("Selection: $selection")
-            writeLog.appendLine("SelectionArgs: [${selectionArgs.joinToString(", ")}]")
-            writeLog.appendLine("Values Payload:")
-            for ((k, v) in values) {
-                writeLog.appendLine("  $k = $v")
-            }
-            logger(TAG, writeLog.toString())
+                val selection = "nativeAbsolutePath = ? OR location = ? OR nocasePath = ? OR name = ?"
+                val selectionArgs = arrayOf(bookPath, bookPath, bookPath, searchFileName)
 
-            try {
-                val rowsUpdated = ops.update(METADATA_URI_STRING, values, selection, selectionArgs)
-                logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Primary update returned rowsUpdated=$rowsUpdated ===")
-
-                if (rowsUpdated > 0) {
-                    logger(TAG, "SUCCESS: Updated $rowsUpdated record(s) in Metadata for $searchFileName ($progressStr)")
-                } else {
-                    val altSelection = "nativeAbsolutePath LIKE ? OR nocasePath LIKE ? OR location LIKE ?"
-                    val altArgs = arrayOf("%$searchFileName%", "%$searchFileName%", "%$searchFileName%")
-                    logger(TAG, "Primary update affected 0 rows. Trying LIKE update with selection: $altSelection, args: [${altArgs.joinToString(", ")}]")
-
-                    val altUpdated = ops.update(METADATA_URI_STRING, values, altSelection, altArgs)
-                    logger(TAG, "=== ONYX METADATA WRITE RESPONSE: LIKE update returned rowsUpdated=$altUpdated ===")
-
-                    if (altUpdated > 0) {
-                        logger(TAG, "SUCCESS: Updated $altUpdated record(s) via LIKE for $searchFileName ($progressStr)")
-                    } else {
-                        logger(TAG, "LIKE update also affected 0 rows. Inserting fallback row for $searchFileName")
-                        val insertValues = values.toMutableMap()
-                        insertValues["nativeAbsolutePath"] = bookPath
-                        insertValues["location"] = bookPath
-                        insertValues["nocasePath"] = bookPath
-                        insertValues["name"] = searchFileName
-                        try {
-                            val insertResult = ops.insert(METADATA_URI_STRING, insertValues)
-                            logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Fallback insert returned URI=$insertResult ===")
-                        } catch (insertEx: Exception) {
-                            logger(TAG, "Insert fallback skipped/failed safely: ${insertEx.message}")
+                // Query provider values used to associate BOOX reading statistics.
+                try {
+                    ops.query(METADATA_URI_STRING, arrayOf("uuid", "hashTag", "nativeAbsolutePath", "progress", "readingStatus"), selection, selectionArgs, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val uuidIdx = cursor.getColumnIndex("uuid").takeIf { it != -1 }
+                            val md5Idx = cursor.getColumnIndex("hashTag").takeIf { it != -1 }
+                            if (uuidIdx != null) docId = cursor.getString(uuidIdx)
+                            if (md5Idx != null) md5 = cursor.getString(md5Idx)
                         }
                     }
+                } catch (e: Exception) {
+                    logger(TAG, "Metadata query for docId/md5 failed: ${e.message}")
                 }
-            } catch (e: Exception) {
-                logger(TAG, "=== ONYX METADATA WRITE ERROR: ${e.message} ===")
+
+                // Only update reading progress and timestamps, never scanned book metadata.
+                val values = mutableMapOf<String, Any?>(
+                    "progress" to progressStr,
+                    "readingStatus" to readingStatus,
+                    "lastAccess" to now,
+                    "updatedAt" to now,
+                    "type" to "epub"
+                )
+
+                val writeLog = StringBuilder()
+                writeLog.appendLine("=== ONYX METADATA WRITE REQUEST ===")
+                writeLog.appendLine("URI: $METADATA_URI_STRING")
+                writeLog.appendLine("Selection: $selection")
+                writeLog.appendLine("SelectionArgs: [${selectionArgs.joinToString(", ")}]")
+                writeLog.appendLine("Values Payload:")
+                for ((k, v) in values) {
+                    writeLog.appendLine("  $k = $v")
+                }
+                logger(TAG, writeLog.toString())
+
+                try {
+                    val rowsUpdated = ops.update(METADATA_URI_STRING, values, selection, selectionArgs)
+                    logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Primary update returned rowsUpdated=$rowsUpdated ===")
+
+                    if (rowsUpdated > 0) {
+                        logger(TAG, "SUCCESS: Updated $rowsUpdated record(s) in Metadata for $searchFileName ($progressStr)")
+                    } else {
+                        val altSelection = "nativeAbsolutePath LIKE ? OR nocasePath LIKE ? OR location LIKE ?"
+                        val altArgs = arrayOf("%$searchFileName%", "%$searchFileName%", "%$searchFileName%")
+                        logger(TAG, "Primary update affected 0 rows. Trying LIKE update with selection: $altSelection, args: [${altArgs.joinToString(", ")}]")
+
+                        val altUpdated = ops.update(METADATA_URI_STRING, values, altSelection, altArgs)
+                        logger(TAG, "=== ONYX METADATA WRITE RESPONSE: LIKE update returned rowsUpdated=$altUpdated ===")
+
+                        if (altUpdated > 0) {
+                            logger(TAG, "SUCCESS: Updated $altUpdated record(s) via LIKE for $searchFileName ($progressStr)")
+                        } else {
+                            logger(TAG, "LIKE update also affected 0 rows. Inserting fallback row for $searchFileName")
+                            val insertValues = values.toMutableMap()
+                            insertValues["nativeAbsolutePath"] = bookPath
+                            insertValues["location"] = bookPath
+                            insertValues["nocasePath"] = bookPath
+                            insertValues["name"] = searchFileName
+                            try {
+                                val insertResult = ops.insert(METADATA_URI_STRING, insertValues)
+                                logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Fallback insert returned URI=$insertResult ===")
+                            } catch (insertEx: Exception) {
+                                logger(TAG, "Insert fallback skipped/failed safely: ${insertEx.message}")
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    logger(TAG, "=== ONYX METADATA WRITE ERROR: ${e.message} ===")
+                }
             }
 
-            // 3. Sync Onyx Reading Statistics Provider if docId (uuid) and md5 (hashTag) are present
-            val titleName = bookTitle.ifBlank { searchFileName }
-            val relProgress = if (totalPages > 0) (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f) else 0f
+            if (hasStatisticsProvider) {
+                val titleName = bookTitle.ifBlank { searchFileName }
+                val relProgress = if (totalPages > 0) (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f) else 0f
 
-            val statValues = mutableMapOf<String, Any?>(
-                "type" to 1, // TYPE_READ_TIME = 1
-                "status" to 0, // STATUS_LOCAL = 0
-                "eventTime" to now,
-                "durationTime" to 5000L,
-                "readingProgress" to relProgress,
-                "hideRecord" to 0,
-                "currPage" to currentPage,
-                "lastPage" to totalPages,
-                "docId" to docId,
-                "md5" to md5,
-                "name" to titleName,
-                "title" to titleName,
-                "path" to bookPath,
-                "sid" to UUID.randomUUID().toString(),
-                "action" to "add"
-            )
+                val statValues = mutableMapOf<String, Any?>(
+                    "type" to 1, // TYPE_READ_TIME = 1
+                    "status" to 0, // STATUS_LOCAL = 0
+                    "eventTime" to System.currentTimeMillis(),
+                    "durationTime" to 5000L,
+                    "readingProgress" to relProgress,
+                    "hideRecord" to 0,
+                    "currPage" to currentPage,
+                    "lastPage" to totalPages,
+                    "docId" to docId,
+                    "md5" to md5,
+                    "name" to titleName,
+                    "title" to titleName,
+                    "path" to bookPath,
+                    "sid" to UUID.randomUUID().toString(),
+                    "action" to "add"
+                )
 
-            try {
-                val statResult = ops.insert(STATISTICS_URI_STRING, statValues)
-                logger(TAG, "=== ONYX STATISTICS INSERT: $STATISTICS_URI_STRING -> $statResult (page $currentPage/$totalPages) ===")
-            } catch (statEx: Exception) {
-                logger(TAG, "Onyx Statistics insert skipped/failed: ${statEx.message}")
+                try {
+                    val statResult = ops.insert(STATISTICS_URI_STRING, statValues)
+                    logger(TAG, "=== ONYX STATISTICS INSERT: $STATISTICS_URI_STRING -> $statResult (page $currentPage/$totalPages) ===")
+                } catch (statEx: Exception) {
+                    logger(TAG, "Onyx Statistics insert skipped/failed: ${statEx.message}")
+                }
             }
 
             // 4. Broadcast BOOX Widget Update

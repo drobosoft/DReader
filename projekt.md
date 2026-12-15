@@ -33,72 +33,11 @@ The content is organized as follows:
 - Files are sorted by Git change count (files with more changes are at the bottom)
 
 # Directory Structure
-````
-.agent/
-  .aiexclude
-  plan.md
-.artifacts/
-  594fd252-84c8-4986-9fa1-2dff6ec8ff45/
-    onyx_phase2_analysis.artifact.md
-  7664187b-f25f-42af-aeeb-db9c0d86c5ef/
-    implementation_plan.artifact.md
-  8523c408-7013-4b22-bdca-16e3b49341e2/
-    implementation_plan.artifact.md
-    pagepicker_reset_backlog.artifact.md
-  translation-before-reset/
-    app/
-      src/
-        debug/
-          java/
-            com/
-              drobosoft/
-                DReader/
-                  ui/
-                    settings/
-                      TranslationDiagnosticsPanel.kt
-        main/
-          assets/
-            selection.js
-          java/
-            com/
-              drobosoft/
-                DReader/
-                  data/
-                    api/
-                      GroqApi.kt
-                      GroqClient.kt
-                      TranslationProvider.kt
-                    db/
-                      Entities.kt
-                      TranslationDao.kt
-                      TranslationDatabase.kt
-                    UserPreferencesRepository.kt
-                  ui/
-                    reader/
-                      ParagraphSplitter.kt
-                      ReaderScreen.kt
-                      ReaderViewModel.kt
-                      TranslationBridgeContract.kt
-                      TranslationDiagnostics.kt
-                    settings/
-                      AppearanceSettingsScreen.kt
-                      SettingsViewModel.kt
-                      TranslationSettingsScreen.kt
-        test/
-          java/
-            com/
-              drobosoft/
-                DReader/
-                  ui/
-                    reader/
-                      TranslationBridgeContractTest.kt
-                      TranslationDiagnosticsTest.kt
-                  ParagraphSplitterTest.kt
-                  TranslationProviderTest.kt
-                  TranslationVisualPairingTest.kt
-      build.gradle.kts
-    MANIFEST.txt
+```
 app/
+  schemas/
+    com.drobosoft.DReader.data.db.TranslationDatabase/
+      1.json
   src/
     androidTest/
       java/
@@ -116,6 +55,7 @@ app/
                   DebugFakeTranslateProvider.kt
     main/
       assets/
+        lemma_index.db.gz
         selection.js
       java/
         com/
@@ -123,10 +63,14 @@ app/
             DReader/
               data/
                 api/
+                  CronetManager.kt
+                  HttpClientProvider.kt
+                  LemmaResolver.kt
                   OpenAiCompatibleApi.kt
                   OpenAiCompatibleClient.kt
                   TranslationProvider.kt
                   TranslationTextCleaner.kt
+                  WiktionaryEntry.kt
                 booxy/
                   BooxyCredentialStore.kt
                   BooxyRepository.kt
@@ -134,6 +78,7 @@ app/
                   Entities.kt
                   TranslationDao.kt
                   TranslationDatabase.kt
+                ApiKeySecretStore.kt
                 OnyxMetadataSync.kt
                 ReaderRepository.kt
                 UserPreferencesRepository.kt
@@ -150,13 +95,28 @@ app/
                   PdfModels.kt
               ui/
                 reader/
+                  BookLanguageUtils.kt
+                  BookmarkSnippetExtractor.kt
+                  BookProgressCalculator.kt
                   BooxyBookActions.kt
+                  EpubSearchEngine.kt
                   EpubWebView.kt
                   EpubWebViewUtils.kt
+                  PdfReaderController.kt
                   PdfReaderView.kt
+                  ReaderBookInfo.kt
+                  ReaderChrome.kt
+                  ReaderModels.kt
+                  ReaderOverlays.kt
+                  ReaderPagePicker.kt
                   ReaderScreen.kt
+                  ReaderTocDrawer.kt
+                  ReaderTranslationCoordinator.kt
                   ReaderViewModel.kt
+                  ReadingHistoryTracker.kt
+                  SpeechPlayback.kt
                   TermExplanation.kt
+                  TermExplanationPopup.kt
                   TranslationBridgeContract.kt
                   TranslationCacheKey.kt
                   TranslationChunker.kt
@@ -178,9 +138,9 @@ app/
                   EInkManager.kt
                   ImmersiveModeHelper.kt
                   ReaderLifecycleDebugLog.kt
+              AppContainer.kt
               DReaderApplication.kt
               MainActivity.kt
-            DReader.zip.txt
       keepRules/
         rules.keep
       res/
@@ -206,7 +166,13 @@ app/
               data/
                 api/
                   DebugFakeTranslateProviderTest.kt
+                  DeepLOneshotProviderTest.kt
+                  LemmaResolverTest.kt
+                  OpenAiCompatibleClientTest.kt
                   WiktionaryProviderTest.kt
+                booxy/
+                  BooxyRepositoryTest.kt
+                ApiKeyPreferencesTest.kt
                 BookTranslationSettingsTest.kt
                 OnyxMetadataSyncTest.kt
               reader/
@@ -223,6 +189,8 @@ app/
               ui/
                 reader/
                   BookmarkSegmentIndexTest.kt
+                  BookmarkSnippetExtractorTest.kt
+                  BookProgressCalculatorTest.kt
                   FormatCleanErrorMessageTest.kt
                   LanguageMatchingTest.kt
                   SpeechTextTest.kt
@@ -257,1931 +225,1529 @@ gradle.properties
 gradlew
 gradlew.bat
 settings.gradle.kts
-````
+```
 
 # Files
 
-## File: .agent/.aiexclude
-````
-plan.md
-````
-
-## File: .agent/plan.md
-````markdown
-# Project Plan
-
-Create a minimalist Android EPUB reader app named "DReader" optimized for BOOX e-ink devices. 
-Key features:
-- Open EPUB via SAF or Intent (no library screen).
-- Paginated reading (no animations).
-- HW buttons and 10% edge touch zones for navigation.
-- AI translation of paragraphs (Groq API).
-- AI word/phrase explanation on long press (custom Unicode-aware selection).
-- Immersive fullscreen mode.
-- E-ink optimizations (high contrast, no ripples/fades).
-- Bottom status bar with battery, title, page count.
-- Persistent storage for translations and reading position.
-- No modification to original EPUB files.
-- Phased implementation starting with project setup, fullscreen, and EPUB rendering with stable locators.
-
-## Project Brief
-
-# Project Brief: DReader
-
-## Features
-1. **Core E-Ink Reading Engine**: High-contrast, paginated EPUB rendering with zero animations and specialized navigation controls, including hardware button support and 10% edge touch zones.
-2. **AI-Powered Reading Tools**: Real-time paragraph translation and phrase explanation using the Groq API, triggered by a custom Unicode-aware long-press selection.
-3. **Immersive E-Ink UI**: A minimalist, distraction-free fullscreen interface featuring a persistent bottom status bar for battery levels, book title, and reading progress.
-4. **Non-Destructive Persistence**: Automatic local storage for reading positions and AI-generated insights, ensuring the original EPUB files remain untouched.
-
-## High-Level Technical Stack
-- **Language**: Kotlin
-- **UI Framework**: Jetpack Compose (optimized for high-contrast e-ink rendering)
-- **Navigation**: Jetpack Navigation 3 (State-driven)
-- **Adaptive Strategy**: Compose Material Adaptive Library
-- **Asynchrony**: Kotlin Coroutines
-- **Persistence**: Jetpack Room / DataStore (required for reading progress and AI cache)
-- **Networking**: Ktor or Retrofit (for Groq API integration)
-
-## Implementation Steps
-**Total Duration:** 28h 1m 4s
-
-### Etapa_1: Vytvoření Android projektu, Compose, Fullscreen režim, otevření EPUB přes file dialog (SAF) a registrace pro otevírání ze systému (Intent).
-- **Status:** COMPLETED
-- **Acceptance Criteria:**
-  - Projekt vytvořen
-  - Fullscreen režim funguje
-  - Otevírání EPUB přes SAF a Intent funguje
-  - Uživatel potvrdil funkčnost
-
-### Etapa_2: EPUB renderer (Readium), stránkované zobrazení, stabilní lokátory (CFI), uložení a obnovení pozice.
-- **Status:** COMPLETED
-- **Acceptance Criteria:**
-  - Renderer integrován
-  - Stránkování bez animací
-  - Pozice se ukládá a obnovuje
-  - Uživatel potvrdil funkčnost
-
-### Etapa_3: Spodní stavový panel (ikona baterie, %, titul knihy/kapitoly, číslo stránky) a hamburger menu se všemi položkami.
-- **Status:** COMPLETED
-- **Acceptance Criteria:**
-  - Panel je statický a černobílý
-  - Baterie se aktualizuje při změně
-  - Menu se otevírá okamžitě bez animace
-  - Uživatel potvrdil funkčnost
-
-### Etapa_4: HW tlačítka (Page/Volume), 10% okrajové dotykové zóny, rozlišení dotykových gest a deaktivace swipe gesta.
-- **Status:** COMPLETED
-- **Acceptance Criteria:**
-  - HW tlačítka otáčejí strany
-  - 10% zóny otáčejí strany
-  - Swipe gesto je vypnuto
-  - Uživatel potvrdil funkčnost
-
-### Etapa_5: Obnovit překlad bezpečně po resetu jako minimální fake pipeline: explicitně vybraný odstavec z aktivní stránky, krátké viditelné zpoždění, vložení TEST TRANSLATION a bezpečný reset při změně stránky.
-- **Status:** COMPLETED
-- **Updates:** Minimální fake pipeline implementována: jeden explicitně vybraný odstavec aktivní stránky, 900ms delay, deterministic TEST TRANSLATION se scope ID, generation invalidation a stale-result rejection při změně stránky, one-block replacement. Změny: FakeTranslationPipeline.kt, ReaderViewModel.kt, FakeTranslationPipelineTest.kt. Build assembleDebug prošel; testDebugUnitTest 29 prošlo. Readium/selection/navigation/providers/cache/next-page/UI nezměněny.
-- **Acceptance Criteria:**
-  - Zpracovává se pouze jeden explicitně vybraný odstavec aktivní stránky
-  - Fake provider vrací TEST TRANSLATION po krátkém timeru bez sítě
-  - Translation block se vloží pod odstavec a zachová one-paragraph/one-block
-  - Změna stránky bezpečně resetuje nebo ignoruje pending práci
-  - Build pass
-  - app does not crash
-- **Duration:** 19h 20m 12s
-
-### Etapa_6: Rozšířit fake pipeline na scope aktuální a následující stránky: page-turn trigger, identita stran, volitelné pokračování odstavce z předchozí stránky a deduplikace pouze uvnitř scope.
-- **Status:** IN_PROGRESS
-- **Updates:** Sjednocen outcome stav center tapu: SelectionGestureState.onUp nyní při paragraph callbacku přímo vrací TRANSLATE_PARAGRAPH; OPEN_MENU pouze bez callbacku; WebViewUtils dispatchuje outcome výhradně podle této hodnoty, reset/log již nehlásí stale OPEN_MENU. Edge navigation/selection zachovány. Přidán reducer test. Build prošel, 37 unit testů prošlo. Vizuální placement nebyl tímto krokem měněn.
-- **Acceptance Criteria:**
-  - Otočení stránky spouští scan pouze pro current/next scope
-  - Current a next page identity jsou viditelné a stabilní
-  - Není proveden full-book scan
-  - Deduplikace je omezena na aktuální scope
-  - make sure all existing tests pass
-  - build pass
-- **Duration:** 8h 40m 52s
-
-### Etapa_7: Přidat toolbar toggle pro překlady a observability fake provideru: vypnutí ruší nebo ignoruje pending práci, skryje či zakáže translation blocks, zapnutí znovu spustí current scope scan a UI zobrazí scope/page ID, delay a pořadí zpracování.
-- **Status:** IN_PROGRESS
-- **Acceptance Criteria:**
-  - Toolbar toggle vypíná a zapíná celý překladový proces
-  - Vypnutí neaplikuje pending výsledky a skryje nebo zakáže translation blocks
-  - Zapnutí spustí scan pouze aktuálního scope
-  - UI zobrazuje page/scope ID, delay a processing order
-  - The implemented UI must match the design provided in [Insert UI design image Path].
-- **StartTime:** 2026-09-16 09:25:02 CEST
-
-### Etapa_8: Run and Verify: po každé implementační fázi předat build, unit-test a runtime kontrolu critic_agentovi; ověřit stabilitu aplikace, shodu s požadavky a kritické UI problémy.
-- **Status:** PENDING
-- **Acceptance Criteria:**
-  - critic_agent ověří application stability bez crashů
-  - critic_agent potvrdí alignment with user requirements
-  - critic_agent reportuje critical UI issues
-  - make sure all existing tests pass
-  - build pass
-  - app does not crash
-````
-
-## File: .artifacts/594fd252-84c8-4986-9fa1-2dff6ec8ff45/onyx_phase2_analysis.artifact.md
-````markdown
-# Analýza BOOX/ONYX Metadata Integrace (Fáze 2)
-
-Tento dokument shrnuje analýzu možností mapování strukturální pozice čtení (`current_page_position_v2` / `v3`) pro BOOX NeoReader v projektu DReader.
-
----
-
-## A. Co už DReader ví
-DReader aktuálně disponuje těmito údaji o pozici čtení:
-- `chapterIndex`: Index aktuálně otevřené kapitoly (`currentChapterIndex`).
-- `currentPage` / `totalPages`: Fyzická stránka v rámci aktuální kapitoly (`ChapterPageInfo`).
-- `charCount`: Délka kapitoly v znacích (`chapter.charCount`).
-- `progressPercent`: Celkový lineární postup čtením celé knihy.
-- `DOM dokumenty`: XHTML/HTML soubory kapitol parsované přes `Jsoup` v `EpubEngine.kt`.
-
----
-
-## B. Co NeoReader/BOOX ukládá (`current_page_position_v2 / v3`)
-Z reálných testů na BOOX zařízení víme, že NeoReader do sloupců `current_page_position_v2` a `current_page_position_v3` ukládá strukturovaný JSON objekt:
+## File: app/schemas/com.drobosoft.DReader.data.db.TranslationDatabase/1.json
 ```json
 {
-  "chapterIndex": 42,
-  "nodePosition": 2676,
-  "textEndOffset": 1503,
-  "chapterStartPosition": 507817,
-  "chapterEndPosition": 542894,
-  "textStartOffset": 1443,
-  "chapterID": "id115",
-  "xpath": [1, 3, 6, 0]
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "ff96953377217a354cb2856975559014",
+    "entities": [
+      {
+        "tableName": "translations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`paragraphHash` TEXT NOT NULL, `translation` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, PRIMARY KEY(`paragraphHash`))",
+        "fields": [
+          {
+            "fieldPath": "paragraphHash",
+            "columnName": "paragraphHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "translation",
+            "columnName": "translation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "paragraphHash"
+          ]
+        }
+      },
+      {
+        "tableName": "explanations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`termHash` TEXT NOT NULL, `explanationJson` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, PRIMARY KEY(`termHash`))",
+        "fields": [
+          {
+            "fieldPath": "termHash",
+            "columnName": "termHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "explanationJson",
+            "columnName": "explanationJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "termHash"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ff96953377217a354cb2856975559014')"
+    ]
+  }
 }
 ```
 
----
-
-## C. Co lze bezpečně mapovat
-- `chapterIndex`: Index kapitoly lze bezpečně mapovat 1:1 na kapitoly v DReaderu.
-- `progress` / `total_page`: Fázové hodnoty `currentPage/totalPages` jsou empiricky ověřené a NeoReader je úspěšně akceptuje.
-
----
-
-## D. Co nelze bezpečně mapovat (`nodePosition`, `xpath`, `offsets`)
-DReader používá pro vykreslování a stránkování EPUB knih **CSS Multi-column layout** uvnitř `EpubWebView` (WebView vykreslovací jádro Chromium/WebKit).
-- Samotné rozvržení textu do sloupců a stránek provádí dynamicky prohlížeč na základě CSS vlastností (`column-width`, `column-gap`, `scrollLeft`).
-- DReader neudržuje virtuální strom DOM nodů, nepočítá XPath indexy uzlů ani znakové offsety v rámci jednotlivých paragrafů při listování stránkami.
-- Jakýkoliv pokus o dopočítání `nodePosition`, `xpath` nebo textových offsetů bez podpory renderovací pipeline by byl čistou hypotézou (odhadem), což porušuje pravidlo **„Nesmíš si formát current_page_position_v2/v3 vymýšlet ani implementovat falešnou kompatibilitu“**.
-
----
-
-## E. Závěr a doporučení
-1. **Neimplementovat falešnou kompatibilitu pro `v2/v3`:** Vzhledem k tomu, že DReader spoléhá na CSS Multi-column WebView pagination, nemáme k dispozici přesné DOM XPath uzly ani znakové offsety uzlů, které NeoReader očekává.
-2. **Bezpečné rozšíření rozhraní (`OnyxMetadataSync`):**
-   - Připravíme datovou třídu `OnyxPagePosition` jako volitelný parametr (`position: OnyxPagePosition? = null`).
-   - Pokud je `position == null`, `OnyxMetadataSync` synchronizuje ověřené hodnoty (`progress` a `total_page`) a **existující sloupce `current_page_position_v2 / v3` v databázi BOOX vůbec nezapisuje ani nepřepisuje** (zůstanou nedotčené).
-   - Tím je plně dodržena podmínka, že nesmíme přepsat platná data BOOXu náhodnými nebo prázdnými hodnotami.
-````
-
-## File: .artifacts/7664187b-f25f-42af-aeeb-db9c0d86c5ef/implementation_plan.artifact.md
-````markdown
-# Translation System Reset and Re-implementation
-
-The goal is to restore the automatic paragraph translation feature that previously allowed users to click a paragraph and see its translation inserted immediately below it. The current implementation is stuck in a "Phase 0/1" reset state using fake/mock logic. I will remove the existing translation-related logic and implement a clean, robust flow using Google Translate with automatic debug logging.
-
-## Proposed Changes
-
-### [Component: Reader Feature]
-
-#### [DELETE] [FakeTranslationPipeline.kt](file:///C:/Users/rober/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/DReader/ui/reader/FakeTranslationPipeline.kt)
-Remove the mock pipeline used during the reset phase.
-
-#### [MODIFY] [ReaderViewModel.kt](file:///C:/Users/rober/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderViewModel.kt)
-- Remove `TRANSLATION_RESET_DISABLED` flag.
-- Remove `FakeTranslationPipeline` instance.
-- Initialize and use `GoogleTranslateProvider` for actual translation calls.
-- Implement robust logging for the translation lifecycle:
-    - **DEBUG_TRANSLATION_START**: When a translation is requested.
-    - **DEBUG_TRANSLATION_PROVIDER**: Results from Google Translate (Success/Failure).
-    - **DEBUG_TRANSLATION_INJECTION**: When the result is ready to be sent to the WebView.
-- Update `translateParagraph` to handle actual network calls and emit results.
-
-### [Component: Data/API]
-
-#### [MODIFY] [TranslationProvider.kt](file:///C:/Users/rober/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/DReader/data/api/TranslationProvider.kt)
-- Keep `GoogleTranslateProvider` as the primary provider.
-- Keep other providers (Azure, Groq) but ensure they are not used in the default flow as requested.
-
-### [Component: Reader UI]
-
-#### [MODIFY] [ReaderScreen.kt](file:///C:/Users/rober/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderScreen.kt)
-- Add logging for the injection result received from the WebView.
-- Ensure the "TRANSLATING..." overlay correctly reflects the active state.
-
-## Verification Plan
-
-### Automated Tests
-- N/A (Integration with external API and WebView injection is best verified manually).
-
-### Manual Verification
-1.  **Open a book**: Load any EPUB.
-2.  **Toggle Translations**: Ensure translation is enabled in the menu.
-3.  **Click a Paragraph**: Tap any paragraph in the reader.
-4.  **Observe Logs**: Check Logcat for `DEBUG_TRANSLATION_*` tags to follow the process.
-5.  **Verify UI**: Ensure a new block of text appears below the clicked paragraph with the translated content.
-6.  **Test Errors**: If offline, verify that the "TRANSLATING..." state resolves and errors are logged.
-````
-
-## File: .artifacts/8523c408-7013-4b22-bdca-16e3b49341e2/implementation_plan.artifact.md
-````markdown
-# Implementation Plan - Task 2: Reader UI and Navigation
-
-Implement the Reader UI, including an immersive status bar, hamburger menu, and specialized page-turning logic for e-ink devices.
-
-## Proposed Changes
-
-### [Component: UI Utilities]
-
-#### [NEW] [BatteryReceiver.kt](file:///C:/Users/zt013856/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/dreader/ui/utils/BatteryReceiver.kt)
-Create a `BatteryReceiver` to listen for battery level and status changes.
-
-### [Component: Reader Feature]
-
-#### [MODIFY] [ReaderViewModel.kt](file:///C:/Users/zt013856/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/dreader/ui/reader/ReaderViewModel.kt)
-- Add state for battery level and status icon.
-- Add state for menu visibility.
-- Add hardware button configuration (enabled/reversed).
-- Add methods to toggle menu and handle page turns.
-
-#### [MODIFY] [ReaderScreen.kt](file:///C:/Users/zt013856/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/dreader/ui/reader/ReaderScreen.kt)
-- Implement `ReaderBottomBar` with battery, book/chapter info, and hamburger icon.
-- Implement `HamburgerMenu` as an overlay (instant, no animation).
-- Implement `EdgeTouchZones` for page turning (10% left/right).
-- Integrate with `Readium` to trigger page turns via `ReflowableWebRenditionState.controller`.
-- Use `BackHandler` to close the menu.
-- Ensure high contrast B&W design with no ripple effects.
-
-### [Component: Main Activity]
-
-#### [MODIFY] [MainActivity.kt](file:///C:/Users/zt013856/AndroidStudioProjects/DReader/app/src/main/java/com/drobosoft/dreader/MainActivity.kt)
-- Intercept hardware volume/page keys and delegate to `ReaderViewModel` if a book is open.
-- Refine `ImmersiveModeHelper` usage to ensure persistent immersive mode.
-
-## Verification Plan
-
-### Automated Tests
-- N/A for UI components (Manual verification preferred for e-ink responsiveness).
-
-### Manual Verification
-- Verify battery updates when charger is plugged/unplugged (via emulator or device).
-- Verify edge touch zones correctly trigger page turns.
-- Verify volume keys trigger page turns.
-- Verify hamburger menu opens instantly and contains all requested items.
-- Verify immersive mode remains active when menu is open.
-````
-
-## File: .artifacts/8523c408-7013-4b22-bdca-16e3b49341e2/pagepicker_reset_backlog.artifact.md
-````markdown
-# DReader Backlog
-
-## Backlog purpose and status conventions
-
-This document tracks known technical debt, open issues, and future work for DReader. It does not claim that any feature is implemented or complete.
-
-Status conventions:
-- **Open:** Work is identified and not yet resolved.
-- **In progress:** Work is actively being investigated or implemented.
-- **Deferred:** Intentionally postponed; not blocking current work.
-- **Blocked:** Cannot proceed until a dependency, decision, or issue is resolved.
-- **Done:** Verified complete under the phase-advancement rule below.
-
-## Phase-advancement rule
-
-Every implemented phase requires all of the following before advancing to the next phase:
-1. A successful build.
-2. Behavioral verification of the changed behavior.
-3. Explicit user confirmation to proceed.
-
-## Current known technical debt and open issues
-
-### Deferred: PagePicker reset button reliability
-
-- **Status:** Deferred; not blocking current work.
-- **Problem:** The PagePicker reset button is visible but does not reliably return to the exact position held before slider or chapter movement.
-- **Investigation needed:**
-  - Debug live Readium locator capture.
-  - Verify active rendition/controller navigation used by reset.
-  - Trace Compose/ViewModel state wiring and synchronization.
-- **Constraint:** Do not use an absolute page number as a fallback. Reset must rely on captured locator/position semantics.
-- **Tests required:**
-  - Open-origin locator capture.
-  - Lazy locator capture.
-  - Reset navigation callback.
-  - Unavailable locator handling.
-  - Reopening the picker preserves/uses the expected origin behavior.
-
-## Future UX/UI items
-
-### Planned/deferred: Readest-like Word Lens
-
-- **Status:** Planned/deferred; not started and not blocking current work.
-- **Goal:** Add an optional Word Lens reading aid that renders inline hints/glosses above difficult words, rather than opening a selection dialog.
-- **Per-book settings:** Allow Word Lens to be enabled or disabled independently for each book.
-- **Difficulty controls:** Support CEFR levels A1–C2; lower selected levels should show more hints.
-- **Hint presentation:** Provide hint-language selection, including an automatic/interface-language option, plus configurable hint size and monochrome/e-ink-friendly styling.
-- **Language data:** Use local language data packs with automatic or manual download, caching, and offline use.
-- **Reader safety:** Implement Unicode-aware tokenization and safe DOM annotation that preserves links, existing markup, text selection, search, TTS, and stable locators.
-- **Rendering approach:** Prefer ruby/inline rendering in the Readium WebView, with a fallback rendering strategy if ruby proves unstable.
-- **Navigation/state:** Re-paginate and restore the current locator after enabling Word Lens or changing its settings.
-- **Architecture:** Keep Word Lens language/hint processing separate from paragraph translation providers.
-- **Tests required:** Tokenization, CEFR filtering, language-pack/cache behavior, DOM safety, locator preservation, and verification that normal hint display makes no network calls.
-- **Research note:** Readest implementation details and its data format still require source-level verification before implementation.
-
-
-## Translation/providers items
-
-
-## EPUB/reader items
-
-
-## E-ink/BOOX items
-
-
-## Testing/reliability items
-
-
-## Architecture/maintenance items
-````
-
-## File: .artifacts/translation-before-reset/app/src/debug/java/com/drobosoft/DReader/ui/settings/TranslationDiagnosticsPanel.kt
-````kotlin
-package com.drobosoft.DReader.ui.settings
-
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import com.drobosoft.DReader.ui.reader.ReaderViewModel
-
-@Composable
-fun TranslationDiagnosticsPanel(
-    viewModel: ReaderViewModel,
-    onBack: () -> Unit
-) {
-    val diagnostics by viewModel.translationDiagnostics.collectAsState()
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color.White).padding(20.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text("TRANSLATION DIAGNOSTICS", color = Color.Black)
-        Text(
-            "scope=${diagnostics.activePageScope}\nwebViews=${diagnostics.activeWebViewCount}\nselected=${diagnostics.selectedWebViewIdentity ?: "none"}\nhref=${diagnostics.selectedWebViewHref ?: "none"}\njsReady=${diagnostics.jsReady}\nscan=${diagnostics.scanAttempts}/${diagnostics.scanResults} visible=${diagnostics.visibleParagraphCount}\nqueue=${diagnostics.queueSize} cacheHits=${diagnostics.cacheHits}\nprovider start/success/fail=${diagnostics.providerStarts}/${diagnostics.providerSuccesses}/${diagnostics.providerFailures}\ninject success/fail=${diagnostics.domInjectionSuccesses}/${diagnostics.domInjectionFailures}\nlastError=${diagnostics.lastSafeErrorCategory ?: "none"}",
-            color = Color.Black
-        )
-        Button(onClick = viewModel::requestDebugScan, modifier = Modifier.fillMaxWidth()) { Text("Scan current page") }
-        Button(onClick = viewModel::requestDebugFakeInjection, modifier = Modifier.fillMaxWidth()) { Text("Inject fake translation") }
-        Button(onClick = viewModel::requestDebugReinjectSelectionJs, modifier = Modifier.fillMaxWidth()) { Text("Reinject selection.js") }
-        Button(onClick = viewModel::clearCurrentTranslationDiagnostics, modifier = Modifier.fillMaxWidth()) { Text("Clear current translation state") }
-        Button(onClick = viewModel::requestDebugProviderHealthCheck, modifier = Modifier.fillMaxWidth()) { Text("Provider health check") }
-        Spacer(Modifier.height(8.dp))
-        Text("LOG", color = Color.Black)
-        Text(diagnostics.events.joinToString("\n").ifBlank { "No events." }, color = Color.Black)
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/assets/selection.js
-````javascript
-(function() {
-    if (window.dreaderSelection) { window.dreaderSelectionReady = Promise.resolve(true); return; }
-    function log(message) { try { console.debug('[DReaderSelection] ' + message); } catch (_) {} }
-    function textNode(node) { if (!node) return null; if (node.nodeType === Node.TEXT_NODE) return node; var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); return walker.nextNode(); }
-    function normalizeNode(node) { return textNode(node) || node; }
-    function pointRange(x,y) { var fn=document.caretRangeFromPoint||document.caretPositionFromPoint; if(!fn) { log('coordinate lookup unavailable'); return null; } var r=document.caretRangeFromPoint?document.caretRangeFromPoint(x,y):null; if(!r&&document.caretPositionFromPoint){var p=document.caretPositionFromPoint(x,y);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset);r.setEnd(p.offsetNode,p.offset);}} log('coordinate lookup x='+x+' y='+y+' result='+(!!r)); return r; }
-    function paragraphNode(node) { var element=node && (node.nodeType===Node.ELEMENT_NODE ? node : node.parentElement); return element && (element.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6') || element); }
-    function paragraphId(node, index) { if (!node.dataset.dreaderParagraphId) node.dataset.dreaderParagraphId='p-'+index+'-'+Math.abs((node.innerText||'').length)+'-'+(node.innerText||'').slice(0,12).replace(/\s/g,''); return node.dataset.dreaderParagraphId; }
-    function visible(node) { var r=node.getBoundingClientRect(); return r.bottom>0 && r.top<window.innerHeight && (node.innerText||'').trim().length>0; }
-    function pageIdentity() { return (document.documentElement.getAttribute('data-readium-href') || location.href || 'active-page').split('#')[0]; }
-    function escapeHtml(value) { return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-    function domIdOf(record) { return typeof record === 'string' ? record : record && record.domId; }
-    function paragraphFor(record) { var domId=domIdOf(record); return domId ? document.querySelector('[data-dreader-paragraph-id="'+CSS.escape(domId)+'"]') : null; }
-    function inject(record, html) { var domId=domIdOf(record), node=paragraphFor(record); if(!node) return false; var old=node.nextElementSibling; if(old && old.classList.contains('dreader-translation')) old.remove(); var block=document.createElement('div'); block.className='dreader-translation'; block.dataset.dreaderFor=domId; block.innerHTML=html; node.insertAdjacentElement('afterend',block); node.dataset.dreaderStatus='translated'; return true; }
-    window.dreaderSelection = {
-        getWordAtPoint:function(x,y){var r=pointRange(Number(x),Number(y));if(!r||!r.startContainer)return null;var n=normalizeNode(r.startContainer);if(!n||n.nodeType!==Node.TEXT_NODE)return null;var e=n.parentElement,c=e&&e.closest('p,div,li,blockquote')||e;return JSON.stringify({text:n.nodeValue||'',offset:Math.min(r.startOffset,(n.nodeValue||'').length),context:c?c.innerText:''});},
-        getParagraphAtPoint:function(x,y){var r=pointRange(x,y);if(!r)return null;var p=paragraphNode(r.startContainer);return p?JSON.stringify({text:p.innerText}):null;},
-        getRangeBetweenPoints:function(x1,y1,x2,y2){var a=pointRange(Number(x1),Number(y1)),b=pointRange(Number(x2),Number(y2));if(!a||!b)return null;var r=document.createRange(),s=a,e=b;if(a.compareBoundaryPoints(Range.START_TO_START,b)>0){s=b;e=a;}s.startContainer=normalizeNode(s.startContainer);e.startContainer=normalizeNode(e.startContainer);if(!s.startContainer||!e.startContainer)return null;r.setStart(s.startContainer,Math.min(s.startOffset,s.startContainer.nodeValue.length));r.setEnd(e.startContainer,Math.min(e.offset,e.startContainer.nodeValue.length));return JSON.stringify({text:r.toString(),startNodeText:s.startContainer.nodeValue||'',startOffset:s.startOffset,endNodeText:e.startContainer.nodeValue||'',endOffset:e.endOffset});},
-        getVisibleParagraphs:function(){var page=pageIdentity(),nodes=Array.from(document.querySelectorAll('p,li,blockquote,h1,h2,h3,h4,h5,h6')).filter(visible),out=[],seen={};nodes.forEach(function(n,i){var domId=paragraphId(n,i),stableId=page+'::'+domId,text=(n.innerText||'').trim();if(!seen[stableId]){seen[stableId]=true;out.push({stableId:stableId,domId:domId,text:text,status:n.dataset.dreaderStatus||'',prevText:'',nextText:''});}});return JSON.stringify({page:page,paragraphs:out});},
-        setPending:function(record){var n=paragraphFor(record);if(n)n.dataset.dreaderStatus='pending';return !!n;},
-        injectTranslation:function(record,text){return inject(record,escapeHtml(text).replace(/\n/g,'<br>'));},
-        injectTranslationError:function(record,message){return inject(record,'<span class="dreader-translation-error">Translation unavailable: '+escapeHtml(message)+'</span>');},
-        injectRateLimit:function(record,message,seconds){return inject(record,'<span class="dreader-translation-error">'+escapeHtml(message)+' Retry in '+seconds+'s.</span>');},
-        setTranslationVisibility:function(v){document.querySelectorAll('.dreader-translation').forEach(function(e){e.style.display=v?'block':'none';});},
-        disableNativeSelection:function(){var s=document.getElementById('dreader-selection-style');if(!s){s=document.createElement('style');s.id='dreader-selection-style';s.innerHTML='::selection{background:transparent!important;}html,body{overscroll-behavior:none!important;overflow:hidden!important;}*{-webkit-user-select:none!important;-webkit-touch-callout:none!important;}';document.head.appendChild(s);}}
-    };
-    window.dreaderSelectionReady = Promise.resolve(true);
-    window.dreaderSelectionBridge = { getWordAtPoint:function(x,y){return window.dreaderSelectionReady.then(function(){return window.dreaderSelection.getWordAtPoint(x,y);});}, getRangeBetweenPoints:function(x1,y1,x2,y2){return window.dreaderSelectionReady.then(function(){return window.dreaderSelection.getRangeBetweenPoints(x1,y1,x2,y2);});} };
-    log('initialized; rendition reference='+(document.body?'available':'unavailable'));
-})();
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/api/GroqApi.kt
-````kotlin
+## File: app/src/main/java/com/drobosoft/DReader/data/api/HttpClientProvider.kt
+```kotlin
 package com.drobosoft.DReader.data.api
 
-import com.squareup.moshi.Json
-import com.squareup.moshi.JsonClass
-import retrofit2.Response
-import retrofit2.http.Body
-import retrofit2.http.Header
-import retrofit2.http.POST
-
-@JsonClass(generateAdapter = true)
-data class GroqMessage(@Json(name = "role") val role: String, @Json(name = "content") val content: String)
-
-@JsonClass(generateAdapter = true)
-data class GroqResponseFormat(@Json(name = "type") val type: String)
-
-@JsonClass(generateAdapter = true)
-data class GroqRequest(
-    @Json(name = "model") val model: String,
-    @Json(name = "messages") val messages: List<GroqMessage>,
-    @Json(name = "response_format") val responseFormat: GroqResponseFormat? = null,
-    @Json(name = "temperature") val temperature: Double? = null,
-    @Json(name = "reasoning_effort") val reasoningEffort: String? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class GroqChoice(@Json(name = "message") val message: GroqMessage)
-
-@JsonClass(generateAdapter = true)
-data class GroqResponse(@Json(name = "id") val id: String, @Json(name = "choices") val choices: List<GroqChoice>)
-
-sealed class TranslationFailure(message: String) : Exception(message) {
-    class Configuration : TranslationFailure("Custom AI API key is not configured. Add it in Settings.")
-    class Connection : TranslationFailure("Connection failed or timed out. Check your network and retry.")
-    class RateLimit(val retryAfter: String? = null) : TranslationFailure("Rate limit reached (HTTP 429). Retry later.")
-    class Authentication(code: Int) : TranslationFailure("Authentication failed (HTTP $code). Check your API key.")
-    class Server(code: Int) : TranslationFailure("Server error (HTTP $code). Retry later.")
-    class Empty : TranslationFailure("Empty response from the translation service.")
-    class Invalid : TranslationFailure("Invalid response from the translation service.")
-    class Unknown : TranslationFailure("Unknown translation error. Retry or check diagnostics.")
-}
-
-interface GroqApi {
-    @POST("chat/completions")
-    suspend fun getCompletion(@Header("Authorization") apiKey: String, @Body request: GroqRequest): Response<GroqResponse>
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/api/GroqClient.kt
-````kotlin
-package com.drobosoft.DReader.data.api
-
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import retrofit2.Retrofit
-import retrofit2.converter.moshi.MoshiConverterFactory
-import timber.log.Timber
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class GroqClient(api: GroqApi? = null) {
-    private val service: GroqApi = api ?: run {
-        val logging = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
-        val client = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(90, TimeUnit.SECONDS).addInterceptor(logging).build()
-        Retrofit.Builder().baseUrl("https://api.groq.com/openai/v1/").client(client)
-            .addConverterFactory(MoshiConverterFactory.create()).build().create(GroqApi::class.java)
+object HttpClientProvider {
+    val baseClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .build()
     }
 
-    suspend fun translateParagraph(
-        apiKey: String, text: String, contextBefore: String?, previousTranslation: String?,
-        contextAfter: String?, sourceLanguage: String, targetLanguage: String = "Czech",
-        model: String = "openai/gpt-oss-120b", temperature: Float = 0.2f,
-        reasoningEffort: String = "medium"
-    ): String = fetchCompletion(apiKey, prompt(text, contextBefore, previousTranslation, contextAfter, sourceLanguage, targetLanguage), model, temperature, reasoningEffort)
-
-    suspend fun explainTerm(apiKey: String, term: String, context: String, model: String = "openai/gpt-oss-120b", temperature: Float = 0.2f): String =
-        fetchCompletion(apiKey, "Explain $term in this context: $context", model, temperature, null, true)
-
-    private suspend fun fetchCompletion(apiKey: String, prompt: String, model: String, temperature: Float, reasoning: String?, json: Boolean = false): String {
-        if (apiKey.isBlank()) throw TranslationFailure.Configuration()
-        val request = GroqRequest(model, listOf(
-            GroqMessage("system", "You are a careful translation assistant."), GroqMessage("user", prompt)
-        ), if (json) GroqResponseFormat("json_object") else null, temperature.toDouble(), reasoning)
-        try {
-            val response = service.getCompletion("Bearer $apiKey", request)
-            if (response.isSuccessful) {
-                val content = response.body()?.choices?.firstOrNull()?.message?.content?.trim()
-                if (content.isNullOrBlank()) throw TranslationFailure.Empty()
-                return content
-            }
-            when (response.code()) {
-                401, 403 -> throw TranslationFailure.Authentication(response.code())
-                429 -> throw TranslationFailure.RateLimit(response.headers()["Retry-After"])
-                in 500..599 -> throw TranslationFailure.Server(response.code())
-                else -> throw TranslationFailure.Invalid()
-            }
-        } catch (failure: TranslationFailure) { throw failure }
-        catch (_: IOException) { throw TranslationFailure.Connection() }
-        catch (error: Exception) {
-            Timber.e("Translation request failed: ${error.javaClass.simpleName}")
-            throw TranslationFailure.Unknown()
-        }
+    val openAiClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        baseClient.newBuilder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(90, TimeUnit.SECONDS)
+            .build()
     }
 
-    private fun prompt(text: String, before: String?, previous: String?, after: String?, source: String, target: String) =
-        "Translate only the following source from $source to $target. Preserve all details and return only the translation.\n<before>${before.orEmpty()}</before>\n<previous>${previous.orEmpty()}</previous>\n<current>$text</current>\n<after>${after.orEmpty()}</after>"
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/api/TranslationProvider.kt
-````kotlin
-package com.drobosoft.DReader.data.api
-
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.IOException
-import java.util.Locale
-import java.util.concurrent.TimeUnit
-
-interface TranslationProvider {
-    suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String): String
-}
-
-sealed class ProviderFailure(message: String) : Exception(message) {
-    class Configuration(message: String) : ProviderFailure(message)
-    class Connection : ProviderFailure("Connection or timeout")
-    class RateLimit : ProviderFailure("Rate limit")
-    class Authentication : ProviderFailure("Authentication failed")
-    class Server : ProviderFailure("HTTP/server error")
-    class Empty : ProviderFailure("Empty or invalid response")
-    class Unknown : ProviderFailure("Unknown translation error")
-}
-
-object GoogleLanguageCodes {
-    private val codes = mapOf(
-        "auto" to "auto", "cs" to "cs", "czech" to "cs", "čeština" to "cs", "cesky" to "cs",
-        "de" to "de", "german" to "de", "deutsch" to "de", "en" to "en", "english" to "en",
-        "fr" to "fr", "french" to "fr", "es" to "es", "spanish" to "es", "it" to "it",
-        "italian" to "it", "pl" to "pl", "polish" to "pl", "sk" to "sk", "slovak" to "sk",
-        "ru" to "ru", "russian" to "ru", "uk" to "uk", "ukrainian" to "uk", "ja" to "ja",
-        "japanese" to "ja", "zh" to "zh-CN", "chinese" to "zh-CN", "ko" to "ko", "korean" to "ko"
-    )
-    fun normalize(value: String): String? = value.trim().takeIf { it.isNotEmpty() }?.let {
-        codes[it.lowercase(Locale.ROOT)] ?: it.takeIf { code -> code.matches(Regex("[A-Za-z]{2,3}(-[A-Za-z]{2,4})?")) }
-            ?.lowercase(Locale.ROOT)
-    }
-}
-
-class GoogleTranslateProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).writeTimeout(10, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS).build(),
-    private val endpoint: HttpUrl = "https://translate.googleapis.com/translate_a/single".toHttpUrl()
-) : TranslationProvider {
-    internal fun buildRequest(text: String, sourceLanguage: String, targetLanguage: String): Request {
-        if (text.isBlank()) throw ProviderFailure.Configuration("Text is empty")
-        if (text.length > 4000) throw ProviderFailure.Configuration("Paragraph exceeds 4000 characters")
-        val target = GoogleLanguageCodes.normalize(targetLanguage)
-            ?: throw ProviderFailure.Configuration("Target language is not configured")
-        val source = GoogleLanguageCodes.normalize(sourceLanguage) ?: "auto"
-        val url = endpoint.newBuilder().addQueryParameter("client", "gtx").addQueryParameter("sl", source)
-            .addQueryParameter("tl", target).addQueryParameter("dt", "t").addQueryParameter("q", text).build()
-        return Request.Builder().url(url).get().build()
+    val googleTranslateClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        baseClient.newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .build()
     }
 
-    override suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String): String = withContext(Dispatchers.IO) {
-        val request = buildRequest(text, sourceLanguage, targetLanguage)
-        try {
-            client.newCall(request).execute().use { response ->
-                if (response.code == 429) throw ProviderFailure.RateLimit()
-                if (response.code == 401 || response.code == 403) throw ProviderFailure.Authentication()
-                if (response.code in 500..599) throw ProviderFailure.Server()
-                if (!response.isSuccessful) throw ProviderFailure.Unknown()
-                val segments = JSONArray(response.body?.string().orEmpty()).optJSONArray(0) ?: throw ProviderFailure.Empty()
-                val result = buildString { for (i in 0 until segments.length()) append(segments.optJSONArray(i)?.optString(0).orEmpty()) }.trim()
-                if (result.isBlank()) throw ProviderFailure.Empty()
-                result
-            }
-        } catch (failure: ProviderFailure) { throw failure } catch (_: IOException) { throw ProviderFailure.Connection() } catch (_: Exception) { throw ProviderFailure.Unknown() }
+    val modernTlsClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        baseClient.newBuilder()
+            .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    val wiktionaryClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        baseClient.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+    }
+
+    val booxyClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        baseClient.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .build()
     }
 }
+```
 
-class AzureTranslatorProvider(
-    private val endpoint: String,
-    private val region: String,
-    private val subscriptionKey: String,
-    private val client: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build()
-) : TranslationProvider {
-    internal fun buildRequest(text: String, sourceLanguage: String, targetLanguage: String): Request {
-        if (endpoint.isBlank() || region.isBlank() || subscriptionKey.isBlank()) {
-            throw ProviderFailure.Configuration("Azure Translator endpoint, region, and subscription key are required")
-        }
-        if (text.isBlank()) throw ProviderFailure.Configuration("Text is empty")
-        val url = endpoint.trimEnd('/').toHttpUrl().newBuilder().addPathSegment("translate")
-            .addQueryParameter("api-version", "3.0").addQueryParameter("from", sourceLanguage.takeIf { it.isNotBlank() && !it.equals("auto", true) })
-            .addQueryParameter("to", targetLanguage).build()
-        val body = JSONArray().put(JSONObject().put("Text", text)).toString()
-            .toRequestBody("application/json; charset=utf-8".toMediaType())
-        return Request.Builder().url(url).addHeader("Ocp-Apim-Subscription-Key", subscriptionKey)
-            .addHeader("Ocp-Apim-Subscription-Region", region).addHeader("Content-Type", "application/json").post(body).build()
-    }
-    override suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String): String = withContext(Dispatchers.IO) {
-        val request = buildRequest(text, sourceLanguage, targetLanguage)
-        try {
-            client.newCall(request).execute().use { response ->
-                if (response.code == 429) throw ProviderFailure.RateLimit()
-                if (response.code == 401 || response.code == 403) throw ProviderFailure.Authentication()
-                if (response.code in 500..599) throw ProviderFailure.Server()
-                if (!response.isSuccessful) throw ProviderFailure.Unknown()
-                val translations = JSONArray(response.body?.string().orEmpty()).optJSONObject(0)?.optJSONArray("translations")
-                    ?: throw ProviderFailure.Empty()
-                val result = translations.optJSONObject(0)?.optString("text").orEmpty().trim()
-                if (result.isBlank()) throw ProviderFailure.Empty()
-                result
-            }
-        } catch (failure: ProviderFailure) { throw failure } catch (_: IOException) { throw ProviderFailure.Connection() } catch (_: Exception) { throw ProviderFailure.Unknown() }
-    }
-}
-
-class CustomAiTranslationProvider(private val client: GroqClient) : TranslationProvider {
-    override suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String): String =
-        client.translateParagraph("", text, null, null, null, sourceLanguage, targetLanguage)
-            .takeIf { it.isNotBlank() } ?: throw ProviderFailure.Empty()
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/db/Entities.kt
-````kotlin
-package com.drobosoft.DReader.data.db
-
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "translations")
-data class CachedTranslation(
-    @PrimaryKey val paragraphHash: String,
-    val translation: String,
-    val timestamp: Long = System.currentTimeMillis()
-)
-
-@Entity(tableName = "explanations")
-data class CachedExplanation(
-    @PrimaryKey val termHash: String,
-    val explanationJson: String,
-    val timestamp: Long = System.currentTimeMillis()
-)
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/db/TranslationDao.kt
-````kotlin
-package com.drobosoft.DReader.data.db
-
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-
-@Dao
-interface TranslationDao {
-    @Query("SELECT * FROM translations WHERE paragraphHash = :hash")
-    suspend fun getTranslation(hash: String): CachedTranslation?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTranslation(translation: CachedTranslation)
-
-    @Query("SELECT * FROM explanations WHERE termHash = :hash")
-    suspend fun getExplanation(hash: String): CachedExplanation?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertExplanation(explanation: CachedExplanation)
-    
-    @Query("DELETE FROM translations")
-    suspend fun clearTranslations()
-
-    @Query("DELETE FROM explanations")
-    suspend fun clearExplanations()
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/db/TranslationDatabase.kt
-````kotlin
-package com.drobosoft.DReader.data.db
-
-import android.content.Context
-import androidx.room.Database
-import androidx.room.Room
-import androidx.room.RoomDatabase
-
-@Database(entities = [CachedTranslation::class, CachedExplanation::class], version = 1, exportSchema = false)
-abstract class TranslationDatabase : RoomDatabase() {
-    abstract fun translationDao(): TranslationDao
-
-    companion object {
-        @Volatile
-        private var INSTANCE: TranslationDatabase? = null
-
-        fun getDatabase(context: Context): TranslationDatabase {
-            return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    TranslationDatabase::class.java,
-                    "translation_database"
-                ).build()
-                INSTANCE = instance
-                instance
-            }
-        }
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/data/UserPreferencesRepository.kt
-````kotlin
+## File: app/src/main/java/com/drobosoft/DReader/data/ApiKeySecretStore.kt
+```kotlin
 package com.drobosoft.DReader.data
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.*
-import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import org.readium.r2.shared.publication.Locator
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import android.util.Log
 import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
+interface ApiKeyStore {
+    fun readAll(): Map<String, String>
+    fun writeAll(keys: Map<String, String>)
+    fun clear()
+}
 
-data class UserSettings(
-    // Display
-    val fontSize: Int = 18,
-    val lineSpacing: Float = 1.2f,
-    val margin: Int = 16,
-    val topMargin: Int = 0,
-    val bottomMargin: Int = 0,
-    val bwTheme: Boolean = true,
-    val showTranslations: Boolean = true,
-    val translationFontSize: Int = 16,
-    
-    // Controls
-    val useHwButtons: Boolean = true,
-    val reverseHwButtons: Boolean = false,
-    val useEdgeZones: Boolean = true,
-    val edgeZoneWidth: Float = 0.15f,
-    val longPressDuration: Long = 500L,
-    
-    // Translation
-    val translationProvider: String = "google",
-    val groqApiKey: String = "",
-    val azureEndpoint: String = "",
-    val azureRegion: String = "",
-    val azureKey: String = "",
-    val translationModel: String = "openai/gpt-oss-120b",
-    val sourceLanguage: String = "auto",
-    val targetLanguage: String = "Czech",
-    val reasoningEffort: String = "medium",
-    val temperature: Float = 0.2f,
-    
-    // E-ink
-    val booxOptimization: Boolean = true,
-    val refreshMode: String = "FAST",
-    val fullRefreshInterval: Int = 5
-)
+internal class ApiKeySecretStore(context: Context) : ApiKeyStore {
+    private val file = File(
+        context.applicationContext.noBackupFilesDir,
+        "ai_api_keys.enc",
+    )
 
-class UserPreferencesRepository(private val context: Context) {
-
-    private object Keys {
-        val LAST_BOOK_URI = stringPreferencesKey("last_book_uri")
-        val FONT_SIZE = intPreferencesKey("font_size")
-        val LINE_SPACING = floatPreferencesKey("line_spacing")
-        val MARGIN = intPreferencesKey("margin")
-        val TOP_MARGIN = intPreferencesKey("top_margin")
-        val BOTTOM_MARGIN = intPreferencesKey("bottom_margin")
-        val BW_THEME = booleanPreferencesKey("bw_theme")
-        val SHOW_TRANSLATIONS = booleanPreferencesKey("show_translations")
-        val TRANSLATION_FONT_SIZE = intPreferencesKey("translation_font_size")
-        
-        val USE_HW_BUTTONS = booleanPreferencesKey("use_hw_buttons")
-        val REVERSE_HW_BUTTONS = booleanPreferencesKey("reverse_hw_buttons")
-        val USE_EDGE_ZONES = booleanPreferencesKey("use_edge_zones")
-        val EDGE_ZONE_WIDTH = floatPreferencesKey("edge_zone_width")
-        val LONG_PRESS_DURATION = longPreferencesKey("long_press_duration")
-        
-        val TRANSLATION_PROVIDER = stringPreferencesKey("translation_provider")
-        val GROQ_API_KEY = stringPreferencesKey("groq_api_key")
-        val AZURE_ENDPOINT = stringPreferencesKey("azure_endpoint")
-        val AZURE_REGION = stringPreferencesKey("azure_region")
-        val AZURE_KEY = stringPreferencesKey("azure_key")
-        val TRANSLATION_MODEL = stringPreferencesKey("translation_model")
-        val SOURCE_LANGUAGE = stringPreferencesKey("source_language")
-        val TARGET_LANGUAGE = stringPreferencesKey("target_language")
-        val REASONING_EFFORT = stringPreferencesKey("reasoning_effort")
-        val TEMPERATURE = floatPreferencesKey("temperature")
-        
-        val BOOX_OPTIMIZATION = booleanPreferencesKey("boox_optimization")
-        val REFRESH_MODE = stringPreferencesKey("refresh_mode")
-        val FULL_REFRESH_INTERVAL = intPreferencesKey("full_refresh_interval")
-    }
-
-    val userSettings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
-        UserSettings(
-            fontSize = prefs[Keys.FONT_SIZE] ?: 18,
-            lineSpacing = prefs[Keys.LINE_SPACING] ?: 1.2f,
-            margin = prefs[Keys.MARGIN] ?: 16,
-            topMargin = prefs[Keys.TOP_MARGIN] ?: 0,
-            bottomMargin = prefs[Keys.BOTTOM_MARGIN] ?: 0,
-            bwTheme = prefs[Keys.BW_THEME] ?: true,
-            showTranslations = prefs[Keys.SHOW_TRANSLATIONS] ?: true,
-            translationFontSize = prefs[Keys.TRANSLATION_FONT_SIZE] ?: 16,
-            useHwButtons = prefs[Keys.USE_HW_BUTTONS] ?: true,
-            reverseHwButtons = prefs[Keys.REVERSE_HW_BUTTONS] ?: false,
-            useEdgeZones = prefs[Keys.USE_EDGE_ZONES] ?: true,
-            edgeZoneWidth = prefs[Keys.EDGE_ZONE_WIDTH] ?: 0.15f,
-            longPressDuration = prefs[Keys.LONG_PRESS_DURATION] ?: 500L,
-            translationProvider = prefs[Keys.TRANSLATION_PROVIDER] ?: "google",
-            groqApiKey = prefs[Keys.GROQ_API_KEY] ?: "",
-            azureEndpoint = prefs[Keys.AZURE_ENDPOINT] ?: "",
-            azureRegion = prefs[Keys.AZURE_REGION] ?: "",
-            azureKey = prefs[Keys.AZURE_KEY] ?: "",
-            translationModel = prefs[Keys.TRANSLATION_MODEL] ?: "openai/gpt-oss-120b",
-            sourceLanguage = prefs[Keys.SOURCE_LANGUAGE] ?: "auto",
-            targetLanguage = prefs[Keys.TARGET_LANGUAGE] ?: "Czech",
-            reasoningEffort = prefs[Keys.REASONING_EFFORT] ?: "medium",
-            temperature = prefs[Keys.TEMPERATURE] ?: 0.2f,
-            booxOptimization = prefs[Keys.BOOX_OPTIMIZATION] ?: true,
-            refreshMode = prefs[Keys.REFRESH_MODE] ?: "FAST",
-            fullRefreshInterval = prefs[Keys.FULL_REFRESH_INTERVAL] ?: 5
-        )
-    }
-
-    suspend fun updateSettings(update: (UserSettings) -> UserSettings) {
-        context.dataStore.edit { prefs ->
-            val current = UserSettings(
-                fontSize = prefs[Keys.FONT_SIZE] ?: 18,
-                lineSpacing = prefs[Keys.LINE_SPACING] ?: 1.2f,
-                margin = prefs[Keys.MARGIN] ?: 16,
-                topMargin = prefs[Keys.TOP_MARGIN] ?: 0,
-                bottomMargin = prefs[Keys.BOTTOM_MARGIN] ?: 0,
-                bwTheme = prefs[Keys.BW_THEME] ?: true,
-                showTranslations = prefs[Keys.SHOW_TRANSLATIONS] ?: true,
-                translationFontSize = prefs[Keys.TRANSLATION_FONT_SIZE] ?: 16,
-                useHwButtons = prefs[Keys.USE_HW_BUTTONS] ?: true,
-                reverseHwButtons = prefs[Keys.REVERSE_HW_BUTTONS] ?: false,
-                useEdgeZones = prefs[Keys.USE_EDGE_ZONES] ?: true,
-                edgeZoneWidth = prefs[Keys.EDGE_ZONE_WIDTH] ?: 0.15f,
-                longPressDuration = prefs[Keys.LONG_PRESS_DURATION] ?: 500L,
-                translationProvider = prefs[Keys.TRANSLATION_PROVIDER] ?: "google",
-                groqApiKey = prefs[Keys.GROQ_API_KEY] ?: "",
-                azureEndpoint = prefs[Keys.AZURE_ENDPOINT] ?: "",
-                azureRegion = prefs[Keys.AZURE_REGION] ?: "",
-                azureKey = prefs[Keys.AZURE_KEY] ?: "",
-                translationModel = prefs[Keys.TRANSLATION_MODEL] ?: "openai/gpt-oss-120b",
-                sourceLanguage = prefs[Keys.SOURCE_LANGUAGE] ?: "auto",
-                targetLanguage = prefs[Keys.TARGET_LANGUAGE] ?: "Czech",
-                reasoningEffort = prefs[Keys.REASONING_EFFORT] ?: "medium",
-                temperature = prefs[Keys.TEMPERATURE] ?: 0.2f,
-                booxOptimization = prefs[Keys.BOOX_OPTIMIZATION] ?: true,
-                refreshMode = prefs[Keys.REFRESH_MODE] ?: "FAST",
-                fullRefreshInterval = prefs[Keys.FULL_REFRESH_INTERVAL] ?: 5
+    @Synchronized
+    override fun readAll(): Map<String, String> {
+        if (!file.exists()) return emptyMap()
+        return try {
+            val data = Base64.decode(
+                file.readText(Charsets.UTF_8),
+                Base64.NO_WRAP,
             )
-            val updated = update(current)
-            prefs[Keys.FONT_SIZE] = updated.fontSize
-            prefs[Keys.LINE_SPACING] = updated.lineSpacing
-            prefs[Keys.MARGIN] = updated.margin
-            prefs[Keys.TOP_MARGIN] = updated.topMargin
-            prefs[Keys.BOTTOM_MARGIN] = updated.bottomMargin
-            prefs[Keys.BW_THEME] = updated.bwTheme
-            prefs[Keys.SHOW_TRANSLATIONS] = updated.showTranslations
-            prefs[Keys.TRANSLATION_FONT_SIZE] = updated.translationFontSize
-            prefs[Keys.USE_HW_BUTTONS] = updated.useHwButtons
-            prefs[Keys.REVERSE_HW_BUTTONS] = updated.reverseHwButtons
-            prefs[Keys.USE_EDGE_ZONES] = updated.useEdgeZones
-            prefs[Keys.EDGE_ZONE_WIDTH] = updated.edgeZoneWidth
-            prefs[Keys.LONG_PRESS_DURATION] = updated.longPressDuration
-            prefs[Keys.TRANSLATION_PROVIDER] = updated.translationProvider
-            prefs[Keys.GROQ_API_KEY] = updated.groqApiKey
-            prefs[Keys.AZURE_ENDPOINT] = updated.azureEndpoint
-            prefs[Keys.AZURE_REGION] = updated.azureRegion
-            prefs[Keys.AZURE_KEY] = updated.azureKey
-            prefs[Keys.TRANSLATION_MODEL] = updated.translationModel
-            prefs[Keys.SOURCE_LANGUAGE] = updated.sourceLanguage
-            prefs[Keys.TARGET_LANGUAGE] = updated.targetLanguage
-            prefs[Keys.REASONING_EFFORT] = updated.reasoningEffort
-            prefs[Keys.TEMPERATURE] = updated.temperature
-            prefs[Keys.BOOX_OPTIMIZATION] = updated.booxOptimization
-            prefs[Keys.REFRESH_MODE] = updated.refreshMode
-            prefs[Keys.FULL_REFRESH_INTERVAL] = updated.fullRefreshInterval
-        }
-    }
-    
-    suspend fun saveLastLocator(bookId: String, locator: Locator) {
-        val key = stringPreferencesKey("locator_$bookId")
-        context.dataStore.edit { prefs ->
-            prefs[key] = locator.toJSON().toString()
+            if (data.size <= IV_SIZE) return emptyMap()
+            val iv = data.copyOfRange(0, IV_SIZE)
+            val encrypted = data.copyOfRange(IV_SIZE, data.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getKey(),
+                GCMParameterSpec(TAG_SIZE_BITS, iv),
+            )
+            val json = JSONObject(
+                String(cipher.doFinal(encrypted), Charsets.UTF_8)
+            )
+            buildMap {
+                val iter = json.keys()
+                while (iter.hasNext()) {
+                    val key = iter.next()
+                    val value = json.optString(key, "")
+                    if (key.isNotBlank() && value.isNotBlank()) {
+                        put(key, value)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read encrypted AI API keys", e)
+            emptyMap()
         }
     }
 
-    suspend fun saveLastBookUri(uri: String) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.LAST_BOOK_URI] = uri
+    @Synchronized
+    override fun writeAll(keys: Map<String, String>) {
+        val cleaned =
+            keys.filter { (key, value) ->
+                key.isNotBlank() && value.isNotBlank()
+            }
+        if (cleaned.isEmpty()) {
+            clear()
+            return
+        }
+        val json = JSONObject().apply {
+            cleaned.forEach { (id, apiKey) -> put(id, apiKey) }
+        }.toString()
+
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getKey())
+        val data =
+            cipher.iv + cipher.doFinal(json.toByteArray(Charsets.UTF_8))
+
+        file.parentFile?.mkdirs()
+        val temporary = File(file.parentFile, "${file.name}.tmp")
+        temporary.writeText(
+            Base64.encodeToString(data, Base64.NO_WRAP),
+            Charsets.UTF_8,
+        )
+        replaceFileAtomically(temporary, file)
+    }
+
+    @Synchronized
+    override fun clear() {
+        if (file.exists()) file.delete()
+        val temporary = File(file.parentFile, "${file.name}.tmp")
+        if (temporary.exists()) temporary.delete()
+    }
+
+    private fun replaceFileAtomically(source: File, target: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                Files.move(
+                    source.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+                return
+            } catch (_: Exception) {
+                Files.move(
+                    source.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+                return
+            }
+        }
+        if (target.exists() && !target.delete()) {
+            throw IllegalStateException(
+                "Nepodařilo se nahradit soubor s šifrovanými API klíči."
+            )
+        }
+        check(source.renameTo(target)) {
+            "Nepodařilo se uložit šifrované API klíče."
         }
     }
 
-    fun getLastBookUri(): Flow<String?> = context.dataStore.data.map { prefs ->
-        prefs[Keys.LAST_BOOK_URI]
+    private fun getKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE)
+            .apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator =
+            KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES,
+                ANDROID_KEY_STORE,
+            )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or
+                    KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(
+                    KeyProperties.ENCRYPTION_PADDING_NONE
+                )
+                .setRandomizedEncryptionRequired(true)
+                .build(),
+        )
+        return generator.generateKey()
     }
 
-    suspend fun saveDetectedSourceLanguage(bookId: String, language: String) {
-        context.dataStore.edit { prefs ->
-            prefs[stringPreferencesKey("source_language_$bookId")] = language
+    private companion object {
+        const val TAG = "ApiKeySecretStore"
+        const val ANDROID_KEY_STORE = "AndroidKeyStore"
+        const val KEY_ALIAS = "dreader_ai_api_keys_v1"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val IV_SIZE = 12
+        const val TAG_SIZE_BITS = 128
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/BookLanguageUtils.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+internal fun normalizeLanguageCode(lang: String): String {
+    val clean = lang.trim().lowercase()
+    return when {
+        clean.startsWith("cs") || clean.startsWith("cz") || clean.contains("czech") || clean.contains("čeština") || clean == "ces" -> "cs"
+        clean.startsWith("sk") || clean.contains("slovak") || clean.contains("slovenčina") || clean == "slk" -> "sk"
+        clean.startsWith("en") || clean.contains("english") || clean == "eng" -> "en"
+        clean.startsWith("de") || clean.contains("german") || clean.contains("deutsch") || clean == "ger" -> "de"
+        clean.startsWith("es") || clean.contains("spanish") || clean.contains("español") || clean == "spa" -> "es"
+        clean.startsWith("fr") || clean.contains("french") || clean.contains("français") || clean == "fra" -> "fr"
+        clean.startsWith("it") || clean.contains("italian") || clean.contains("italiano") || clean == "ita" -> "it"
+        clean.startsWith("pl") || clean.contains("polish") || clean.contains("polski") || clean == "pol" -> "pl"
+        clean.startsWith("ru") || clean.contains("russian") || clean.contains("русский") || clean == "rus" -> "ru"
+        clean.length >= 2 -> clean.take(2)
+        else -> clean
+    }
+}
+
+internal fun isSameLanguage(bookLanguage: String, targetLanguage: String): Boolean {
+    if (bookLanguage.isBlank() || targetLanguage.isBlank()) return false
+    return normalizeLanguageCode(bookLanguage) == normalizeLanguageCode(targetLanguage)
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/BookmarkSnippetExtractor.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+internal object BookmarkSnippetExtractor {
+    fun extractCleanSnippet(
+        plainText: String,
+        progressFraction: Float,
+        targetLength: Int = 180,
+    ): String {
+        if (plainText.isBlank()) return ""
+        val cleanText = plainText.replace("\\s+".toRegex(), " ").trim()
+        if (cleanText.length <= targetLength) return cleanText
+
+        val rawStart = (cleanText.length * progressFraction.toDouble()).toInt().coerceIn(0, cleanText.length - 1)
+        var start = rawStart
+        var foundSentenceStart = -1
+        for (i in (start downTo (start - 200).coerceAtLeast(0))) {
+            if (i == 0) {
+                foundSentenceStart = 0
+                break
+            }
+            if (i >= 2 && (cleanText[i - 2] == '.' || cleanText[i - 2] == '!' || cleanText[i - 2] == '?') &&
+                cleanText[i - 1].isWhitespace() &&
+                (cleanText[i].isUpperCase() || cleanText[i].isLetter())
+            ) {
+                foundSentenceStart = i
+                break
+            }
         }
-    }
-
-    fun getDetectedSourceLanguage(bookId: String): Flow<String?> = context.dataStore.data.map { prefs ->
-        prefs[stringPreferencesKey("source_language_$bookId")]
-    }
-    
-    fun getLastLocator(bookId: String): Flow<Locator?> {
-        val key = stringPreferencesKey("locator_$bookId")
-        return context.dataStore.data.map { prefs ->
-            prefs[key]?.let { jsonStr ->
-                try {
-                    Locator.fromJSON(JSONObject(jsonStr))
-                } catch (e: Exception) {
-                    null
+        if (foundSentenceStart != -1) {
+            start = foundSentenceStart
+        } else {
+            for (i in (start until (start + 100).coerceAtMost(cleanText.length - 1))) {
+                if (i >= 2 &&
+                    (cleanText[i - 2] == '.' || cleanText[i - 2] == '!' || cleanText[i - 2] == '?') &&
+                    cleanText[i - 1].isWhitespace() &&
+                    (cleanText[i].isUpperCase() || cleanText[i].isLetter())
+                ) {
+                    start = i
+                    foundSentenceStart = i
+                    break
                 }
             }
         }
+        if (start > 0 && !cleanText[start - 1].isWhitespace() && foundSentenceStart == -1) {
+            while (start < cleanText.length && !cleanText[start].isWhitespace()) start++
+            while (start < cleanText.length && cleanText[start].isWhitespace()) start++
+        }
+        if (start >= cleanText.length) start = (cleanText.length - targetLength).coerceAtLeast(0)
+        var end = (start + targetLength).coerceAtMost(cleanText.length)
+        if (end < cleanText.length && !cleanText[end].isWhitespace()) {
+            val lastSpace = cleanText.lastIndexOf(' ', end)
+            if (lastSpace > start) end = lastSpace
+        }
+        val snippet = cleanText.substring(start, end).trim(' ', ',', '.', ';', ':', '-', '—', '“', '”', '"', '\'')
+        if (snippet.isBlank()) return ""
+        val prefix = if (start > 0 && foundSentenceStart == -1) "…" else ""
+        val suffix = if (end < cleanText.length) "…" else ""
+        return "$prefix$snippet$suffix"
     }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/reader/ParagraphSplitter.kt
-````kotlin
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/BookProgressCalculator.kt
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
-/** A source paragraph fragment rendered and translated as one visual unit. */
-data class ParagraphPart(
-    val index: Int,
-    val source: String
+import com.drobosoft.DReader.reader.epub.ChapterPageInfo
+import com.drobosoft.DReader.reader.epub.EpubBook
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+internal data class SeekTarget(
+    val chapterIndex: Int,
+    val segmentIndex: Int,
+    val scrollFraction: Float,
 )
 
-/** Splits by approximate words, preferring complete sentence boundaries. */
-object ParagraphSplitter {
-    fun split(text: String, maxWords: Int = 40): List<ParagraphPart> {
-        require(maxWords > 0)
-        if (text.isBlank()) return emptyList()
-        if (wordCount(text) <= maxWords) return listOf(ParagraphPart(0, text))
+internal object BookProgressCalculator {
+    private const val DEFAULT_CHARS_PER_PAGE = 1500.0
 
-        val parts = mutableListOf<String>()
-        var remaining = text
-        while (remaining.isNotEmpty()) {
-            if (wordCount(remaining) <= maxWords) {
-                parts += remaining
-                break
+    fun progressToFraction(info: ChapterPageInfo): Float {
+        if (info.totalPages <= 1) return 0f
+        return (info.currentPage - 1).toFloat() / (info.totalPages - 1).toFloat().coerceAtLeast(1f)
+    }
+
+    fun estimatedBookPageFromProgress(progress: Double, totalPages: Int): Int {
+        if (totalPages <= 1) return 1
+        return (progress.coerceIn(0.0, 1.0) * (totalPages - 1)).roundToInt() + 1
+    }
+
+    fun computeCalibratedCharsPerPage(
+        book: EpubBook,
+        measuredChapterPages: Map<Int, Int>,
+    ): Double? {
+        var measuredChars = 0.0
+        var measuredScreens = 0.0
+        for ((idx, pages) in measuredChapterPages) {
+            val chapter = book.chapters.getOrNull(idx) ?: continue
+            if (chapter.segments.size > 1) continue
+            if (pages <= 0 || chapter.charCount <= 0) continue
+            measuredChars += chapter.charCount.toDouble()
+            measuredScreens += (pages - 0.5).coerceAtLeast(0.5)
+        }
+        if (measuredScreens <= 0.0 || measuredChars <= 0.0) return null
+        return (measuredChars / measuredScreens).coerceIn(800.0, 3000.0)
+    }
+
+    fun calculateBookProgress(
+        book: EpubBook,
+        chapterIndex: Int,
+        segmentIndex: Int,
+        info: ChapterPageInfo,
+        estimatedCharsPerPage: Double? = null,
+        measuredChapterPages: Map<Int, Int> = emptyMap(),
+    ): BookProgress {
+        val chapters = book.chapters
+        if (chapters.isEmpty()) {
+            return BookProgress(1, 1, 0.0, emptyList(), emptyList(), 1, 1)
+        }
+        val weights = chapters.map { it.charCount.toDouble().coerceAtLeast(1.0) }
+        val totalWeight = weights.sum().coerceAtLeast(1.0)
+        val charsPerPage = computeCalibratedCharsPerPage(book, measuredChapterPages)
+            ?: estimatedCharsPerPage
+            ?: DEFAULT_CHARS_PER_PAGE
+
+        val chapterObj = chapters[chapterIndex]
+        val isMultiSegment = chapterObj.segments.size > 1
+        val chapterProgression = if (isMultiSegment) {
+            val segWeights = chapterObj.segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
+            val segTotal = segWeights.sum().coerceAtLeast(1.0)
+            val segBefore = segWeights.take(segmentIndex.coerceIn(0, segWeights.size)).sum()
+            val curSegWeight = segWeights.getOrElse(segmentIndex) { 1.0 }
+            val segProg = if (info.totalPages > 1) {
+                (info.currentPage - 1).toDouble() / (info.totalPages - 1).toDouble()
+            } else 0.0
+            ((segBefore + curSegWeight * segProg) / segTotal).coerceIn(0.0, 1.0)
+        } else if (info.totalPages > 1) {
+            (info.currentPage - 1).toDouble() / (info.totalPages - 1).toDouble()
+        } else 0.0
+
+        val weightBefore = weights.take(chapterIndex).sum()
+        val currentLogicalCharacters = weightBefore + weights[chapterIndex] * chapterProgression
+        val totalProgression = (currentLogicalCharacters / totalWeight).coerceIn(0.0, 1.0)
+
+        var cumulativeWeight = 0.0
+        val markers = weights.map { weight ->
+            val position = (cumulativeWeight / totalWeight).toFloat()
+            cumulativeWeight += weight
+            position.coerceIn(0f, 1f)
+        }
+
+        val estimatedTotalBookPages: Int
+        val estimatedCurrentBookPage: Int
+        if (measuredChapterPages.isNotEmpty()) {
+            var total = 0
+            var currentStart = 0
+            var currentCount = 1
+            for (i in chapters.indices) {
+                val count = measuredChapterPages[i]
+                    ?: (kotlin.math.floor(weights[i] / charsPerPage).toInt() + 1).coerceAtLeast(1)
+                if (i == chapterIndex) {
+                    currentStart = total
+                    currentCount = count
+                }
+                total += count
             }
-            val limit = characterLimit(remaining, maxWords)
-            val boundary = sentenceBoundary(remaining, limit)
-                ?: whitespaceBoundary(remaining, limit)
-                ?: nextGraphemeBoundary(remaining, limit)
-            val end = boundary.coerceIn(1, remaining.length)
-            parts += remaining.substring(0, end)
-            remaining = remaining.substring(end)
+            val inChapterOffset = if (isMultiSegment) {
+                (chapterProgression * (currentCount - 1))
+                    .roundToInt()
+                    .coerceIn(0, currentCount - 1)
+            } else {
+                (info.currentPage - 1).coerceAtLeast(0)
+            }
+            estimatedCurrentBookPage = currentStart + inChapterOffset + 1
+            estimatedTotalBookPages = maxOf(total, estimatedCurrentBookPage)
+        } else {
+            estimatedTotalBookPages =
+                ceil(totalWeight / charsPerPage).toInt().coerceAtLeast(1)
+            estimatedCurrentBookPage =
+                estimatedBookPageFromProgress(totalProgression, estimatedTotalBookPages)
         }
-        return parts.mapIndexed { index, source -> ParagraphPart(index, source) }
+
+        return BookProgress(
+            currentChapterPage = info.currentPage,
+            totalChapterPages = info.totalPages,
+            totalProgression = totalProgression,
+            chapterMarkers = markers,
+            chapterWeights = weights,
+            estimatedCurrentBookPage = estimatedCurrentBookPage,
+            estimatedTotalBookPages = estimatedTotalBookPages,
+        )
     }
 
-    fun wordCount(text: String): Int =
-        Regex("\\S+").findAll(text).count()
-
-    private fun characterLimit(text: String, maxWords: Int): Int {
-        var words = 0
-        var inWord = false
-        for (index in text.indices) {
-            val isWord = !text[index].isWhitespace()
-            if (isWord && !inWord) words++
-            if (words > maxWords) return index
-            inWord = isWord
+    fun resolveSeekTarget(book: EpubBook, fraction: Float): SeekTarget {
+        val safeFraction = fraction.coerceIn(0f, 1f)
+        val chapters = book.chapters
+        if (chapters.isEmpty()) return SeekTarget(0, 0, 0f)
+        val weights = chapters.map { it.charCount.toDouble().coerceAtLeast(1.0) }
+        val totalWeight = weights.sum().coerceAtLeast(1.0)
+        val targetPosition = safeFraction.toDouble() * totalWeight
+        var cumulativeWeight = 0.0
+        for (i in chapters.indices) {
+            val chapterEnd = cumulativeWeight + weights[i]
+            if (targetPosition <= chapterEnd || i == chapters.lastIndex) {
+                val fractionInChapter = ((targetPosition - cumulativeWeight) / weights[i]).coerceIn(0.0, 1.0)
+                val segments = chapters[i].segments
+                if (segments.isNotEmpty()) {
+                    val segmentWeights = segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
+                    val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
+                    val segmentPosition = fractionInChapter * segmentTotal
+                    var segmentStart = 0.0
+                    for (segIdx in segments.indices) {
+                        val segmentEnd = segmentStart + segmentWeights[segIdx]
+                        if (segmentPosition <= segmentEnd || segIdx == segments.lastIndex) {
+                            val segmentFraction = ((segmentPosition - segmentStart) / segmentWeights[segIdx]).coerceIn(0.0, 1.0)
+                            return SeekTarget(i, segIdx, segmentFraction.toFloat())
+                        }
+                        segmentStart = segmentEnd
+                    }
+                }
+                return SeekTarget(i, 0, fractionInChapter.toFloat())
+            }
+            cumulativeWeight = chapterEnd
         }
-        return text.length
+        return SeekTarget(0, 0, 0f)
     }
 
-    private fun sentenceBoundary(text: String, limit: Int): Int? {
-        val sentenceEnd = Regex("[.!?](?:[\\\"’”»)]*)?(?=\\s|$)")
-        return sentenceEnd.findAll(text.substring(0, limit)).lastOrNull()?.range?.last?.plus(1)
-    }
-
-    private fun whitespaceBoundary(text: String, limit: Int): Int? =
-        text.substring(0, limit).indexOfLast { it.isWhitespace() }.takeIf { it > 0 }
-
-    private fun nextGraphemeBoundary(text: String, limit: Int): Int {
-        if (limit >= text.length) return text.length
-        var end = limit
-        while (end < text.length && Character.getType(text[end]).let {
-                it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt()
-            }) end++
-        return end
+    fun getEstimatedPageForBookmark(state: ReaderState.Success?, bookmark: Bookmark): Int {
+        val s = state ?: return bookmark.estimatedPage
+        val weights = s.bookProgress.chapterWeights
+        if (weights.isEmpty() || bookmark.chapterIndex >= weights.size) return bookmark.estimatedPage
+        val totalWeight = weights.sum().coerceAtLeast(1.0)
+        val weightBefore = weights.take(bookmark.chapterIndex).sum()
+        val chapter = s.book.chapters.getOrNull(bookmark.chapterIndex)
+        val chapterProgression = if (chapter != null && chapter.segments.size > 1) {
+            val segmentWeights = chapter.segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
+            val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
+            val segmentIndex = bookmark.segmentIndex.coerceIn(0, segmentWeights.lastIndex)
+            val segmentBefore = segmentWeights.take(segmentIndex).sum()
+            val fraction = bookmark.scrollFraction.toDouble().coerceIn(0.0, 1.0)
+            ((segmentBefore + segmentWeights[segmentIndex] * fraction) / segmentTotal).coerceIn(0.0, 1.0)
+        } else bookmark.scrollFraction.toDouble().coerceIn(0.0, 1.0)
+        val totalProgression = ((weightBefore + weights[bookmark.chapterIndex] * chapterProgression) / totalWeight).coerceIn(0.0, 1.0)
+        return estimatedBookPageFromProgress(totalProgression, s.bookProgress.estimatedTotalBookPages)
     }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderScreen.kt
-````kotlin
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/EpubSearchEngine.kt
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import android.util.Log
-import android.app.Application
-import android.content.res.Configuration
-import androidx.activity.compose.BackHandler
+import com.drobosoft.DReader.reader.epub.EpubBook
+import com.drobosoft.DReader.reader.epub.EpubEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+internal class EpubSearchEngine(private val scope: CoroutineScope) {
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _searchResults = MutableStateFlow<List<BookSearchResult>>(emptyList())
+    val searchResults: StateFlow<List<BookSearchResult>> = _searchResults.asStateFlow()
+
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+
+    @Volatile private var searchGeneration = 0L
+    private var searchJob: Job? = null
+
+    fun clear() {
+        cancel()
+        _searchQuery.value = ""
+        _searchResults.value = emptyList()
+    }
+
+    fun cancel() {
+        searchGeneration++
+        searchJob?.cancel()
+        searchJob = null
+        _isSearching.value = false
+    }
+
+    fun onQueryChanged(query: String, book: EpubBook?, estimatedTotalPages: Int) {
+        _searchQuery.value = query
+        searchGeneration++
+        val generation = searchGeneration
+        searchJob?.cancel()
+        if (query.length < 2 || book == null) {
+            _searchResults.value = emptyList()
+            _isSearching.value = false
+            return
+        }
+        searchJob = scope.launch(Dispatchers.Default) {
+            try {
+                delay(250)
+                ensureActive()
+                _isSearching.value = true
+                val results = mutableListOf<BookSearchResult>()
+                val totalWeight = book.chapters.sumOf { it.charCount.toDouble().coerceAtLeast(1.0) }.coerceAtLeast(1.0)
+                var cumulativeWeight = 0.0
+                for ((index, chapter) in book.chapters.withIndex()) {
+                    ensureActive()
+                    val segmentTexts = try {
+                        EpubEngine.readChapterSegmentTexts(book, index)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    val segmentWeights = segmentTexts.indices.map { segmentIndex ->
+                        chapter.segments.getOrNull(segmentIndex)?.charCount?.toDouble()?.coerceAtLeast(1.0)
+                            ?: chapter.charCount.toDouble().coerceAtLeast(1.0)
+                    }
+                    val chapterWeight = chapter.charCount.toDouble().coerceAtLeast(1.0)
+                    val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
+                    var weightBeforeSegment = 0.0
+                    for ((segmentIndex, plainText) in segmentTexts.withIndex()) {
+                        var startIndex = 0
+                        while (true) {
+                            ensureActive()
+                            val foundIndex = plainText.indexOf(query, startIndex, ignoreCase = true)
+                            if (foundIndex == -1) break
+                            val contextStart = (foundIndex - 40).coerceAtLeast(0)
+                            val contextEnd = (foundIndex + query.length + 40).coerceAtMost(plainText.length)
+                            val segmentFraction = (foundIndex.toDouble() / plainText.length.toDouble()).coerceIn(0.0, 1.0)
+                            val chapterFraction = ((weightBeforeSegment + segmentWeights[segmentIndex] * segmentFraction) / segmentTotal)
+                                .coerceIn(0.0, 1.0)
+                            val globalProgression = (cumulativeWeight + chapterWeight * chapterFraction) / totalWeight
+                            results.add(
+                                BookSearchResult(
+                                    chapterIndex = index,
+                                    segmentIndex = segmentIndex,
+                                    chapterTitle = chapter.title,
+                                    context = plainText.substring(contextStart, contextEnd),
+                                    queryMatch = plainText.substring(foundIndex, foundIndex + query.length),
+                                    scrollFraction = segmentFraction.toFloat(),
+                                    estimatedPage = BookProgressCalculator.estimatedBookPageFromProgress(globalProgression, estimatedTotalPages),
+                                )
+                            )
+                            startIndex = foundIndex + 1
+                            if (results.size >= 100) break
+                        }
+                        weightBeforeSegment += segmentWeights[segmentIndex]
+                        if (results.size >= 100) break
+                    }
+                    cumulativeWeight += chapterWeight
+                    if (results.size >= 100) break
+                }
+                if (generation == searchGeneration) _searchResults.value = results
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (generation == searchGeneration) Log.e("ReaderSearch", "Search failed", e)
+            } finally {
+                if (generation == searchGeneration) _isSearching.value = false
+            }
+        }
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/PdfReaderController.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import android.net.Uri
+import android.util.Log
+import com.drobosoft.DReader.data.OnyxMetadataSync
+import com.drobosoft.DReader.data.ReaderRepository
+import com.drobosoft.DReader.data.UserPreferencesRepository
+import com.drobosoft.DReader.data.UserSettings
+import com.drobosoft.DReader.reader.pdf.PdfBook
+import com.drobosoft.DReader.reader.pdf.PdfEngine
+import com.drobosoft.DReader.reader.pdf.PdfSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.io.File
+
+internal class PdfReaderController(
+    private val scope: CoroutineScope,
+    private val readerRepository: ReaderRepository,
+    private val userPrefs: UserPreferencesRepository,
+    private val onyxMetadataSync: OnyxMetadataSync,
+    private val currentState: () -> ReaderState,
+    private val updateState: (ReaderState) -> Unit,
+    private val isActiveSession: (openGeneration: Long, uriString: String) -> Boolean,
+    private val onBookmarksLoaded: (List<Bookmark>) -> Unit,
+) {
+    private data class PdfRenderKey(
+        val uri: String,
+        val pageIndex: Int,
+        val width: Int,
+        val height: Int,
+        val settings: PdfSettings,
+    )
+
+    @Volatile private var currentPdfEngine: PdfEngine? = null
+    private var pdfRenderJob: Job? = null
+    private var pdfSettingsUpdateJob: Job? = null
+    @Volatile private var pdfRenderGeneration = 0L
+    private var pdfTargetWidth = 1000
+    private var pdfTargetHeight = 1400
+    private var lastPdfRenderKey: PdfRenderKey? = null
+
+    fun resetAndDetach(): Pair<PdfEngine?, Job?> {
+        val previousEngine = currentPdfEngine
+        val previousRenderJob = pdfRenderJob
+        previousRenderJob?.cancel()
+        pdfRenderJob = null
+        pdfSettingsUpdateJob?.cancel()
+        currentPdfEngine = null
+        pdfRenderGeneration++
+        lastPdfRenderKey = null
+        pdfTargetWidth = 1000
+        pdfTargetHeight = 1400
+        return previousEngine to previousRenderJob
+    }
+
+    fun openPdfBook(
+        uri: Uri,
+        uriString: String,
+        openGeneration: Long,
+        globalSettings: UserSettings,
+        previousEngine: PdfEngine?,
+        previousRenderJob: Job?,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            var openedEngine: PdfEngine? = null
+            try {
+                previousRenderJob?.join()
+                previousEngine?.close()
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+
+                val engine = PdfEngine.open(readerRepository.context, uri)
+                openedEngine = engine
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+
+                val pdfOutline = engine.readOutline()
+                val (storagePath, fileName) =
+                    readerRepository.resolveBookPathAndFileName(null, uriString)
+                val savedTitle = userPrefs.getBookTitleOverride(uriString).first()
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+
+                val pdfBook = PdfBook(uriString, savedTitle ?: fileName, engine.pageCount)
+                val savedPdfSettings = userPrefs.getPdfSettings(uriString).first()
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+
+                val pdfSettings = savedPdfSettings ?: PdfSettings(
+                    autoCrop = globalSettings.pdfAutoCrop,
+                    manualCropTopPct = globalSettings.pdfCropTopPct,
+                    manualCropBottomPct = globalSettings.pdfCropBottomPct,
+                    manualCropLeftPct = globalSettings.pdfCropLeftPct,
+                    manualCropRightPct = globalSettings.pdfCropRightPct,
+                )
+
+                val persistentUriString =
+                    if (uriString.startsWith("content://") &&
+                        storagePath.isNotBlank() &&
+                        File(storagePath).isFile
+                    ) Uri.fromFile(File(storagePath)).toString() else uriString
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+
+                userPrefs.saveLastBookUri(persistentUriString)
+                val savedPos = userPrefs.getReadingPosition(uriString).first()
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+
+                val savedPage =
+                    (savedPos?.chapterIndex ?: userPrefs.getLastChapter(uriString).first() ?: 0) + 1
+                val currentPage = savedPage.coerceIn(1, engine.pageCount)
+                val savedBookmarks = userPrefs.getBookmarks(uriString).first()?.let { json ->
+                    val array = JSONArray(json)
+                    List(array.length()) { index ->
+                        Bookmark.fromJSON(array.getJSONObject(index))
+                    }
+                }.orEmpty()
+
+                val accepted = withContext(Dispatchers.Main.immediate) {
+                    if (!isActiveSession(openGeneration, uriString)) false
+                    else {
+                        currentPdfEngine = engine
+                        onBookmarksLoaded(savedBookmarks)
+                        updateState(
+                            ReaderState.PdfSuccess(
+                                pdfBook = pdfBook,
+                                currentPage = currentPage,
+                                totalPages = engine.pageCount,
+                                pdfSettings = pdfSettings,
+                                outline = pdfOutline,
+                                currentBitmap = null,
+                            )
+                        )
+                        true
+                    }
+                }
+                if (!accepted) return@launch
+                openedEngine = null
+
+                if (!isActiveSession(openGeneration, uriString)) return@launch
+                onyxMetadataSync.sync(
+                    bookPath = storagePath.ifBlank { uriString },
+                    currentPage = currentPage,
+                    totalPages = engine.pageCount,
+                    fileName = fileName,
+                    bookTitle = pdfBook.title,
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (isActiveSession(openGeneration, uriString)) {
+                    Log.e("ReaderLifecycle", "Failed to open PDF: ${e.message}", e)
+                    withContext(Dispatchers.Main.immediate) {
+                        if (isActiveSession(openGeneration, uriString)) {
+                            updateState(ReaderState.Error("Failed to open PDF: ${e.message}"))
+                        }
+                    }
+                }
+            } finally {
+                openedEngine?.close()
+            }
+        }
+    }
+
+    fun renderPdfPage(width: Int, height: Int) {
+        val state = currentState() as? ReaderState.PdfSuccess ?: return
+        if (width <= 0 || height <= 0) return
+        pdfTargetWidth = width
+        pdfTargetHeight = height
+        if (pdfSettingsUpdateJob?.isActive == true) return
+        val key = PdfRenderKey(
+            state.pdfBook.uriString,
+            state.currentPage - 1,
+            width,
+            height,
+            state.pdfSettings,
+        )
+        if (lastPdfRenderKey == key && (state.currentBitmap != null || state.isRendering)) return
+        requestPdfRender(state.currentPage, width, height, state.pdfSettings)
+    }
+
+    fun onPdfPageSelected(pageIndex: Int) {
+        val state = currentState() as? ReaderState.PdfSuccess ?: return
+        val targetPage = pageIndex.coerceIn(1, state.totalPages)
+        if (targetPage == state.currentPage && state.currentBitmap != null) return
+        requestPdfRender(
+            targetPage,
+            pdfTargetWidth,
+            pdfTargetHeight,
+            state.pdfSettings,
+        )
+    }
+
+    fun updatePdfSettings(update: (PdfSettings) -> PdfSettings) {
+        val state = currentState() as? ReaderState.PdfSuccess ?: return
+        val newSettings = update(state.pdfSettings)
+        if (newSettings == state.pdfSettings) return
+        updateState(state.copy(pdfSettings = newSettings, isRendering = true, renderError = null))
+        pdfSettingsUpdateJob?.cancel()
+        pdfSettingsUpdateJob = scope.launch {
+            delay(250)
+            val current = currentState() as? ReaderState.PdfSuccess ?: return@launch
+            if (current.pdfBook.uriString != state.pdfBook.uriString ||
+                current.pdfSettings != newSettings
+            ) return@launch
+            userPrefs.savePdfSettings(current.pdfBook.uriString, newSettings)
+            requestPdfRender(
+                current.currentPage,
+                pdfTargetWidth,
+                pdfTargetHeight,
+                newSettings,
+            )
+        }
+    }
+
+    fun resetPdfSettingsToGlobal(global: UserSettings) {
+        if (currentState() !is ReaderState.PdfSuccess) return
+        val defaultSettings = PdfSettings(
+            autoCrop = global.pdfAutoCrop,
+            manualCropTopPct = global.pdfCropTopPct,
+            manualCropBottomPct = global.pdfCropBottomPct,
+            manualCropLeftPct = global.pdfCropLeftPct,
+            manualCropRightPct = global.pdfCropRightPct,
+        )
+        updatePdfSettings { defaultSettings }
+    }
+
+    private fun requestPdfRender(
+        targetPage: Int,
+        width: Int,
+        height: Int,
+        pdfSettings: PdfSettings,
+    ) {
+        val current = currentState() as? ReaderState.PdfSuccess ?: return
+        val engine = currentPdfEngine ?: return
+        val safePage = targetPage.coerceIn(1, current.totalPages)
+        val key = PdfRenderKey(
+            current.pdfBook.uriString,
+            safePage - 1,
+            width,
+            height,
+            pdfSettings,
+        )
+        if (lastPdfRenderKey == key &&
+            (current.currentBitmap != null || current.isRendering)
+        ) return
+
+        val renderId = ++pdfRenderGeneration
+        pdfRenderJob?.cancel()
+        lastPdfRenderKey = key
+        updateState(
+            current.copy(
+                currentPage = safePage,
+                pdfSettings = pdfSettings,
+                currentBitmap = if (safePage == current.currentPage) current.currentBitmap else null,
+                internalLinks =
+                    if (safePage == current.currentPage && current.currentBitmap != null) {
+                        current.internalLinks
+                    } else emptyList(),
+                isRendering = true,
+                renderError = null,
+            )
+        )
+
+        pdfRenderJob = scope.launch(Dispatchers.IO) {
+            val renderedPage =
+                engine.renderPage(safePage - 1, width, height, pdfSettings)
+            val bitmap = renderedPage?.bitmap
+            var bitmapTransferredToState = false
+            try {
+                val activePdfState = withContext(Dispatchers.Main.immediate) {
+                    val activeState =
+                        currentState() as? ReaderState.PdfSuccess ?: return@withContext null
+                    if (renderId != pdfRenderGeneration ||
+                        currentPdfEngine !== engine ||
+                        activeState.pdfBook.uriString != key.uri
+                    ) return@withContext null
+
+                    if (bitmap == null) {
+                        updateState(
+                            activeState.copy(
+                                isRendering = false,
+                                renderError = "Failed to render PDF page $safePage",
+                            )
+                        )
+                    } else {
+                        updateState(
+                            activeState.copy(
+                                currentPage = safePage,
+                                currentBitmap = bitmap,
+                                internalLinks = renderedPage.internalLinks,
+                                isRendering = false,
+                                renderError = null,
+                            )
+                        )
+                        bitmapTransferredToState = true
+                    }
+                    activeState
+                }
+                if (activePdfState == null || bitmap == null) return@launch
+                userPrefs.saveReadingPosition(key.uri, safePage - 1, 0)
+
+                if (renderId != pdfRenderGeneration) return@launch
+                val (storagePath, fileName) =
+                    readerRepository.resolveBookPathAndFileName(null, key.uri)
+                if (renderId != pdfRenderGeneration) return@launch
+                onyxMetadataSync.sync(
+                    bookPath = storagePath.ifBlank { key.uri },
+                    currentPage = safePage,
+                    totalPages = activePdfState.totalPages,
+                    fileName = fileName,
+                    bookTitle = activePdfState.pdfBook.title,
+                )
+            } finally {
+                if (!bitmapTransferredToState) bitmap?.recycle()
+            }
+        }
+    }
+
+    fun close() {
+        val engine = currentPdfEngine
+        currentPdfEngine = null
+        val activeRender = pdfRenderJob
+        activeRender?.cancel()
+        pdfSettingsUpdateJob?.cancel()
+        if (activeRender?.isActive == true) {
+            activeRender.invokeOnCompletion { engine?.close() }
+        } else {
+            engine?.close()
+        }
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderBookInfo.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import org.readium.navigator.common.DecorationController
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.List
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.BatteryFull
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LinearScale
-import androidx.compose.material.icons.filled.SettingsBackupRestore
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
-import android.view.ActionMode
-import android.view.InputDevice
-import android.view.MotionEvent
-import android.view.Menu
-import android.view.MenuItem
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import java.io.File
 import android.view.View
-import android.view.ViewConfiguration
-import android.view.ViewGroup
-import android.webkit.JavascriptInterface
-import android.webkit.WebView
-import com.drobosoft.DReader.ui.utils.RefreshMode
-import com.drobosoft.DReader.ui.utils.rememberBatteryStatus
-import java.util.Locale
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.collections.immutable.persistentListOf
-import org.json.JSONObject
-import org.json.JSONArray
-import org.readium.navigator.common.Decoration
-import org.readium.navigator.common.InputListener
-import org.readium.navigator.common.TextQuote
-import org.readium.navigator.web.common.WebDecorationTemplate
-import org.readium.navigator.web.common.WebDecorationTemplates
-import org.readium.navigator.web.reflowable.ReflowableWebConfiguration
-import org.readium.navigator.web.reflowable.ReflowableWebDecorationLocation
-import org.readium.navigator.web.reflowable.ReflowableWebRendition
-import org.readium.navigator.web.reflowable.ReflowableWebRenditionFactory
-import org.readium.navigator.web.reflowable.ReflowableWebGoLocation
-import org.readium.navigator.web.reflowable.preferences.ReflowableWebPreferences
-import org.readium.navigator.web.reflowable.ReflowableWebRenditionState
-import org.readium.r2.shared.ExperimentalReadiumApi
-import org.readium.r2.shared.publication.Publication
-import org.readium.r2.shared.publication.Locator
-import org.readium.r2.shared.publication.services.PositionsService
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontStyle
+import com.drobosoft.DReader.reader.epub.EpubBook
+import com.drobosoft.DReader.reader.pdf.PdfBook
+import org.jsoup.Jsoup
 import java.text.SimpleDateFormat
-import java.util.Collections
-import java.util.Date
+import java.util.*
+import java.util.Locale
+import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
 
-@OptIn(ExperimentalReadiumApi::class)
 @Composable
-fun ReaderScreen(
-    viewModel: ReaderViewModel,
-    onPageKeyProvider: (((Boolean) -> Boolean)?) -> Unit,
-    onNavigateToTranslationSettings: () -> Unit,
-    onNavigateToAppearanceSettings: () -> Unit,
-    onNavigateToControlSettings: () -> Unit,
-    onNavigateToEInkSettings: () -> Unit,
-    modifier: Modifier = Modifier
+private fun EditableBookTitle(
+    title: String,
+    onSaveTitle: suspend (String) -> Result<Unit>,
+    modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsState()
-    val settings by viewModel.settings.collectAsState()
-    val isMenuOpen by viewModel.isMenuOpen.collectAsState()
-    val isPagePickerOpen by viewModel.isPagePickerOpen.collectAsState()
-    val selection by viewModel.selection.collectAsState()
-    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    var isEditing by remember { mutableStateOf(false) }
+    var titleDraft by remember(title) { mutableStateOf(title) }
+    var isSaving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(isMenuOpen) {
-        if (isMenuOpen) {
-            viewModel.requestRefresh(view, RefreshMode.FULL)
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onPageKeyProvider { isNext ->
-            if (isNext) {
-                viewModel.onNextPage()
-            } else {
-                viewModel.onPrevPage()
-            }
-            true
-        }
-        onDispose {
-            onPageKeyProvider(null)
-        }
-    }
-
-    BackHandler(enabled = isMenuOpen || isPagePickerOpen || selection != null) {
-        if (isMenuOpen) {
-            viewModel.closeMenu()
-        } else if (isPagePickerOpen) {
-            viewModel.closePagePicker()
-        } else {
-            viewModel.clearSelection()
-        }
-    }
-
-    Box(modifier = modifier.fillMaxSize().background(Color.White)) {
-        when (val s = state) {
-            is ReaderState.Loading -> {
-                Text(
-                    text = "LOADING...",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.Black,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            is ReaderState.Error -> {
-                Text(
-                    text = s.message,
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.Black
-                )
-            }
-            is ReaderState.Success -> {
-                PublicationReaderWrapper(
-                    publication = s.publication,
-                    initialLocator = s.initialLocator,
-                    viewModel = viewModel,
-                    isMenuOpen = isMenuOpen,
-                    onNavigateToTranslationSettings = onNavigateToTranslationSettings,
-                    onNavigateToAppearanceSettings = onNavigateToAppearanceSettings,
-                    onNavigateToControlSettings = onNavigateToControlSettings,
-                    onNavigateToEInkSettings = onNavigateToEInkSettings
-                )
-            }
-            else -> {
-                Text(
-                    text = "No book loaded",
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.Black
-                )
-            }
-        }
-
-        if (isMenuOpen) {
-            ReaderMenu(
-                onClose = { viewModel.closeMenu() },
-                onNavigateToTranslationSettings = onNavigateToTranslationSettings,
-                onNavigateToAppearanceSettings = onNavigateToAppearanceSettings,
-                onNavigateToControlSettings = onNavigateToControlSettings,
-                onNavigateToEInkSettings = onNavigateToEInkSettings,
-                showTranslations = settings.showTranslations,
-                onToggleTranslations = {
-                    viewModel.toggleTranslations()
+    if (isEditing) {
+        Column(modifier = modifier) {
+            OutlinedTextField(
+                value = titleDraft,
+                onValueChange = {
+                    titleDraft = it
+                    saveError = null
                 },
-                onOpenPagePicker = {
-                    // The picker is useful even before the rendition exposes a locator.
-                    viewModel.openPagePicker(null)
-                },
-                modifier = Modifier.zIndex(10f)
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.Black),
+                label = { Text("Book title") },
+                singleLine = true,
+                enabled = !isSaving,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color.Black,
+                    unfocusedBorderColor = Color.Black,
+                    focusedTextColor = Color.Black,
+                    unfocusedTextColor = Color.Black,
+                    cursorColor = Color.Black,
+                ),
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalReadiumApi::class)
-@Composable
-fun PublicationReaderWrapper(
-    publication: Publication,
-    initialLocator: Locator?,
-    viewModel: ReaderViewModel,
-    isMenuOpen: Boolean,
-    onNavigateToTranslationSettings: () -> Unit,
-    onNavigateToAppearanceSettings: () -> Unit,
-    onNavigateToControlSettings: () -> Unit,
-    onNavigateToEInkSettings: () -> Unit
-) {
-    val context = LocalContext.current
-    val application = context.applicationContext as Application
-    
-    val factory = remember(publication) {
-        ReflowableWebRenditionFactory(
-            application = application,
-            publication = publication,
-            configuration = ReflowableWebConfiguration(
-                decorationTemplates = WebDecorationTemplates {
-                    set(
-                        Decoration.Style.Highlight::class,
-                        WebDecorationTemplate(
-                            layout = WebDecorationTemplate.Layout.BOXES,
-                            element = { style ->
-                                val tint = (style as? Decoration.Style.Tinted)?.tint
-                                if (tint == android.graphics.Color.BLACK) {
-                                    """<div class="dreader-selection-highlight"/>"""
-                                } else {
-                                    """<div class="readium-highlight"/>"""
-                                }
-                            }
-                        )
-                    )
-                }
-            )
-        )
-    }
-    
-    var renditionState by remember(factory) { mutableStateOf<ReflowableWebRenditionState?>(null) }
-    
-    val settings by viewModel.settings.collectAsState()
-    
-    LaunchedEffect(factory) {
-        val stateResult = factory?.createRenditionState(
-            initialPreferences = ReflowableWebPreferences(
-                scroll = false,
-                fontSize = settings.fontSize.toDouble() / 18.0,
-                lineHeight = settings.lineSpacing.toDouble(),
-                minMargins = settings.margin.toDouble() / 16.0,
-                backgroundColor = org.readium.r2.navigator.preferences.Color(android.graphics.Color.WHITE),
-                textColor = org.readium.r2.navigator.preferences.Color(android.graphics.Color.BLACK),
-                overridePublisherColors = true
-            ),
-            initialLocation = initialLocator?.let { ReflowableWebGoLocation(it) }
-        )
-        renditionState = stateResult?.getOrNull()
-    }
-    
-    val state = renditionState
-    val coroutineScope = rememberCoroutineScope()
-    val pageEvent by viewModel.pageEvents.collectAsState()
-    
-    val selectionManager = remember(viewModel, publication) {
-        val lang = publication.metadata.languages.firstOrNull() ?: "cs"
-        SelectionManager(viewModel, Locale.forLanguageTag(lang))
-    }
-    val selection by viewModel.selection.collectAsState()
-    val isTranslating by viewModel.isTranslating.collectAsState()
-    val translationError by viewModel.translationError.collectAsState()
-    val explanationState by viewModel.explanationState.collectAsState()
-    val view = LocalView.current
-    var pageSize by remember { mutableStateOf(IntSize.Zero) }
-    var renditionCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val rendererVerticalMargin = if (
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    ) {
-        20.dp
-    } else {
-        70.dp
-    }
-    val rendererVerticalMarginPx = with(LocalDensity.current) {
-        rendererVerticalMargin.roundToPx()
-    }
-    val topMarginPx = with(LocalDensity.current) {
-        settings.topMargin.dp.roundToPx()
-    }
-    val bottomMarginPx = with(LocalDensity.current) {
-        settings.bottomMargin.dp.roundToPx()
-    }
-
-    LaunchedEffect(state, settings.fontSize, settings.lineSpacing, settings.margin) {
-        state?.controller?.let { controller ->
-            controller.preferences = controller.preferences.copy(
-                fontSize = settings.fontSize.toDouble() / 18.0,
-                lineHeight = settings.lineSpacing.toDouble(),
-                minMargins = settings.margin.toDouble() / 16.0
-            )
-        }
-    }
-
-    val navigateForward = {
-        coroutineScope.launch {
-            state?.controller?.moveForward()
-            viewModel.onPageTurned(view)
-        }
-    }
-    
-    val navigateBackward = {
-        coroutineScope.launch {
-            state?.controller?.moveBackward()
-            viewModel.onPageTurned(view)
-        }
-    }
-
-    LaunchedEffect(settings.showTranslations) {
-        view.findWebViews().forEach { webView ->
-            webView.safeEvaluate("window.dreaderSelection && window.dreaderSelection.setTranslationVisibility(${settings.showTranslations})")
-        }
-    }
-
-    // Results retain the resource-scoped stable ID in the ViewModel and use only the
-    // local DOM ID when asking selection.js to update a paragraph.
-    LaunchedEffect(Unit) {
-        viewModel.translationResult.collect { result ->
-            Log.d("ReaderTranslation", "result stableId=${result.targetId} domId=${result.domId} success=${result.translation.isNotBlank()} failure=${result.failure != null}")
-            val domId = TranslationBridgeContract.javascriptString(result.domId)
-            view.findWebViews().forEach { webView ->
-                if (result.translation.isNotBlank()) {
-                    val text = TranslationBridgeContract.javascriptString(result.translation)
-                    webView.safeEvaluate("window.dreaderSelection && window.dreaderSelection.injectTranslation($domId, $text)") { injected ->
-                        val success = injected == "true" || injected == "\"true\""
-                        viewModel.recordInjectionResult(result.targetId.hashCode().toUInt().toString(16), success)
-                        Log.d("TranslationDiagnostics", "TINJECT key=${result.targetId.hashCode().toUInt().toString(16)} success=$success")
-                    }
-                } else if (!result.failure.isNullOrBlank()) {
-                    val message = TranslationBridgeContract.javascriptString(result.failure)
-                    if (result.rateLimited) {
-                        webView.safeEvaluate("window.dreaderSelection && window.dreaderSelection.injectRateLimit($domId, $message, ${result.retryAfterSeconds ?: 60})")
-                    } else {
-                        webView.safeEvaluate("window.dreaderSelection && window.dreaderSelection.injectTranslationError($domId, $message)")
-                    }
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.debugCommand.collect { command ->
-            val webViews = view.findWebViews()
-            when (command) {
-                "scan" -> viewModel.requestDebugScan()
-                "fake_inject" -> webViews.firstOrNull()?.safeEvaluate("window.dreaderSelection && window.dreaderSelection.injectTranslation('dreader-debug-fake', 'TEST TRANSLATION')") { value ->
-                    viewModel.recordInjectionResult("debug-fake", value == "true" || value == "\"true\"")
-                }
-                "reinject" -> webViews.forEach { webView ->
-                    webView.safeEvaluate("window.dreaderSelection && window.dreaderSelection.getVisibleParagraphs()") { value ->
-                        viewModel.recordWebViewSelection(webView.hashCode().toString(), null, value != null && value != "null")
-                    }
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        view.findWebViews().forEach { webView ->
-            webView.safeEvaluate("window.dreaderRetryParagraph = function(id) { return false; }")
-            webView.addJavascriptInterface(object {
-                @JavascriptInterface
-                fun retryParagraph(id: String) {
-                    viewModel.retryParagraph(id)
-                }
-            }, "Android")
-            webView.safeEvaluate("window.dreaderRetryParagraph = function(id) { if (window.Android && window.Android.retryParagraph) { window.Android.retryParagraph(String(id)); return true; } return false; }")
-        }
-    }
-
-    LaunchedEffect(state) {
-        val locationFlow = snapshotFlow { state?.controller?.location?.toLocator()?.let { "${it.href}#${it.locations.progression}" } }
-        val rescanFlow = viewModel.rescanSignal
-        merge(locationFlow, rescanFlow).collectLatest {
-            delay(500)
-            val expectedHref = state?.controller?.location?.href?.toString()?.substringBefore('#')
-            val webViews = view.findWebViews()
-            viewModel.recordScanAttempt(expectedHref, webViews.size)
-            
-            webViews.forEach { webView ->
-                webView.safeEvaluate("window.dreaderSelection && window.dreaderSelection.getVisibleParagraphs()") { result ->
-                    val scan = result?.let { TranslationBridgeContract.parseVisibleParagraphs(it) }
-                    if (scan != null) {
-                        viewModel.recordScanResult(scan.paragraphs.size, accepted = true)
-                        scan.paragraphs.forEach { paragraph ->
-                            if (paragraph.status != "translated" && paragraph.status != "pending") {
-                                val accepted = viewModel.translateParagraph(
-                                    paragraph.text, 
-                                    paragraph.before, 
-                                    paragraph.after, 
-                                    paragraph.stableId, 
-                                    paragraph.domId
-                                )
-                                if (accepted) {
-                                    val domId = TranslationBridgeContract.javascriptString(paragraph.domId)
-                                    webView.safeEvaluate("window.dreaderSelection.setPending($domId)")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Inject selection.js and CSS to disable native selection
-    LaunchedEffect(state, settings.longPressDuration, settings.useEdgeZones, settings.edgeZoneWidth) {
-        while (true) {
-            val webViews = view.findWebViews()
-            Log.d("ReaderInput", "discovered webViews=${webViews.size} root=${view.hashCode()}")
-            webViews.forEach { webView ->
-                webView.installReaderInputOwner(
-                    ReaderWebInputOwner(
-                        webView = webView,
-                        config = {
-                            ReaderInputConfig(
-                                edgeZonesEnabled = settings.useEdgeZones,
-                                edgeZoneWidth = settings.edgeZoneWidth,
-                                longPressMillis = settings.longPressDuration.coerceAtLeast(500L),
-                                touchSlopPx = ViewConfiguration.get(webView.context).scaledTouchSlop.toFloat()
-                            )
-                        },
-                        href = { state?.controller?.location?.href },
-                        selectionManager = selectionManager,
-                        onPreviousPage = { navigateBackward() },
-                        onNextPage = { navigateForward() },
-                        onOpenMenu = viewModel::toggleMenu
-                    )
-                )
-            }
-            webViews.forEach { webView ->
-                webView.safeEvaluate("typeof window.dreaderSelectionReady !== 'undefined'") { ready ->
-                    Log.d("ReaderInput", "webView=${webView.hashCode()} jsReady=$ready")
-                    if (ready != "true") {
-                        try {
-                            val script = context.assets.open("selection.js").bufferedReader().use { it.readText() }
-                            webView.safeEvaluate(script) {
-                                webView.safeEvaluate("window.dreaderSelectionReady.then(function(){window.dreaderSelection.disableNativeSelection(); return true;})")
-                            }
-                        } catch (e: Exception) {
-                            Log.e("ReaderScreen", "Selection script injection failed", e)
-                        }
-                    }
-                }
-            }
-            delay(1000)
-        }
-    }
-
-    // Handle Selection Decorations
-    LaunchedEffect(selection, state) {
-        Log.d("ReaderScreen", "Selection changed: ${selection?.text}, dragging=${selection?.isDragging}")
-        val controller = state?.controller as? DecorationController<ReflowableWebDecorationLocation>
-        val currentSelection = selection
-        if (controller != null) {
-            val groupName = "selection"
-            if (currentSelection != null) {
-                Log.d("ReaderScreen", "Setting decoration for: ${currentSelection.text}")
-                val decoration = Decoration(
-                    id = Decoration.Id("selection"),
-                    location = ReflowableWebDecorationLocation(
-                        href = currentSelection.locator.href,
-                        textQuote = TextQuote(
-                            text = currentSelection.locator.text.highlight ?: "",
-                            prefix = currentSelection.locator.text.before ?: "",
-                            suffix = currentSelection.locator.text.after ?: ""
-                        ),
-                        cssSelector = null
-                    ),
-                    style = Decoration.Style.Highlight(tint = android.graphics.Color.BLACK)
-                )
-                controller.decorations = controller.decorations.put(groupName, persistentListOf(decoration))
-            } else {
-                Log.d("ReaderScreen", "Removing decoration")
-                controller.decorations = controller.decorations.remove(groupName)
-            }
-        }
-    }
-
-    LaunchedEffect(pageEvent) {
-        pageEvent?.let { event ->
-            when (event) {
-                ReaderViewModel.PageEvent.NEXT -> navigateForward()
-                ReaderViewModel.PageEvent.PREV -> navigateBackward()
-            }
-            viewModel.consumePageEvent()
-        }
-    }
-
-    if (state != null) {
-        var currentLocator by remember(state) {
-            mutableStateOf(state.controller?.location?.toLocator())
-        }
-        var positionLocators by remember(publication) { mutableStateOf<List<Locator>>(emptyList()) }
-        val bookTitle = publication.metadata.title ?: "Unknown Title"
-        val chapterTitle = currentLocator?.title ?: ""
-
-        LaunchedEffect(publication) {
-            positionLocators = publication.findService(PositionsService::class)
-                ?.positions()
-                .orEmpty()
-        }
-
-        val totalPages = positionLocators.size.takeIf { it > 0 }
-            ?: publication.metadata.numberOfPages?.takeIf { it > 0 }
-            ?: 0
-        val currentPage = if (totalPages > 0) {
-            (((currentLocator?.locations?.totalProgression ?: 0.0) * totalPages).toInt() + 1)
-                .coerceIn(1, totalPages)
-        } else {
-            1
-        }
-        
-        LaunchedEffect(state) {
-            snapshotFlow { state.controller?.location }
-                .collect { loc ->
-                    loc?.let {
-                        val updatedLocator = it.toLocator()
-                        viewModel.capturePickerOriginIfMissing(updatedLocator)
-                        currentLocator = updatedLocator
-                        viewModel.saveLocation(publication, updatedLocator)
-                    }
-                }
-        }
-        
-        Box(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.weight(1f)) {
-                    ReflowableWebRendition(
-                        state = state,
-                        // Readium receives no pointer events: ReaderWebInputOwner is the sole owner.
-                        inputListener = object : InputListener {
-                            override fun onTap(
-                                event: org.readium.navigator.common.TapEvent,
-                                context: org.readium.navigator.common.TapContext
-                            ) = Unit
-                        },
-                        windowInsets = WindowInsets(0, 0, 0, 0),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .layout { measurable, constraints ->
-                                val extraHeight = (
-                                    rendererVerticalMarginPx * 2 - topMarginPx - bottomMarginPx
-                                ).coerceAtLeast(0)
-                                val expandedConstraints = constraints.copy(
-                                    minHeight = constraints.minHeight + extraHeight,
-                                    maxHeight = if (constraints.hasBoundedHeight) {
-                                        constraints.maxHeight + extraHeight
-                                    } else {
-                                        Constraints.Infinity
-                                    }
-                                )
-                                val placeable = measurable.measure(expandedConstraints)
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.place(0, topMarginPx - rendererVerticalMarginPx)
-                                }
-                            }
-                            .onSizeChanged { pageSize = it }
-                            .onGloballyPositioned { renditionCoordinates = it }
-                            // Gesture ownership is intentionally delegated to the WebView touch listener.
-                            // A Compose detector here would compete with WebView and lose mouse events.
-                            /* .pointerInput(state, settings.longPressDuration, settings.useEdgeZones, settings.edgeZoneWidth) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(
-                                        pass = PointerEventPass.Initial,
-                                        requireUnconsumed = false
-                                    )
-                                    val start = down.position
-                                    Log.d("ReaderPointer", "Compose DOWN type=${down.type} position=$start")
-                                    var current = start
-                                    var moved = false
-                                    var selecting = false
-                                    var longPressActivated = false
-                                    var webView: WebView? = null
-                                    val href = state.controller?.location?.href
-
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull() ?: continue
-                                        if (!change.pressed) {
-                                            change.consume()
-                                            if (selecting) {
-                                                selectionManager.handleDragEnd()
-                                            } else if (!moved) {
-                                                val edgeWidth = if (settings.useEdgeZones) {
-                                                    settings.edgeZoneWidth.coerceIn(0.05f, 0.45f)
-                                                } else 0f
-                                                val width = size.width.toFloat()
-                                                if (edgeWidth > 0f && start.x < width * edgeWidth) {
-                                                    navigateBackward()
-                                                } else if (edgeWidth > 0f && start.x > width * (1f - edgeWidth)) {
-                                                    navigateForward()
-                                                } else if (selection == null) {
-                                                    viewModel.toggleMenu()
-                                                }
-                                            }
-                                            selectionManager.handleCancel()
-                                            moved = false
-                                            selecting = false
-                                            longPressActivated = false
-                                            break
-                                        }
-
-                                        current = change.position
-                                        Log.d("ReaderPointer", "Compose event pressed=${change.pressed} position=$current")
-                                        // Consume every move at the Compose boundary. Before activation this
-                                        // cancels long-press; after activation it protects the highlight.
-                                        if (selecting || longPressActivated) change.consume()
-                                        if (!selecting && !longPressActivated && current.minus(start).getDistance() > viewConfiguration.touchSlop) {
-                                            moved = true
-                                            selectionManager.handleCancel()
-                                        }
-
-                                        val elapsed = System.currentTimeMillis() - down.uptimeMillis
-                                        if (!selecting && !moved && elapsed >= settings.longPressDuration) {
-                                            Log.d("ReaderPointer", "long-press scheduled/firing elapsed=$elapsed")
-                                            webView = findWebViewAtScreen(view, start.x, start.y)
-                                            if (webView != null && href != null) {
-                                                selectionManager.handleLongPress(start, webView!!, href)
-                                                selecting = true
-                                                longPressActivated = true
-                                                change.consume()
-                                                Log.d("ReaderPointer", "selection candidate activated")
-                                            }
-                                        }
-                                        if (selecting) {
-                                            val target = findWebViewAtScreen(view, current.x, current.y) ?: webView
-                                            if (target != null) selectionManager.handleDrag(current, target)
-                                        }
-                                    }
-                                }
-                            }, */
-                    )
-                    
-                }
-                
-                ReaderBottomBar(
-                    bookTitle = bookTitle,
-                    chapterTitle = chapterTitle,
-                    currentPage = currentPage,
-                    totalPages = totalPages
-                )
-            }
-
-            if (isMenuOpen) {
-                ReaderMenu(
-                    onClose = { viewModel.closeMenu() },
-                    onNavigateToTranslationSettings = onNavigateToTranslationSettings,
-                    onNavigateToAppearanceSettings = onNavigateToAppearanceSettings,
-                    onNavigateToControlSettings = onNavigateToControlSettings,
-                    onNavigateToEInkSettings = onNavigateToEInkSettings,
-                    showTranslations = settings.showTranslations,
-                    onToggleTranslations = {
-                        viewModel.toggleTranslations()
-                    },
-                    onOpenPagePicker = {
-                        // Read directly from the active rendition immediately before opening.
-                        val liveLocator = state.controller?.location?.toLocator()
-                        Log.d("ReaderScreen", "Opening page picker from live locator: ${liveLocator?.let { "href=${it.href}, progression=${it.locations.progression}, totalProgression=${it.locations.totalProgression}" } ?: "unavailable"}")
-                        viewModel.openPagePicker(liveLocator)
-                    },
-                    modifier = Modifier.zIndex(10f)
-                )
-            }
-
-            if (isTranslating) {
-                Surface(
-                    color = Color.Black,
-                    contentColor = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 64.dp)
-                ) {
-                    Text(
-                        text = "TRANSLATING...",
-                        modifier = Modifier.padding(8.dp),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            if (false && explanationState !is ExplanationState.Idle) {
-                ExplanationPanel(
-                    state = explanationState,
-                    selectedText = selection?.text.orEmpty(),
-                    onDismiss = { viewModel.dismissExplanation() },
-                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(20f)
-                )
-            }
-
-            val isPagePickerOpen by viewModel.isPagePickerOpen.collectAsState()
-            if (isPagePickerOpen) {
-                ReaderPagePicker(
-                    currentPage = currentPage,
-                    // Keep the picker usable while the live locator is unavailable.
-                    // Page navigation callbacks simply no-op until positions are loaded.
-                    totalPages = totalPages,
-                    onSeek = { page ->
-                        positionLocators.getOrNull(page - 1)?.let { target ->
-                            coroutineScope.launch {
-                                state.controller?.goTo(ReflowableWebGoLocation(target))
-                            }
-                        }
-                    },
-                    onPrevChapter = {
-                        currentLocator?.let { loc ->
-                            viewModel.getPreviousChapterLocator(publication, loc)?.let { target ->
-                                coroutineScope.launch {
-                                    state.controller?.goTo(ReflowableWebGoLocation(target))
-                                }
-                            }
-                        }
-                    },
-                    onNextChapter = {
-                        currentLocator?.let { loc ->
-                            viewModel.getNextChapterLocator(publication, loc)?.let { target ->
-                                coroutineScope.launch {
-                                    state.controller?.goTo(ReflowableWebGoLocation(target))
-                                }
-                            }
-                        }
-                    },
-                    onReset = {
-                        viewModel.resetToInitialLocator()?.let { target ->
-                            coroutineScope.launch {
-                                val controller = state.controller
-                                if (controller != null) {
-                                    Log.d("ReaderScreen", "Navigating picker reset to live origin: href=${target.href}, progression=${target.locations.progression}, totalProgression=${target.locations.totalProgression}")
-                                    controller.goTo(ReflowableWebGoLocation(target))
-                                    val arrived = controller.location.toLocator()
-                                    Log.d("ReaderScreen", "Picker reset navigation completed: href=${arrived.href}, progression=${arrived.locations.progression}, totalProgression=${arrived.locations.totalProgression}")
-                                }
-                            }
-                        }
-                    },
-                    onClose = { viewModel.closePagePicker() },
-                    modifier = Modifier.zIndex(15f)
-                )
-            }
-        }
-    } else {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = "LOADING...",
-                modifier = Modifier.align(Alignment.Center),
-                color = Color.Black,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-fun ExplanationPanel(
-    state: ExplanationState,
-    selectedText: String,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        color = Color.White,
-        contentColor = Color.Black,
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight()
-            .padding(8.dp)
-            .clickable(enabled = false) {},
-        border = BorderStroke(2.dp, Color.Black)
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-        ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "INSIGHTS",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = onDismiss) {
-                    Text("CLOSE", color = Color.Black, fontWeight = FontWeight.Bold)
+                TextButton(
+                    onClick = {
+                        titleDraft = title
+                        saveError = null
+                        isEditing = false
+                    },
+                    enabled = !isSaving,
+                ) {
+                    Text("CANCEL", color = Color.Black)
+                }
+                Button(
+                    onClick = {
+                        val normalizedTitle = titleDraft.trim()
+                        isSaving = true
+                        saveError = null
+                        scope.launch {
+                            val result = onSaveTitle(normalizedTitle)
+                            result.onSuccess {
+                                titleDraft = normalizedTitle
+                                isEditing = false
+                            }.onFailure { error ->
+                                saveError = error.message ?: "Unable to save title."
+                            }
+                            isSaving = false
+                        }
+                    },
+                    enabled = titleDraft.isNotBlank() && !isSaving,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Black,
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text(if (isSaving) "SAVING..." else "SAVE")
                 }
             }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-
+            saveError?.let { error ->
+                Text(
+                    text = error,
+                    color = Color.Black,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = "SELECTED: ${selectedText.ifEmpty { "(empty)" }}",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
+                text = title.uppercase(),
+                modifier = Modifier.weight(1f),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 20.sp,
+                color = Color.Black,
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            when (state) {
-                is ExplanationState.Loading -> {
-                    Text("LOADING...", fontWeight = FontWeight.Bold)
-                }
-                is ExplanationState.Error -> {
-                    Text("ERROR: ${state.message}", color = Color.Red)
-                }
-                is ExplanationState.Success -> {
-                    Text(
-                        text = state.explanation.explanation,
-                        fontWeight = FontWeight.Medium
-                    )
-                    
-                    if (state.explanation.etymology.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "ORIGIN: ${state.explanation.etymology}",
-                            fontSize = 12.sp,
-                            fontStyle = FontStyle.Italic
-                        )
-                    }
-                    
-                    if (state.explanation.usage_notes.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "USAGE: ${state.explanation.usage_notes}",
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-                else -> {}
+            IconButton(
+                onClick = {
+                    titleDraft = title
+                    saveError = null
+                    isEditing = true
+                },
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = "Edit title", tint = Color.Black)
             }
         }
     }
 }
+
+@Composable
+fun BookInfoContent(
+    book: EpubBook,
+    progress: BookProgress,
+    listState: LazyListState? = null,
+    onSaveBookTitle: suspend (String) -> Result<Unit>,
+) {
+    val activeListState = listState ?: rememberLazyListState()
+    var isBooxyDialogOpen by remember { mutableStateOf(false) }
+    LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                // Cover
+                val coverFile = book.coverPath?.let { File(book.extractedRoot, it) }
+                if (coverFile?.exists() == true) {
+                    AsyncImage(
+                        model = coverFile,
+                        contentDescription = "Cover",
+                        modifier = Modifier
+                            .width(100.dp)
+                            .height(150.dp)
+                            .border(1.dp, Color.Black),
+                        contentScale = ContentScale.FillBounds
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .width(100.dp)
+                            .height(150.dp)
+                            .background(Color.White)
+                            .border(1.dp, Color.Black),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("NO COVER", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Black)
+                    }
+
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    EditableBookTitle(book.title, onSaveBookTitle, Modifier.fillMaxWidth())
+                    Text(
+                        text = book.author,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { isBooxyDialogOpen = true },
+                        border = BorderStroke(1.5.dp, Color.Black),
+                        shape = RoundedCornerShape(4.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White,
+                            contentColor = Color.Black,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text("CBDB / BOOXY", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Metadata Section
+            InfoSectionHeader("METADATA")
+
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Box(Modifier.weight(1f)) { MetadataItem("PUBLISHER", book.publisher) }
+                    Box(Modifier.weight(1f)) { MetadataItem("PUBLISHED", book.date) }
+                }
+
+                val lastModified = book.archiveFile?.lastModified() ?: 0L
+                val df = SimpleDateFormat("MMMM d, yyyy", Locale.US)
+                val updatedStr = if (lastModified > 0) df.format(Date(lastModified)) else "UNKNOWN"
+
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Box(Modifier.weight(1f)) { MetadataItem("UPDATED", updatedStr) }
+                    Box(Modifier.weight(1f)) { MetadataItem("ADDED", updatedStr) }
+                }
+
+                val languageName = try {
+                    if (book.language.isNotBlank()) {
+                        Locale(book.language).getDisplayLanguage(Locale.US).uppercase()
+                    } else "UNKNOWN"
+                } catch (e: Exception) {
+                    book.language.uppercase()
+                }
+
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Box(Modifier.weight(1f)) { MetadataItem("LANGUAGE", languageName) }
+                    Box(Modifier.weight(1f)) { MetadataItem("FORMAT", "EPUB") }
+                }
+
+                val fileSize = book.archiveFile?.length()?.let {
+                    if (it > 1024 * 1024) "${it / (1024 * 1024)} MB"
+                    else "${it / 1024} KB"
+                } ?: "UNKNOWN"
+
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Box(Modifier.weight(1f)) { MetadataItem("FILE SIZE", fileSize) }
+                    Box(Modifier.weight(1f)) { MetadataItem("PAGES", progress.estimatedTotalBookPages.toString()) }
+                }
+
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Box(Modifier.weight(1f)) { MetadataItem("IDENTIFIER", book.identifier ?: "UNKNOWN") }
+                    Box(Modifier.weight(1f)) { MetadataItem("SUBJECTS", if (book.tags.isEmpty()) "UNKNOWN" else book.tags.take(3).joinToString(", ").uppercase()) }
+                }
+
+                if (book.tags.size > 3) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Box(Modifier.weight(1f)) { MetadataItem("TAGS", book.tags.drop(3).joinToString(", ").uppercase()) }
+                    }
+                } else if (book.tags.isEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                         Box(Modifier.weight(1f)) { MetadataItem("TAGS", "UNKNOWN") }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            if (!book.series.isNullOrBlank()) {
+                InfoSectionHeader("SERIES")
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Box(Modifier.weight(1f)) { MetadataItem("SERIES", book.series.uppercase()) }
+                    Box(Modifier.weight(1f)) { MetadataItem("INDEX", book.seriesIndex ?: "") }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            InfoSectionHeader("DESCRIPTION")
+            Spacer(modifier = Modifier.height(8.dp))
+            if (book.description.isNotBlank()) {
+                val cleanDesc = Jsoup.parse(book.description).text()
+                Text(
+                    text = cleanDesc,
+                    fontSize = 14.sp,
+                    color = Color.Black,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Start,
+                    lineHeight = 18.sp
+                )
+            } else {
+                Text("NO DESCRIPTION AVAILABLE", fontSize = 13.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(modifier = Modifier.height(48.dp))
+        }
+    }
+    if (isBooxyDialogOpen) {
+        BooxyBookActionsDialog(
+            book = book,
+            progress = progress,
+            onDismiss = { isBooxyDialogOpen = false },
+        )
+    }
+}
+
+@Composable
+internal fun PdfInfoContent(
+    book: PdfBook,
+    listState: LazyListState,
+    onSaveBookTitle: suspend (String) -> Result<Unit>,
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
+    ) {
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .width(100.dp)
+                        .height(150.dp)
+                        .background(Color.White)
+                        .border(1.dp, Color.Black),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.PictureAsPdf,
+                        contentDescription = "PDF",
+                        modifier = Modifier.size(48.dp),
+                        tint = Color.Black
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    EditableBookTitle(book.title, onSaveBookTitle, Modifier.fillMaxWidth())
+                    Text(
+                        text = "PDF DOCUMENT",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            InfoSectionHeader("DOCUMENT")
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Box(Modifier.weight(1f)) { MetadataItem("FORMAT", "PDF") }
+                    Box(Modifier.weight(1f)) { MetadataItem("PAGES", book.totalPages.toString()) }
+                }
+            }
+            Spacer(modifier = Modifier.height(48.dp))
+        }
+    }
+}
+
+@Composable
+fun InfoSectionHeader(title: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            fontWeight = FontWeight.Black,
+            fontSize = 14.sp,
+            color = Color.Black
+        )
+        Icon(
+            imageVector = Icons.Default.KeyboardArrowUp,
+            contentDescription = null,
+            tint = Color.Black,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+fun MetadataItem(label: String, value: String) {
+    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(
+            text = label,
+            fontWeight = FontWeight.Black,
+            fontSize = 12.sp,
+            color = Color.Black
+        )
+        Text(
+            text = value.ifBlank { "UNKNOWN" },
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.Black,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderChrome.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.view.View
+import com.drobosoft.DReader.ui.utils.rememberBatteryStatus
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.*
+import java.util.Locale
+import androidx.lifecycle.Lifecycle
 
 @Composable
 fun ReaderBottomBar(
-    bookTitle: String,
+    @Suppress("UNUSED_PARAMETER") bookTitle: String,
     chapterTitle: String,
+    currentChapter: Int,
+    totalChapters: Int,
     currentPage: Int,
-    totalPages: Int
+    totalPages: Int,
+    estimatedCurrentBookPage: Int,
+    estimatedTotalBookPages: Int,
+    progressPercent: Int
 ) {
     val batteryStatus = rememberBatteryStatus()
     var currentTime by remember { mutableStateOf(
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(
-            Date()
-        )) }
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    ) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -2202,115 +1768,90 @@ fun ReaderBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(currentTime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Rounded.BatteryFull,
-                contentDescription = "Battery ${batteryStatus.level}%",
-                tint = Color.Black,
-                modifier = Modifier
-                    .width(20.dp)
-                    .height(14.dp)
-            )
-            Text("${batteryStatus.level}%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.width(10.dp))
+            Text(currentTime, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+            Spacer(modifier = Modifier.width(6.dp))
 
-            val fullTitle = if (chapterTitle.isNotEmpty()) "$bookTitle / $chapterTitle" else bookTitle
+            // Battery status: Charging indicator + Icon + Percentage
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy((-1).dp)
+                ) {
+                    if (batteryStatus.isCharging) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = "Charging",
+                            tint = Color.Black,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    BatteryIcon(level = batteryStatus.level, modifier = Modifier.size(18.dp, 10.dp))
+                }
+                Text(
+                    text = "${batteryStatus.level}%",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.Black
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            val hasChapterInfo = totalChapters > 1 && totalPages > 1 && chapterTitle.isNotBlank()
+            val middleText = if (hasChapterInfo) "$chapterTitle ($currentPage/$totalPages)" else if (chapterTitle.isNotBlank()) chapterTitle else ""
             Text(
-                text = fullTitle,
-                fontSize = 12.sp,
+                text = middleText,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            val pageText = if (totalPages > 0) "$currentPage/$totalPages" else "$currentPage"
-            Text(pageText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Page $estimatedCurrentBookPage/$estimatedTotalBookPages | $progressPercent%", fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
-fun ReaderPagePicker(
-    currentPage: Int,
-    totalPages: Int,
-    onSeek: (Int) -> Unit,
-    onPrevChapter: () -> Unit,
-    onNextChapter: () -> Unit,
-    onReset: () -> Unit,
-    onClose: () -> Unit,
+fun BatteryIcon(
+    level: Int,
     modifier: Modifier = Modifier
 ) {
-    var targetPage by remember(currentPage) { mutableFloatStateOf(currentPage.toFloat()) }
+    Canvas(modifier = modifier) {
+        val strokeWidth = 1.dp.toPx()
+        val capWidth = 2.dp.toPx()
+        val capHeight = 6.dp.toPx()
+        val cornerRadius = 1.dp.toPx()
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClose
+        drawRoundRect(
+            color = Color.Black,
+            style = Stroke(width = strokeWidth),
+            cornerRadius = CornerRadius(cornerRadius),
+            size = Size(size.width - capWidth, size.height)
+        )
+
+        drawRect(
+            color = Color.Black,
+            topLeft = Offset(size.width - capWidth, (size.height - capHeight) / 2),
+            size = Size(capWidth, capHeight)
+        )
+
+        val fillPadding = 1.5.dp.toPx()
+        val maxFillWidth = size.width - capWidth - (fillPadding * 2)
+        val fillWidth = maxFillWidth * (level.coerceIn(0, 100) / 100f)
+        if (fillWidth > 0) {
+            drawRect(
+                color = Color.Black,
+                topLeft = Offset(fillPadding, fillPadding),
+                size = Size(fillWidth, size.height - (fillPadding * 2))
             )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
-                .background(Color.White)
-                .drawWithContent {
-                    drawContent()
-                    // top thin border (1.dp)
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                    // bottom thin border (1.dp)
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(0f, size.height),
-                        end = Offset(size.width, size.height),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                )
-                .padding(vertical = 2.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                ReaderMenuIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Previous chapter", onClick = onPrevChapter)
-                Slider(
-                    value = targetPage,
-                    onValueChange = { targetPage = it },
-                    onValueChangeFinished = { onSeek(targetPage.roundToInt()) },
-                    valueRange = 1f..totalPages.toFloat(),
-                    steps = (totalPages - 2).coerceAtLeast(0),
-                    modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.Black,
-                        activeTrackColor = Color.Black,
-                        inactiveTrackColor = Color.Gray,
-                        activeTickColor = Color.Transparent,
-                        inactiveTickColor = Color.Transparent
-                    )
-                )
-                ReaderMenuIcon(Icons.Filled.SettingsBackupRestore, "Reset page", onClick = onReset)
-                ReaderMenuIcon(Icons.AutoMirrored.Rounded.ArrowForward, "Next chapter", onClick = onNextChapter)
-            }
         }
     }
 }
@@ -2318,13 +1859,13 @@ fun ReaderPagePicker(
 @Composable
 fun ReaderMenu(
     onClose: () -> Unit,
-    onNavigateToTranslationSettings: () -> Unit,
-    onNavigateToAppearanceSettings: () -> Unit,
-    onNavigateToControlSettings: () -> Unit,
-    onNavigateToEInkSettings: () -> Unit,
-    showTranslations: Boolean,
-    onToggleTranslations: () -> Unit,
+    onOpenTranslationSettings: () -> Unit,
     onOpenPagePicker: () -> Unit,
+    onOpenTOC: () -> Unit,
+    onOpenAppearanceSettings: () -> Unit,
+    isAutoTranslation: Boolean,
+    isManualTranslation: Boolean,
+    isPdf: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -2340,18 +1881,16 @@ fun ReaderMenu(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 28.dp) // Positioned exactly ABOVE the compact bottom status bar (28dp)
+                .padding(bottom = 26.dp)
                 .background(Color.White)
                 .drawWithContent {
                     drawContent()
-                    // top thin border (1.dp)
                     drawLine(
                         color = Color.Black,
                         start = Offset(0f, 0f),
                         end = Offset(size.width, 0f),
                         strokeWidth = 1.dp.toPx()
                     )
-                    // bottom thin border (1.dp)
                     drawLine(
                         color = Color.Black,
                         start = Offset(0f, size.height),
@@ -2364,36 +1903,62 @@ fun ReaderMenu(
                     indication = null,
                     onClick = {}
                 )
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ReaderMenuIcon(Icons.Default.List, "Table of contents") { onClose() }
-            ReaderMenuIcon(Icons.Default.LinearScale, "Page navigation") { onClose(); onOpenPagePicker() }
-            ReaderMenuIcon(Icons.Default.Contrast, "Appearance settings") { onClose(); onNavigateToAppearanceSettings() }
-            ReaderMenuIcon(Icons.Default.Tune, "Control settings") { onClose(); onNavigateToControlSettings() }
-            ReaderMenuIcon(Icons.Default.Language, "Translation settings") { onClose(); onNavigateToTranslationSettings() }
-            ReaderMenuIcon(Icons.Default.Settings, "E-ink settings") { onClose(); onNavigateToEInkSettings() }
+            ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
+            ReaderMenuIcon(Icons.Default.LinearScale, "Navigation") { onClose(); onOpenPagePicker() }
+
+            // Custom "Aa" Icon for Appearance
+            Box(
+                modifier = Modifier
+                    .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onClose(); onOpenAppearanceSettings() }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("A", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                    Text("a", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black, modifier = Modifier.padding(bottom = 1.dp))
+                }
+            }
+
+            val translationBadge = when {
+                isPdf -> null
+                isAutoTranslation -> "A"
+                isManualTranslation -> "M"
+                else -> null
+            }
+            val isTranslationDisabled = isPdf || (!isAutoTranslation && !isManualTranslation)
+
             ReaderMenuIcon(
                 icon = Icons.Default.Translate,
-                description = "Toggle translations",
-                isCrossedOut = !showTranslations
-            ) { onToggleTranslations(); onClose() }
-            ReaderMenuIcon(Icons.Default.Info, "Book information") { onClose() }
+                description = "Translation",
+                isCrossedOut = isTranslationDisabled,
+                badgeText = translationBadge,
+                iconSize = 21.dp
+            ) { onClose(); onOpenTranslationSettings() }
         }
     }
 }
+
 
 @Composable
 private fun ReaderMenuIcon(
     icon: ImageVector,
     description: String,
     isCrossedOut: Boolean = false,
+    badgeText: String? = null,
+    iconSize: Dp = 24.dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -2401,1392 +1966,3133 @@ private fun ReaderMenuIcon(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = Color.Black,
-            modifier = Modifier.drawWithContent {
-                drawContent()
-                if (isCrossedOut) {
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height),
-                        strokeWidth = 2.dp.toPx()
-                    )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(imageVector = icon, contentDescription = description, tint = Color.Black, modifier = Modifier.size(iconSize))
+            if (isCrossedOut) {
+                Canvas(modifier = Modifier.size(iconSize)) {
+                    drawLine(color = Color.Black, start = Offset(0f, 0f), end = Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
                 }
             }
-        )
+            if (!badgeText.isNullOrEmpty() && !isCrossedOut) {
+                Text(
+                    text = badgeText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 6.dp, y = (-2).dp)
+                        .background(Color.Transparent)
+                        .padding(horizontal = 1.dp)
+                )
+            }
+        }
     }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderViewModel.kt
-````kotlin
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderModels.kt
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
-import android.util.Log
-import android.net.Uri
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.drobosoft.DReader.BuildConfig
-import com.drobosoft.DReader.data.ReaderRepository
-import com.drobosoft.DReader.data.UserPreferencesRepository
-import com.drobosoft.DReader.data.api.GroqClient
-import com.drobosoft.DReader.data.db.CachedExplanation
-import com.drobosoft.DReader.data.db.CachedTranslation
-import com.drobosoft.DReader.data.db.TranslationDatabase
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import com.drobosoft.DReader.data.UserSettings
-import com.drobosoft.DReader.ui.utils.EInkManager
-import com.drobosoft.DReader.ui.utils.RefreshMode
-import android.view.View
-import com.drobosoft.DReader.data.api.GoogleTranslateProvider
-import com.drobosoft.DReader.data.api.AzureTranslatorProvider
-import com.drobosoft.DReader.data.api.DebugFakeTranslateProvider
-import com.drobosoft.DReader.data.api.ProviderFailure
-import com.drobosoft.DReader.data.api.TranslationProvider
-import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.sync.Mutex
-import org.readium.navigator.common.Decoration
-import org.readium.navigator.common.TextQuote
-import org.readium.navigator.web.reflowable.ReflowableWebDecorationLocation
-import org.readium.r2.shared.publication.Locator
-import org.readium.r2.shared.publication.Publication
-import org.readium.r2.shared.publication.Href
-import org.readium.r2.shared.util.mediatype.MediaType
-import java.security.MessageDigest
-import java.util.Collections
-import java.util.UUID
+import android.graphics.Bitmap
+import com.drobosoft.DReader.reader.epub.ChapterPageInfo
+import com.drobosoft.DReader.reader.epub.EpubBook
+import com.drobosoft.DReader.reader.epub.RenderedChapter
+import com.drobosoft.DReader.reader.pdf.PdfBook
+import com.drobosoft.DReader.reader.pdf.PdfInternalLink
+import com.drobosoft.DReader.reader.pdf.PdfOutlineEntry
+import com.drobosoft.DReader.reader.pdf.PdfSettings
+import org.json.JSONObject
+
+data class BookProgress(
+    val currentChapterPage: Int,
+    val totalChapterPages: Int,
+    val totalProgression: Double,
+    val chapterMarkers: List<Float>,
+    val chapterWeights: List<Double>,
+    val estimatedCurrentBookPage: Int,
+    val estimatedTotalBookPages: Int,
+)
 
 sealed class ReaderState {
     object Idle : ReaderState()
     object Loading : ReaderState()
     data class Success(
-        val publication: Publication,
-        val initialLocator: Locator?
+        val book: EpubBook,
+        val currentChapterIndex: Int,
+        val currentSegmentIndex: Int = 0,
+        val currentChapter: RenderedChapter,
+        val initialScrollFraction: Float,
+        val pageInfo: ChapterPageInfo = ChapterPageInfo(1, 1),
+        val requestPage: Int? = null,
+        val pageRequestId: Long = 0L,
+        val initialParagraphIndex: Int? = null,
+        val initialParagraphPageOffset: Int = 0,
+        val initialParagraphProgress: Float? = null,
+        val positionRequestId: Long = 0L,
+        val bookProgress: BookProgress = BookProgress(1, 1, 0.0, emptyList(), emptyList(), 1, 1),
+        val isPaginationStable: Boolean = false,
+    ) : ReaderState()
+    data class PdfSuccess(
+        val pdfBook: PdfBook,
+        val currentPage: Int,
+        val totalPages: Int,
+        val pdfSettings: PdfSettings,
+        val currentBitmap: Bitmap? = null,
+        val outline: List<PdfOutlineEntry> = emptyList(),
+        val internalLinks: List<PdfInternalLink> = emptyList(),
+        val isRendering: Boolean = false,
+        val renderError: String? = null,
     ) : ReaderState()
     data class Error(val message: String) : ReaderState()
 }
 
-sealed class ExplanationState {
-    object Idle : ExplanationState()
-    object Loading : ExplanationState()
-    data class Success(val explanation: ExplanationResponse) : ExplanationState()
-    data class Error(val message: String) : ExplanationState()
-}
+data class FootnoteData(val title: String, val content: String)
 
-data class ExplanationResponse(
-    val explanation: String,
-    val etymology: String,
-    val usage_notes: String
+data class BookSearchResult(
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val context: String,
+    val queryMatch: String,
+    val scrollFraction: Float,
+    val estimatedPage: Int,
+    val segmentIndex: Int = 0,
 )
 
-class ReaderViewModel(
-    private val readerRepository: ReaderRepository,
-    private val userPrefs: UserPreferencesRepository,
-    private val database: TranslationDatabase,
-    private val groqClient: GroqClient,
-    private val eInkManager: EInkManager,
-    private val googleTranslateProvider: TranslationProvider = GoogleTranslateProvider(),
-    private val azureTranslateProviderFactory: (UserSettings) -> TranslationProvider = { s -> AzureTranslatorProvider(s.azureEndpoint, s.azureRegion, s.azureKey) }
-) : ViewModel() {
-    
-    private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
-    private val explanationAdapter = moshi.adapter(ExplanationResponse::class.java)
-
-    private val _state = MutableStateFlow<ReaderState>(ReaderState.Idle)
-    val state: StateFlow<ReaderState> = _state.asStateFlow()
-
-    val settings: StateFlow<UserSettings> = userPrefs.userSettings
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = UserSettings()
+data class Bookmark(
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val scrollFraction: Float,
+    val estimatedPage: Int,
+    val snippet: String = "",
+    val timestamp: Long = System.currentTimeMillis(),
+    val segmentIndex: Int = 0,
+) {
+    fun toJSON() = JSONObject().apply {
+        put("chapterIndex", chapterIndex)
+        put("segmentIndex", segmentIndex)
+        put("chapterTitle", chapterTitle)
+        put("scrollFraction", scrollFraction.toDouble())
+        put("estimatedPage", estimatedPage)
+        put("snippet", snippet)
+        put("timestamp", timestamp)
+    }
+    companion object {
+        fun fromJSON(json: JSONObject) = Bookmark(
+            chapterIndex = json.getInt("chapterIndex"),
+            segmentIndex = json.optInt("segmentIndex", 0).coerceAtLeast(0),
+            chapterTitle = json.optString("chapterTitle", "Chapter"),
+            scrollFraction = json.getDouble("scrollFraction").toFloat(),
+            estimatedPage = json.getInt("estimatedPage"),
+            snippet = json.optString("snippet", ""),
+            timestamp = json.optLong("timestamp", 0),
         )
+    }
+}
+```
 
-    private val _isMenuOpen = MutableStateFlow(false)
-    val isMenuOpen: StateFlow<Boolean> = _isMenuOpen.asStateFlow()
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderOverlays.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
 
-    private val _isPagePickerOpen = MutableStateFlow(false)
-    val isPagePickerOpen: StateFlow<Boolean> = _isPagePickerOpen.asStateFlow()
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import android.net.Uri
+import android.view.View
+import com.drobosoft.DReader.reader.epub.EpubBook
+import java.util.*
+import androidx.lifecycle.Lifecycle
 
-    private var pageCountSinceFullRefresh = 0
+@Composable
+fun FootnotePopup(
+    footnote: FootnoteData,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClose
+            )
+            .background(Color.Black.copy(alpha = 0.5f))
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxHeight(0.5f)
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .clickable(enabled = false) {},
+            color = Color.White,
+            contentColor = Color.Black,
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            border = BorderStroke(2.dp, Color.Black),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Text(
+                    text = footnote.title.ifBlank { "FOOTNOTE" }.uppercase(),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.Black
+                )
 
-    fun requestRefresh(view: View, mode: RefreshMode) {
-        if (settings.value.booxOptimization) {
-            eInkManager.requestRefresh(view, mode)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black, thickness = 1.dp)
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    item {
+                        Text(
+                            text = footnote.content,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 22.sp,
+                            color = Color.Black
+                        )
+                    }
+                }
+            }
         }
     }
+}
 
-    fun onPageTurned(view: View) {
-        pageCountSinceFullRefresh++
-        val interval = settings.value.fullRefreshInterval
-        if (interval > 0 && pageCountSinceFullRefresh >= interval) {
-            requestRefresh(view, RefreshMode.FULL)
-            pageCountSinceFullRefresh = 0
+@Composable
+fun FullscreenImageViewer(
+    imageUrl: String,
+    baseUrl: String,
+    onClose: () -> Unit,
+    book: EpubBook? = null,
+) {
+    var scale by remember { mutableStateOf(1f) }
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTransformGestures(
+                    onGesture = { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 5f)
+                        if (scale == 1f) {
+                            offsetX = 0f
+                            offsetY = 0f
+                        } else {
+                            offsetX += pan.x
+                            offsetY += pan.y
+                        }
+                    }
+                )
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    onClose()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val context = LocalContext.current
+        val localBytes = remember(imageUrl, book) {
+            if (imageUrl.startsWith("https://epub.local/", ignoreCase = true)) {
+                val path = Uri.parse(imageUrl).encodedPath?.removePrefix("/").orEmpty()
+                val decoded = Uri.decode(path)
+                book?.archive?.readAssetOrNull(decoded)?.bytes
+            } else {
+                null
+            }
+        }
+        val resolvedModel: Any = localBytes ?: if (imageUrl.startsWith("http") || imageUrl.startsWith("file") || imageUrl.startsWith("content")) {
+            imageUrl
         } else {
-            requestRefresh(view, RefreshMode.FAST)
+            baseUrl + imageUrl
+        }
+
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(resolvedModel)
+                .crossfade(true)
+                .build(),
+            contentDescription = "Fullscreen Image",
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offsetX,
+                    translationY = offsetY
+                ),
+            contentScale = ContentScale.Fit
+        )
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderPagePicker.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.view.View
+import com.drobosoft.DReader.ui.settings.EInkSliderThumb
+import java.util.*
+import kotlin.math.roundToInt
+import androidx.lifecycle.Lifecycle
+
+internal enum class ReaderPositionUnit {
+    Chapter,
+    Page
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReaderPagePicker(
+    currentNavigationPosition: Int,
+    totalNavigationPositions: Int,
+    navigationUnit: ReaderPositionUnit,
+    progress: BookProgress,
+    onPreviousPosition: () -> Unit,
+    onNextPosition: () -> Unit,
+    onSeekFraction: (Float) -> Unit,
+    isPositionPending: Boolean,
+    canGoBack: Boolean,
+    onGoBack: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var sliderValue by remember {
+        mutableFloatStateOf(progress.totalProgression.toFloat())
+    }
+    var isDragging by remember { mutableStateOf(false) }
+    var isWaitingForSeek by remember { mutableStateOf(false) }
+
+    LaunchedEffect(progress.totalProgression, isDragging, isWaitingForSeek, isPositionPending) {
+        if (!isDragging) {
+            if (isWaitingForSeek) {
+                if (!isPositionPending) {
+                    isWaitingForSeek = false
+                    sliderValue = progress.totalProgression.toFloat().coerceIn(0f, 1f)
+                }
+            } else {
+                sliderValue = progress.totalProgression.toFloat().coerceIn(0f, 1f)
+            }
         }
     }
 
-    private val _selection = MutableStateFlow<ReaderSelection?>(null)
-    val selection: StateFlow<ReaderSelection?> = _selection.asStateFlow()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClose
+            )
+            .background(Color.Black.copy(alpha = 0.5f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp)
+                .background(Color.White)
+                .drawWithContent {
+                    drawContent()
+                    drawLine(color = Color.Black, start = Offset(0f, 0f), end = Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+                .padding(vertical = 16.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("BOOK POSITION", fontWeight = FontWeight.Black, color = Color.Black)
 
-    private val _explanationState = MutableStateFlow<ExplanationState>(ExplanationState.Idle)
-    val explanationState: StateFlow<ExplanationState> = _explanationState.asStateFlow()
+            val previewChapter = remember(
+                sliderValue,
+                progress.chapterMarkers
+            ) {
+                if (progress.chapterMarkers.isEmpty()) {
+                    currentNavigationPosition
+                } else {
+                    progress.chapterMarkers
+                        .indexOfLast { it <= sliderValue }
+                        .coerceAtLeast(0) + 1
+                }
+            }
 
-    private val _isTranslating = MutableStateFlow(false)
-    val isTranslating: StateFlow<Boolean> = _isTranslating.asStateFlow()
+            val previewPage = remember(sliderValue, progress.estimatedTotalBookPages) {
+                if (progress.estimatedTotalBookPages <= 1) return@remember 1
+                (sliderValue.toDouble() * (progress.estimatedTotalBookPages - 1)).roundToInt() + 1
+            }
 
-    data class TranslationResult(
-        /** Stable resource/page-scoped identity used by the ViewModel and cache. */
-        val targetId: String,
-        /** Local DOM identity used exclusively by selection.js DOM operations. */
-        val domId: String,
-        val translation: String,
-        val failure: String? = null,
-        val rateLimited: Boolean = false,
-        val retryAfterSeconds: Long? = null,
-        val partTranslations: List<ParagraphPartTranslation> = emptyList(),
-        val partSources: List<String> = emptyList()
-    )
+            val percent = (sliderValue * 100f)
+                .roundToInt()
+                .coerceIn(0, 100)
 
-    data class ParagraphPartTranslation(val index: Int, val translation: String)
+            val positionText = when (navigationUnit) {
+                ReaderPositionUnit.Chapter ->
+                    "Chapter $previewChapter/$totalNavigationPositions · Pg ≈$previewPage/${progress.estimatedTotalBookPages} · $percent %"
+                ReaderPositionUnit.Page ->
+                    "Page $previewPage/${progress.estimatedTotalBookPages} · $percent %"
+            }
 
-    private data class RetryItem(val text: String, val before: String?, val after: String, val targetId: String, var dueAtMillis: Long, var attempts: Int = 0)
-    private val scheduledRetries = linkedMapOf<String, RetryItem>()
-    private var retryWorker: Job? = null
-    private val retryLock = Any()
-    private val _translationResult = MutableSharedFlow<TranslationResult>(replay = 0)
-    val translationResult = _translationResult.asSharedFlow()
+            Text(
+                positionText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Slider(
+                value = sliderValue,
+                onValueChange = {
+                    isDragging = true
+                    sliderValue = it.coerceIn(0f, 1f)
+                },
+                onValueChangeFinished = {
+                    val target = sliderValue.coerceIn(0f, 1f)
+                    isWaitingForSeek = true
+                    onSeekFraction(target)
+                    isDragging = false
+                },
+                valueRange = 0f..1f,
+                thumb = { EInkSliderThumb() },
+                track = { sliderState ->
+                    Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+                        val centerY = size.height / 2f
+                        val fraction = sliderState.value.coerceIn(0f, 1f)
+                        drawLine(
+                            color = Color.Black,
+                            start = Offset(0f, centerY),
+                            end = Offset(size.width, centerY),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        if (fraction > 0f) {
+                            drawLine(
+                                color = Color.Black,
+                                start = Offset(0f, centerY),
+                                end = Offset(size.width * fraction, centerY),
+                                strokeWidth = 5.dp.toPx()
+                            )
+                        }
+                        progress.chapterMarkers.forEach { markerPos ->
+                            val x = markerPos.coerceIn(0f, 1f) * size.width
+                            drawLine(color = Color.White, start = Offset(x, centerY - 5.dp.toPx()), end = Offset(x, centerY + 5.dp.toPx()), strokeWidth = 2.dp.toPx())
+                        }
+                    }
+                }
+            )
+
+            if (totalNavigationPositions > 1 || canGoBack) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (totalNavigationPositions > 1) {
+                        IconButton(
+                            onClick = onPreviousPosition,
+                            enabled = currentNavigationPosition > 1,
+                            modifier = Modifier.align(Alignment.CenterStart)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                "Previous ${navigationUnit.name.lowercase()}",
+                                tint = if (currentNavigationPosition > 1) Color.Black else Color.Gray
+                            )
+                        }
+                    }
+                    if (canGoBack) {
+                        IconButton(onClick = onGoBack) {
+                            Icon(
+                                Icons.Default.History,
+                                "Return to previous position",
+                                tint = Color.Black
+                            )
+                        }
+                    }
+                    if (totalNavigationPositions > 1) {
+                        IconButton(
+                            onClick = onNextPosition,
+                            enabled = currentNavigationPosition < totalNavigationPositions,
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                "Next ${navigationUnit.name.lowercase()}",
+                                tint = if (currentNavigationPosition < totalNavigationPositions) Color.Black else Color.Gray
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderTocDrawer.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import java.io.File
+import android.view.View
+import com.drobosoft.DReader.reader.epub.EpubBook
+import com.drobosoft.DReader.reader.pdf.PdfBook
+import com.drobosoft.DReader.reader.pdf.PdfOutlineEntry
+import com.drobosoft.DReader.reader.epub.EpubChapter
+import java.util.*
+import kotlin.math.roundToInt
+import androidx.lifecycle.Lifecycle
+
+@Composable
+fun ReaderTOC(
+    book: EpubBook? = null,
+    chapters: List<EpubChapter> = emptyList(),
+    pdfBook: PdfBook? = null,
+    pdfOutlines: List<PdfOutlineEntry> = emptyList(),
+    currentChapterIndex: Int,
+    progress: BookProgress,
+    bookmarks: List<Bookmark>,
+    getEstimatedPage: (Bookmark) -> Int = { it.estimatedPage },
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
+    onBookmarkClicked: (Bookmark) -> Unit,
+    onDeleteBookmark: (Bookmark) -> Unit,
+    searchQuery: String,
+    searchResults: List<BookSearchResult>,
+    isSearching: Boolean,
+    onSearchQueryChanged: (String) -> Unit,
+    onSearchResultClicked: (BookSearchResult) -> Unit,
+    onChapterSelected: (Int) -> Unit,
+    onPdfPageSelected: (Int) -> Unit = {},
+    onSaveBookTitle: suspend (String) -> Result<Unit>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    listState: LazyListState? = null
+) {
+    val isPdf = pdfBook != null
+    val activeListState = listState ?: rememberLazyListState()
+    var showingBookInfo by remember { mutableStateOf(false) }
+    var showingSearch by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableIntStateOf(0) } // 0: TOC, 1: Bookmarks
+    var bookmarkWithDeleteIcon by remember { mutableStateOf<Bookmark?>(null) }
+
+    val namedChapters = remember(chapters) {
+        chapters.mapIndexed { index, chapter -> index to chapter }
+            .filter { it.second.hasExplicitTitle || it.first == 0 }
+    }
+
+    val highlightedOriginalIndex = remember(currentChapterIndex, namedChapters) {
+        namedChapters.lastOrNull { it.first <= currentChapterIndex }?.first ?: 0
+    }
+
+    val highlightedPdfOutlineIndex = remember(currentChapterIndex, pdfOutlines) {
+        pdfOutlines.indexOfLast { entry ->
+            entry.targetPageIndex?.let { it <= currentChapterIndex } == true
+        }.takeIf { it >= 0 }
+            ?: pdfOutlines.indexOfFirst { it.targetPageIndex != null }.takeIf { it >= 0 }
+            ?: pdfOutlines.indices.firstOrNull()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+            .background(Color.Black.copy(alpha = 0.5f))
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.9f)
+                .align(Alignment.CenterStart)
+                .clickable(enabled = false) {},
+            color = Color.White,
+            contentColor = Color.Black,
+            border = BorderStroke(1.dp, Color.Black)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showingBookInfo || showingSearch) {
+                        IconButton(onClick = { showingBookInfo = false; showingSearch = false }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
+                        }
+                        Text(
+                            text = if (showingBookInfo) "BOOK DETAILS" else "SEARCH",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            color = Color.Black
+                        )
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black, modifier = Modifier.border(1.5.dp, Color.Black, CircleShape).padding(2.dp).size(16.dp))
+                        }
+                    } else {
+                        val coverFile = book?.coverPath?.let { File(book.extractedRoot, it) }
+                        if (coverFile?.exists() == true) {
+                            AsyncImage(
+                                model = coverFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp, 60.dp).border(1.dp, Color.Black),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(40.dp, 60.dp).background(Color.LightGray).border(1.dp, Color.Black),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF", tint = Color.Black)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = (book?.title ?: pdfBook?.title.orEmpty()).uppercase(),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = Color.Black
+                            )
+                            Text(
+                                text = book?.author ?: "PDF DOCUMENT",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Row {
+                            if (!isPdf) {
+                                IconButton(onClick = { showingSearch = true }) {
+                                    Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.Black)
+                                }
+                            }
+                            IconButton(onClick = { showingBookInfo = true }) {
+                                Icon(Icons.Default.Info, contentDescription = "Book Info", tint = Color.Black)
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+
+                Box(modifier = Modifier.weight(1f)) {
+                    if (showingBookInfo) {
+                        if (book != null) {
+                            BookInfoContent(book, progress, activeListState, onSaveBookTitle)
+                        } else {
+                            pdfBook?.let { PdfInfoContent(it, activeListState, onSaveBookTitle) }
+                        }
+                    } else if (showingSearch) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChanged,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                placeholder = { Text("Search in book...") },
+                                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.Black) },
+                                trailingIcon = {
+                                    if (isSearching) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = Color.Black)
+                                    } else if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { onSearchQueryChanged("") }) {
+                                            Icon(Icons.Default.Clear, null, tint = Color.Black)
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(8.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Black,
+                                    unfocusedBorderColor = Color.Black,
+                                    focusedTextColor = Color.Black,
+                                    unfocusedTextColor = Color.Black,
+                                    cursorColor = Color.Black
+                                )
+                            )
+
+                            if (searchResults.isEmpty() && searchQuery.length >= 2 && !isSearching) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("No results found", fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
+                                itemsIndexed(searchResults) { _, result ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSearchResultClicked(result) }
+                                            .padding(16.dp)
+                                    ) {
+                                        Text(
+                                            text = result.chapterTitle.uppercase(),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color.Black
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+
+                                        // Context with highlighting
+                                        val context = result.context
+                                        val match = result.queryMatch
+                                        val matchIndex = context.indexOf(match, ignoreCase = true)
+
+                                        Row(modifier = Modifier.fillMaxWidth()) {
+                                            Text(
+                                                text = buildAnnotatedString {
+                                                    if (matchIndex != -1) {
+                                                        append(context.substring(0, matchIndex))
+                                                        withStyle(style = SpanStyle(fontWeight = FontWeight.Black, background = Color.Black, color = Color.White)) {
+                                                            append(context.substring(matchIndex, matchIndex + match.length))
+                                                        }
+                                                        append(context.substring(matchIndex + match.length))
+                                                    } else {
+                                                        append(context)
+                                                    }
+                                                },
+                                                fontSize = 14.sp,
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                                color = Color.Black
+                                            )
+
+                                            Spacer(modifier = Modifier.width(8.dp))
+
+                                            Text(
+                                                text = "p. ${result.estimatedPage}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    } else if (activeTab == 0 && !isPdf) {
+                        LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
+                            itemsIndexed(namedChapters) { _, (originalIndex, chapter) ->
+                                val isCurrent = originalIndex == highlightedOriginalIndex
+                                val startPage = if (progress.estimatedTotalBookPages > 1) {
+                                    (progress.chapterMarkers.getOrNull(originalIndex) ?: 0f) * (progress.estimatedTotalBookPages - 1)
+                                } else 0f
+                                val displayPage = startPage.roundToInt() + 1
+
+                                Column {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onChapterSelected(originalIndex) }
+                                            .padding(
+                                                start = (16 + chapter.depth.coerceAtMost(4) * 14).dp,
+                                                end = 16.dp,
+                                                top = 14.dp,
+                                                bottom = 14.dp,
+                                            ),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = chapter.title,
+                                            modifier = Modifier.weight(1f),
+                                            fontSize = 15.sp,
+                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
+                                            color = Color.Black
+                                        )
+                                        Text("$displayPage", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                    }
+
+                                    if (isCurrent) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color.Black)
+                                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Default.MenuBook, null, Modifier.size(18.dp), tint = Color.White)
+                                            Spacer(Modifier.width(12.dp))
+                                            Text("CURRENT POSITION", fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), color = Color.White)
+                                            Text("${progress.estimatedCurrentBookPage}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    } else if (activeTab == 0 && isPdf && pdfOutlines.isNotEmpty()) {
+                        LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
+                            itemsIndexed(pdfOutlines) { index, entry ->
+                                val pageNumber = entry.targetPageIndex?.plus(1)
+                                val isCurrent = index == highlightedPdfOutlineIndex
+                                Column {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = pageNumber != null) {
+                                                pageNumber?.let { onPdfPageSelected(it) }
+                                            }
+                                            .padding(
+                                                start = (16 + entry.level.coerceAtMost(5) * 16).dp,
+                                                end = 16.dp,
+                                                top = 14.dp,
+                                                bottom = 14.dp
+                                            ),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = entry.title,
+                                            modifier = Modifier.weight(1f),
+                                            fontSize = 15.sp,
+                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
+                                            color = Color.Black
+                                        )
+                                        pageNumber?.let {
+                                            Text("$it", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                        }
+                                    }
+                                    if (isCurrent) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color.Black)
+                                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Default.MenuBook, null, Modifier.size(18.dp), tint = Color.White)
+                                            Spacer(Modifier.width(12.dp))
+                                            Text("CURRENT POSITION", fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), color = Color.White)
+                                            Text("${currentChapterIndex + 1}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    } else if (activeTab == 0) {
+                        LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
+                            items(pdfBook?.totalPages?.coerceAtLeast(0) ?: 0) { pageIndex ->
+                                val pageNumber = pageIndex + 1
+                                val isCurrent = pageIndex == currentChapterIndex
+                                Column {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onPdfPageSelected(pageNumber) }
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Page $pageNumber",
+                                            modifier = Modifier.weight(1f),
+                                            fontSize = 15.sp,
+                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
+                                            color = Color.Black
+                                        )
+                                        Text("$pageNumber", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                    }
+                                    if (isCurrent) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color.Black)
+                                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Default.MenuBook, null, Modifier.size(18.dp), tint = Color.White)
+                                            Spacer(Modifier.width(12.dp))
+                                            Text("CURRENT POSITION", fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), color = Color.White)
+                                            Text("$pageNumber", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    } else {
+                        // Bookmarks Tab
+                        if (bookmarks.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("NO BOOKMARKS YET", fontWeight = FontWeight.Black, color = Color.Black)
+                            }
+                        } else {
+                            LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
+                                itemsIndexed(bookmarks) { _, bookmark ->
+                                    val isShowingDelete = bookmarkWithDeleteIcon == bookmark
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .pointerInput(bookmark) {
+                                                detectTapGestures(
+                                                    onTap = { onBookmarkClicked(bookmark) },
+                                                    onLongPress = { bookmarkWithDeleteIcon = bookmark }
+                                                )
+                                            }
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = bookmark.chapterTitle.uppercase(),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.Black,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (bookmark.snippet.isNotBlank()) {
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = "\"${bookmark.snippet}\"",
+                                                    fontSize = 12.sp,
+                                                    fontStyle = FontStyle.Italic,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = Color.Black,
+                                                    maxLines = 3,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.width(12.dp))
+
+                                        val dynamicPage = getEstimatedPage(bookmark)
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = "p. $dynamicPage",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.Black
+                                            )
+                                            Text(
+                                                text = "${(bookmark.scrollFraction * 100).roundToInt()}%",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black
+                                            )
+                                        }
+
+                                        if (isShowingDelete) {
+                                            Spacer(Modifier.width(16.dp))
+                                            IconButton(
+                                                onClick = {
+                                                    onDeleteBookmark(bookmark)
+                                                    bookmarkWithDeleteIcon = null
+                                                },
+                                                modifier = Modifier.size(32.dp).border(1.dp, Color.Black, CircleShape)
+                                            ) {
+                                                Icon(Icons.Default.Delete, "Delete", tint = Color.Black, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Tab Bar
+                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { activeTab = 0; showingBookInfo = false; showingSearch = false; bookmarkWithDeleteIcon = null },
+                        modifier = Modifier.weight(2f).fillMaxHeight()
+                            .drawWithContent {
+                                drawContent()
+                                if (activeTab == 0) {
+                                    drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), 4.dp.toPx())
+                                }
+                            }
+                    ) {
+                        Icon(Icons.AutoMirrored.Default.List, "Contents", tint = Color.Black)
+                    }
+                    IconButton(
+                        onClick = { activeTab = 1; showingBookInfo = false; showingSearch = false; bookmarkWithDeleteIcon = null },
+                        modifier = Modifier.weight(2f).fillMaxHeight()
+                            .drawWithContent {
+                                drawContent()
+                                if (activeTab == 1) {
+                                    drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), 4.dp.toPx())
+                                }
+                            }
+                    ) {
+                        Icon(Icons.Default.Bookmark, "Bookmarks", tint = Color.Black)
+                    }
+
+                    // Vertical Divider
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 12.dp)
+                            .background(Color.Black.copy(alpha = 0.3f))
+                    )
+
+                    IconButton(
+                        onClick = onToggleBookmark,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    ) {
+                        Icon(
+                            imageVector = if (isBookmarked) Icons.Default.BookmarkAdd else Icons.Outlined.BookmarkAdd,
+                            contentDescription = "Toggle Bookmark",
+                            tint = Color.Black
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderTranslationCoordinator.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import android.content.Context
+import android.util.Log
+import android.webkit.WebView
+import com.drobosoft.DReader.data.UserSettings
+import com.drobosoft.DReader.data.api.CronetManager
+import com.drobosoft.DReader.data.api.CustomAiTranslationProvider
+import com.drobosoft.DReader.data.api.DeepLOneshotProvider
+import com.drobosoft.DReader.data.api.GoogleTranslateProvider
+import com.drobosoft.DReader.data.api.LemmaResolver
+import com.drobosoft.DReader.data.api.MockTranslateProvider
+import com.drobosoft.DReader.data.api.OpenAiCompatibleClient
+import com.drobosoft.DReader.data.api.ProviderFailure
+import com.drobosoft.DReader.data.api.TranslationFailure
+import com.drobosoft.DReader.data.api.TranslationProvider
+import com.drobosoft.DReader.data.api.TranslationTextCleaner
+import com.drobosoft.DReader.data.api.WiktionaryProvider
+import com.drobosoft.DReader.data.api.formatCleanErrorMessage
+import com.drobosoft.DReader.data.api.retryInvalidAiResponseOnce
+import com.drobosoft.DReader.data.api.retryRateLimitedWithFallback
+import com.drobosoft.DReader.data.db.CachedTranslation
+import com.drobosoft.DReader.data.db.TranslationDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.util.Collections
+
+internal fun failedTranslationIdsForRetry(
+    clickedDomId: String,
+    failedDomIds: Set<String>,
+): List<String> =
+    if (clickedDomId in failedDomIds) failedDomIds.toList()
+    else listOf(clickedDomId)
+
+internal class ReaderTranslationCoordinator(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val database: TranslationDatabase,
+    private val aiClient: OpenAiCompatibleClient,
+    private val currentSettings: () -> UserSettings,
+    private val currentBookLanguage: () -> String?,
+    private val currentChapterTitle: () -> String,
+    val rescanRequest: MutableSharedFlow<Unit>,
+    val clearTranslationsRequest: MutableSharedFlow<Unit>,
+    val resetParagraphRequest: MutableSharedFlow<String>,
+) {
+    private val lemmaResolverLazy = lazy { LemmaResolver(context) }
+    private val lemmaResolver: LemmaResolver get() = lemmaResolverLazy.value
+    private val wiktionaryProvider by lazy {
+        WiktionaryProvider(lemmaResolver = lemmaResolver)
+    }
 
     private val diagnosticsRecorder = TranslationDiagnosticsRecorder()
-    private val _translationDiagnostics = MutableStateFlow(diagnosticsRecorder.snapshot())
-    val translationDiagnostics: StateFlow<TranslationDiagnostics> = _translationDiagnostics.asStateFlow()
+    private val _translationDiagnostics =
+        MutableStateFlow(diagnosticsRecorder.snapshot())
+    val translationDiagnostics: StateFlow<TranslationDiagnostics> =
+        _translationDiagnostics.asStateFlow()
 
-    private fun updateDiagnostics(transform: (TranslationDiagnostics) -> TranslationDiagnostics) {
+    private val _termExplanation = MutableStateFlow<TermExplanation?>(null)
+    val termExplanation: StateFlow<TermExplanation?> =
+        _termExplanation.asStateFlow()
+    private val _isExplainingTerm = MutableStateFlow(false)
+    val isExplainingTerm: StateFlow<Boolean> =
+        _isExplainingTerm.asStateFlow()
+    private val _explanationError = MutableStateFlow<String?>(null)
+    val explanationError: StateFlow<String?> =
+        _explanationError.asStateFlow()
+    private val _selectedText = MutableStateFlow("")
+    val selectedText: StateFlow<String> = _selectedText.asStateFlow()
+
+    private val inFlightDomIds =
+        Collections.synchronizedSet(mutableSetOf<String>())
+    private val failedTranslationDomIds =
+        Collections.synchronizedSet(mutableSetOf<String>())
+    private val aiRequestMutex = Mutex()
+    private val termExplanationMutex = Mutex()
+    private var lastAiRequestStartedAtMs = 0L
+    private var currentEpoch: String? = null
+    private var termExplanationJob: Job? = null
+
+    fun clearTrackedParagraphs() {
+        inFlightDomIds.clear()
+        failedTranslationDomIds.clear()
+    }
+
+    fun retryTranslation(domId: String) {
+        scope.launch {
+            failedTranslationIdsForRetry(domId, failedTranslationDomIds.toSet())
+                .forEach { failedDomId ->
+                    inFlightDomIds.remove(failedDomId)
+                    failedTranslationDomIds.remove(failedDomId)
+                    resetParagraphRequest.emit(failedDomId)
+                }
+            rescanRequest.emit(Unit)
+        }
+    }
+
+    fun closeTermExplanation() {
+        termExplanationJob?.cancel()
+        termExplanationJob = null
+        _termExplanation.value = null
+        _isExplainingTerm.value = false
+        _explanationError.value = null
+        _selectedText.value = ""
+    }
+
+    fun explainTerm(rawInput: String) {
+        val input = unescapeJsResult(rawInput)
+        if (input.isBlank()) return
+        var termStr: String
+        var contextText: String
+        try {
+            val json = JSONObject(input)
+            termStr = json.optString("term", "")
+            contextText = json.optString("context", "")
+        } catch (_: Exception) {
+            termStr = input
+            contextText = ""
+        }
+        if (termStr.isBlank()) return
+        _selectedText.value = termStr
+
+        val settings = currentSettings()
+        val activeProvider = settings.termExplanationProvider
+        val isWiktionaryPrimary =
+            settings.termExplanationProviderId == "none" ||
+                (activeProvider == null && settings.useWiktionaryFallback)
+
+        termExplanationJob?.cancel()
+        termExplanationJob = scope.launch {
+            var attempts = 0
+            val maxAttempts = 3
+            var lastError: Exception? = null
+
+            if (!isWiktionaryPrimary &&
+                activeProvider != null &&
+                activeProvider.apiKey.isNotBlank()
+            ) {
+                while (attempts < maxAttempts) {
+                    _isExplainingTerm.value = true
+                    _termExplanation.value = null
+                    _explanationError.value =
+                        if (attempts > 0) "Retrying ($attempts/$maxAttempts)..."
+                        else null
+
+                    try {
+                        val bookLanguage =
+                            currentBookLanguage()?.ifBlank { null }
+                                ?: settings.sourceLanguage
+                        val targetLanguage = settings.targetLanguage
+                        if (contextText.isBlank()) {
+                            contextText = currentChapterTitle()
+                        }
+
+                        val jsonResult = termExplanationMutex.withLock {
+                            aiClient.explainTerm(
+                                apiKey = activeProvider.apiKey,
+                                term = termStr,
+                                context = contextText,
+                                sourceLanguage = bookLanguage,
+                                targetLanguage = targetLanguage,
+                                model = activeProvider.model,
+                                temperature = settings.temperature,
+                                reasoningEffort = settings.reasoningEffort,
+                                baseUrl = activeProvider.url,
+                            )
+                        }
+
+                        val explanation =
+                            TermExplanation.fromJson(termStr, jsonResult)
+                        if (explanation != null) {
+                            withContext(Dispatchers.Main.immediate) {
+                                _termExplanation.value = explanation
+                                _explanationError.value = null
+                                _isExplainingTerm.value = false
+                            }
+                            return@launch
+                        }
+                        throw Exception(
+                            "No valid JSON explanation from AI provider"
+                        )
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        lastError = e
+                        attempts++
+                        val isRateLimit =
+                            e.message?.contains("429") == true ||
+                                e is TranslationFailure.RateLimit
+                        if (isRateLimit && attempts < maxAttempts) {
+                            withContext(Dispatchers.Main.immediate) {
+                                _explanationError.value =
+                                    "Rate limited. Waiting to retry..."
+                            }
+                            delay(2000L * attempts)
+                        } else if (attempts < maxAttempts) {
+                            withContext(Dispatchers.Main.immediate) {
+                                _explanationError.value =
+                                    "Error occurred. Retrying..."
+                            }
+                            delay(1000L)
+                        } else {
+                            break
+                        }
+                    }
+                }
+            }
+
+            if (isWiktionaryPrimary || settings.useWiktionaryFallback) {
+                _isExplainingTerm.value = true
+                _termExplanation.value = null
+                _explanationError.value = null
+                try {
+                    val sourceLanguage =
+                        currentBookLanguage()?.ifBlank { null }
+                            ?: settings.sourceLanguage
+                    val entry = wiktionaryProvider.lookupEntry(
+                        termStr,
+                        sourceLanguage,
+                        settings.targetLanguage,
+                    )
+                    if (entry != null && !entry.isEmpty()) {
+                        withContext(Dispatchers.Main.immediate) {
+                            _termExplanation.value = TermExplanation(
+                                term = entry.term,
+                                translation = "",
+                                lemma = entry.lemma.orEmpty(),
+                                grammar = entry.partOfSpeech.orEmpty(),
+                                explanation = entry.definitions
+                                    .mapIndexed { i, d -> "${i + 1}. $d" }
+                                    .joinToString("\n"),
+                                alternatives = emptyList(),
+                                examples = entry.examples
+                                    .map { TermExample(it, "") },
+                                ipa = entry.ipa,
+                                etymology = entry.etymology,
+                                inflectionTables = entry.inflectionTables,
+                                synonyms = entry.synonyms,
+                                antonyms = entry.antonyms,
+                                audioUrl = entry.audioUrl,
+                            )
+                            _explanationError.value = null
+                            _isExplainingTerm.value = false
+                        }
+                        return@launch
+                    }
+                    lastError =
+                        Exception("No Wiktionary definition found for '$termStr'")
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    lastError = e
+                }
+            }
+
+            withContext(Dispatchers.Main.immediate) {
+                Log.e(
+                    "ReaderDebug",
+                    "explainTerm failed after $attempts attempts",
+                    lastError,
+                )
+                _explanationError.value =
+                    "Failed to explain '$termStr': " +
+                        "${lastError?.localizedMessage ?: "No provider available or lookup failed"}"
+                _isExplainingTerm.value = false
+            }
+        }
+    }
+
+    fun onVisibleParagraphsScan(
+        scan: VisibleParagraphScan,
+        webView: WebView,
+        epoch: String,
+    ) {
+        if (epoch != currentEpoch) {
+            currentEpoch = epoch
+            clearTrackedParagraphs()
+            updateDiagnostics { it.copy(activePageScope = scan.page) }
+        }
+
+        val settings = currentSettings()
+        if (!settings.isLoaded) return
+        if (!settings.showTranslations && !settings.manualTranslation) {
+            webView.post {
+                webView.evaluateJavascript(
+                    TranslationBridgeContract.clearTranslationsScript(),
+                    null,
+                )
+            }
+            return
+        }
+        if (settings.manualTranslation || scan.paragraphs.isEmpty()) return
+
+        val provider = getTranslationProvider(settings)
+        val cacheIdentity = TranslationCacheKey.settingsIdentity(settings)
+        val dao = database.translationDao()
+        val batchSize =
+            if (settings.translationProvider.lowercase() == "custom") 5 else 20
+
+        val paragraphsToProcess = scan.paragraphs.filter { paragraph ->
+            if (
+                paragraph.status == "translated" ||
+                paragraph.status == "pending" ||
+                paragraph.status == "error" ||
+                paragraph.text.isBlank()
+            ) return@filter false
+            inFlightDomIds.add(paragraph.domId)
+        }
+        if (paragraphsToProcess.isEmpty()) return
+
+        updateDiagnostics {
+            it.copy(
+                scanResults = it.scanResults + 1,
+                visibleParagraphCount = scan.paragraphs.size,
+            )
+        }
+
+        val pendingOwnership = Collections.synchronizedSet(
+            paragraphsToProcess.map { it.domId }.toMutableSet()
+        )
+
+        fun postScriptAndRelease(
+            domId: String,
+            script: String,
+            onInjected: (() -> Unit)? = null,
+        ) {
+            pendingOwnership.remove(domId)
+            val posted = webView.post {
+                webView.evaluateJavascript(script) {
+                    inFlightDomIds.remove(domId)
+                    onInjected?.invoke()
+                }
+            }
+            if (!posted) inFlightDomIds.remove(domId)
+        }
+
+        scope.launch {
+            val batchToTranslate = mutableListOf<VisibleParagraph>()
+            try {
+                paragraphsToProcess.forEach { paragraph ->
+                    val hash =
+                        TranslationCacheKey.create(paragraph.text, settings)
+                    val cached = dao.getTranslation(hash)
+                    if (cached != null) {
+                        if (
+                            cacheIdentity !=
+                            TranslationCacheKey.settingsIdentity(currentSettings())
+                        ) return@launch
+                        updateDiagnostics {
+                            it.copy(cacheHits = it.cacheHits + 1)
+                        }
+                        val cleanCached =
+                            TranslationTextCleaner.clean(cached.translation)
+                        val chunkResult = TranslationChunker.chunk(
+                            paragraph.text,
+                            cleanCached,
+                            longParagraphThreshold =
+                                settings.longParagraphThreshold,
+                        )
+                        postScriptAndRelease(
+                            paragraph.domId,
+                            TranslationBridgeContract
+                                .targetTranslationInjectionScript(
+                                    paragraph.domId,
+                                    epoch,
+                                    cleanCached,
+                                    chunkResult,
+                                ),
+                        ) {
+                            updateDiagnostics {
+                                it.copy(
+                                    domInjectionSuccesses =
+                                        it.domInjectionSuccesses + 1
+                                )
+                            }
+                        }
+                    } else {
+                        batchToTranslate.add(paragraph)
+                    }
+                }
+                if (batchToTranslate.isEmpty()) return@launch
+
+                webView.post {
+                    batchToTranslate.forEach {
+                        webView.evaluateJavascript(
+                            TranslationBridgeContract
+                                .setPendingTranslationScript(it.domId),
+                            null,
+                        )
+                    }
+                }
+
+                batchToTranslate.chunked(batchSize).forEach { batch ->
+                    try {
+                        updateDiagnostics {
+                            it.copy(providerStarts = it.providerStarts + 1)
+                        }
+                        val texts = batch.map { it.text }
+                        val results =
+                            if (
+                                settings.translationProvider
+                                    .equals("custom", true) &&
+                                settings.orderedCustomAiProviders.isNotEmpty()
+                            ) {
+                                translateCustomBatchWithFallback(
+                                    texts,
+                                    settings,
+                                )
+                            } else {
+                                provider.translateBatch(
+                                    texts = texts,
+                                    sourceLanguage = settings.sourceLanguage,
+                                    targetLanguage = settings.targetLanguage,
+                                    reasoningEffort = settings.reasoningEffort,
+                                )
+                            }
+                        if (
+                            cacheIdentity !=
+                            TranslationCacheKey.settingsIdentity(currentSettings())
+                        ) return@launch
+                        updateDiagnostics {
+                            it.copy(
+                                providerSuccesses =
+                                    it.providerSuccesses + 1
+                            )
+                        }
+
+                        batch.zip(results).forEach {
+                            (paragraph, rawTranslated) ->
+                            failedTranslationDomIds.remove(paragraph.domId)
+                            val cleanTranslated =
+                                TranslationTextCleaner.clean(rawTranslated)
+                            val hash = TranslationCacheKey.create(
+                                paragraph.text,
+                                settings,
+                            )
+                            dao.insertTranslation(
+                                CachedTranslation(hash, cleanTranslated)
+                            )
+                            val chunkResult = TranslationChunker.chunk(
+                                paragraph.text,
+                                cleanTranslated,
+                                longParagraphThreshold =
+                                    settings.longParagraphThreshold,
+                            )
+                            postScriptAndRelease(
+                                paragraph.domId,
+                                TranslationBridgeContract
+                                    .targetTranslationInjectionScript(
+                                        paragraph.domId,
+                                        epoch,
+                                        cleanTranslated,
+                                        chunkResult,
+                                    ),
+                            ) {
+                                updateDiagnostics {
+                                    it.copy(
+                                        domInjectionSuccesses =
+                                            it.domInjectionSuccesses + 1
+                                    )
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        if (
+                            cacheIdentity !=
+                            TranslationCacheKey.settingsIdentity(currentSettings())
+                        ) return@launch
+
+                        failedTranslationDomIds.addAll(
+                            batch.map { it.domId }
+                        )
+                        val isRateLimit =
+                            e is ProviderFailure.RateLimit ||
+                                e is TranslationFailure.RateLimit ||
+                                (e is ProviderFailure.Server &&
+                                    e.code == 503) ||
+                                (e is TranslationFailure.Server &&
+                                    e.code == 503)
+                        val retryAfterSeconds = when (e) {
+                            is TranslationFailure.RateLimit ->
+                                e.retryAfter?.toIntOrNull() ?: 30
+                            is ProviderFailure.RateLimit ->
+                                e.retryAfter?.toIntOrNull() ?: 30
+                            is ProviderFailure.Server ->
+                                if (e.code == 503) 30 else 0
+                            is TranslationFailure.Server ->
+                                if (e.code == 503) 30 else 0
+                            else -> 0
+                        }
+
+                        val rawMessage = formatRawError(e)
+                        val errorMessage =
+                            formatCleanErrorMessage(rawMessage)
+                        updateDiagnostics {
+                            it.copy(
+                                providerFailures =
+                                    it.providerFailures + 1,
+                                lastSafeErrorCategory =
+                                    e::class.simpleName,
+                            )
+                        }
+
+                        batch.forEach { paragraph ->
+                            postScriptAndRelease(
+                                paragraph.domId,
+                                TranslationBridgeContract
+                                    .targetTranslationErrorInjectionScript(
+                                        paragraph.domId,
+                                        errorMessage,
+                                        retryAfterSeconds,
+                                    ),
+                            )
+                        }
+
+                        if (isRateLimit && retryAfterSeconds > 0) {
+                            scope.launch {
+                                delay(retryAfterSeconds * 1000L)
+                                batch.forEach {
+                                    failedTranslationDomIds.remove(it.domId)
+                                    resetParagraphRequest.emit(it.domId)
+                                }
+                                delay(100)
+                                rescanRequest.emit(Unit)
+                            }
+                        }
+                    }
+                }
+            } finally {
+                val leftover = synchronized(pendingOwnership) {
+                    val copy = pendingOwnership.toList()
+                    pendingOwnership.clear()
+                    copy
+                }
+                leftover.forEach { inFlightDomIds.remove(it) }
+            }
+        }
+    }
+
+    fun onManualTranslateParagraph(
+        domId: String,
+        text: String,
+        webView: WebView,
+    ) {
+        val settings = currentSettings()
+        if (
+            (!settings.showTranslations && !settings.manualTranslation) ||
+            text.isBlank()
+        ) return
+        if (!inFlightDomIds.add(domId)) return
+
+        val cacheIdentity =
+            TranslationCacheKey.settingsIdentity(settings)
+        val epoch =
+            currentEpoch ?: System.currentTimeMillis().toString()
+        val provider = getTranslationProvider(settings)
+        val dao = database.translationDao()
+
+        scope.launch {
+            var awaitingInjection = false
+            try {
+                val hash = TranslationCacheKey.create(text, settings)
+                val cached = dao.getTranslation(hash)
+                if (
+                    cacheIdentity !=
+                    TranslationCacheKey.settingsIdentity(currentSettings())
+                ) return@launch
+                if (cached != null) {
+                    val cleanCached =
+                        TranslationTextCleaner.clean(cached.translation)
+                    val chunkResult = TranslationChunker.chunk(
+                        text,
+                        cleanCached,
+                        longParagraphThreshold =
+                            settings.longParagraphThreshold,
+                    )
+                    awaitingInjection = webView.post {
+                        webView.evaluateJavascript(
+                            TranslationBridgeContract
+                                .targetTranslationInjectionScript(
+                                    domId,
+                                    epoch,
+                                    cleanCached,
+                                    chunkResult,
+                                ),
+                        ) { inFlightDomIds.remove(domId) }
+                    }
+                    return@launch
+                }
+
+                webView.post {
+                    webView.evaluateJavascript(
+                        TranslationBridgeContract
+                            .setPendingTranslationScript(domId),
+                        null,
+                    )
+                }
+                val rawTranslated =
+                    if (
+                        settings.translationProvider
+                            .equals("custom", true) &&
+                        settings.orderedCustomAiProviders.isNotEmpty()
+                    ) {
+                        translateCustomParagraphWithFallback(text, settings)
+                    } else {
+                        provider.translate(
+                            text = text,
+                            sourceLanguage = settings.sourceLanguage,
+                            targetLanguage = settings.targetLanguage,
+                        )
+                    }
+                if (
+                    cacheIdentity !=
+                    TranslationCacheKey.settingsIdentity(currentSettings())
+                ) return@launch
+
+                val cleanTranslated =
+                    TranslationTextCleaner.clean(rawTranslated)
+                failedTranslationDomIds.remove(domId)
+                dao.insertTranslation(
+                    CachedTranslation(hash, cleanTranslated)
+                )
+                val chunkResult = TranslationChunker.chunk(
+                    text,
+                    cleanTranslated,
+                    longParagraphThreshold =
+                        settings.longParagraphThreshold,
+                )
+                awaitingInjection = webView.post {
+                    webView.evaluateJavascript(
+                        TranslationBridgeContract
+                            .targetTranslationInjectionScript(
+                                domId,
+                                epoch,
+                                cleanTranslated,
+                                chunkResult,
+                            ),
+                    ) { inFlightDomIds.remove(domId) }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (
+                    cacheIdentity !=
+                    TranslationCacheKey.settingsIdentity(currentSettings())
+                ) return@launch
+                failedTranslationDomIds.add(domId)
+                val errorMessage = formatCleanErrorMessage(
+                    e.localizedMessage ?: "Translation error"
+                )
+                awaitingInjection = webView.post {
+                    webView.evaluateJavascript(
+                        TranslationBridgeContract
+                            .targetTranslationErrorInjectionScript(
+                                domId,
+                                errorMessage,
+                                0,
+                            ),
+                    ) { inFlightDomIds.remove(domId) }
+                }
+            } finally {
+                if (!awaitingInjection) inFlightDomIds.remove(domId)
+            }
+        }
+    }
+
+    fun close() {
+        termExplanationJob?.cancel()
+        if (lemmaResolverLazy.isInitialized()) {
+            lemmaResolverLazy.value.close()
+        }
+    }
+
+    private fun updateDiagnostics(
+        transform: (TranslationDiagnostics) -> TranslationDiagnostics,
+    ) {
         diagnosticsRecorder.update(transform)
         _translationDiagnostics.value = diagnosticsRecorder.snapshot()
     }
 
-    private fun diagnosticEvent(prefix: String, message: String) {
-        diagnosticsRecorder.event("$prefix $message")
-        _translationDiagnostics.value = diagnosticsRecorder.snapshot()
-        Log.d("TranslationDiagnostics", "$prefix $message")
-    }
-
-    fun recordScanAttempt(scope: String?, webViewCount: Int) {
-        updateDiagnostics {
-            it.copy(activePageScope = scope?.take(120), activeWebViewCount = webViewCount, scanAttempts = it.scanAttempts + 1)
-        }
-        diagnosticEvent("TSCAN", "attempt scope=${scope?.take(40) ?: "none"} webViews=$webViewCount")
-    }
-
-    fun recordWebViewSelection(identity: String, href: String?, ready: Boolean?) {
-        updateDiagnostics { it.copy(selectedWebViewIdentity = identity, selectedWebViewHref = href?.take(120), jsReady = ready) }
-        diagnosticEvent("TSCAN", "webView=$identity ready=$ready")
-    }
-
-    fun recordScanResult(visibleCount: Int, accepted: Boolean, errorCategory: String? = null) {
-        updateDiagnostics {
-            it.copy(
-                scanResults = it.scanResults + if (accepted) 1 else 0,
-                visibleParagraphCount = visibleCount,
-                lastSafeErrorCategory = errorCategory ?: it.lastSafeErrorCategory
+    private fun getTranslationProvider(
+        settings: UserSettings,
+    ): TranslationProvider =
+        when (settings.translationProvider.lowercase()) {
+            "google" -> GoogleTranslateProvider()
+            "deepl" -> DeepLOneshotProvider(
+                client = CronetManager.getCallFactory(context)
             )
-        }
-        diagnosticEvent("TSCAN", "result accepted=$accepted visible=$visibleCount category=${errorCategory ?: "none"}")
-    }
-
-    fun recordInjectionResult(eventKey: String, success: Boolean) {
-        updateDiagnostics {
-            it.copy(
-                domInjectionSuccesses = it.domInjectionSuccesses + if (success) 1 else 0,
-                domInjectionFailures = it.domInjectionFailures + if (success) 0 else 1,
-                lastSafeErrorCategory = if (success) it.lastSafeErrorCategory else "dom_injection"
-            )
-        }
-        diagnosticEvent("TINJECT", "key=$eventKey success=$success")
-    }
-
-    fun clearCurrentTranslationDiagnostics() {
-        processedParagraphIds.clear()
-        pendingParagraphIds.clear()
-        translationRequests.clear()
-        synchronized(retryLock) { scheduledRetries.clear() }
-        diagnosticsRecorder.clearCurrentScope()
-        _translationDiagnostics.value = diagnosticsRecorder.snapshot()
-        diagnosticEvent("TQUEUE", "cleared current in-memory scope")
-    }
-
-    private val translationRequests = Collections.synchronizedSet(mutableSetOf<String>())
-    private val processedParagraphIds = Collections.synchronizedSet(mutableSetOf<String>())
-    private val pendingParagraphIds = Collections.synchronizedSet(mutableSetOf<String>())
-    private val _translationError = MutableStateFlow<String?>(null)
-    private val failedParts = Collections.synchronizedMap(mutableMapOf<String, String>())
-    val translationError: StateFlow<String?> = _translationError.asStateFlow()
-
-    private val translationParentJob = SupervisorJob(viewModelScope.coroutineContext[Job])
-    private val _rescanSignal = MutableSharedFlow<Unit>(replay = 0)
-    val rescanSignal = _rescanSignal.asSharedFlow()
-    private val _debugCommand = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val debugCommand = _debugCommand.asSharedFlow()
-
-    fun requestDebugScan() {
-        _debugCommand.tryEmit("scan")
-        viewModelScope.launch { _rescanSignal.emit(Unit) }
-    }
-    fun requestDebugFakeInjection() { _debugCommand.tryEmit("fake_inject") }
-    fun requestDebugReinjectSelectionJs() { _debugCommand.tryEmit("reinject") }
-    fun requestDebugProviderHealthCheck() {
-        viewModelScope.launch {
-            try {
-                updateDiagnostics { it.copy(providerStarts = it.providerStarts + 1) }
-                DebugFakeTranslateProvider().translate("health", "auto", "en")
-                updateDiagnostics { it.copy(providerSuccesses = it.providerSuccesses + 1) }
-                diagnosticEvent("TPROVIDER", "health fake success")
-            } catch (_: Exception) {
-                updateDiagnostics { it.copy(providerFailures = it.providerFailures + 1, lastSafeErrorCategory = "fake_health") }
-                diagnosticEvent("TPROVIDER", "health fake failure")
-            }
-        }
-    }
-
-    fun clearTranslationError() { _translationError.value = null }
-
-    fun retryParagraph(targetId: String) {
-        val item = synchronized(retryLock) { scheduledRetries[targetId] } ?: return
-        if (pendingParagraphIds.contains(targetId) || processedParagraphIds.contains(targetId)) return
-        translateParagraph(item.text, item.before, item.after, targetId)
-    }
-
-    private fun ensureRetryWorkerLocked() {
-        if (retryWorker?.isActive == true) return
-        retryWorker = viewModelScope.launch {
-            while (true) {
-                val next = synchronized(retryLock) { scheduledRetries.values.minByOrNull { it.dueAtMillis } }
-                    ?: break
-                val waitMillis = (next.dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
-                if (waitMillis > 0) delay(waitMillis)
-                val current = synchronized(retryLock) { scheduledRetries[next.targetId] }
-                if (current !== next) continue
-                if (!processedParagraphIds.contains(next.targetId)) {
-                    translateParagraph(next.text, next.before, next.after, next.targetId)
-                }
-                delay(25)
-            }
-            synchronized(retryLock) { retryWorker = null }
-        }
-    }
-
-    private var currentBookId: String? = null
-    private val _detectedSourceLanguage = MutableStateFlow("auto")
-    val detectedSourceLanguage: StateFlow<String> = _detectedSourceLanguage.asStateFlow()
-
-    data class ReaderSelection(
-        val id: String = UUID.randomUUID().toString(),
-        val text: String,
-        val locator: Locator,
-        val isDragging: Boolean = false
-    )
-
-    fun translateParagraph(
-        text: String,
-        before: String?,
-        after: String?,
-        targetId: String = "",
-        domId: String = targetId
-    ): Boolean {
-        if (!settings.value.showTranslations) return false
-        if (targetId.isNotEmpty() && !pendingParagraphIds.add(targetId)) return false
-        
-        updateDiagnostics { it.copy(queueSize = pendingParagraphIds.size) }
-
-        viewModelScope.launch(translationParentJob) {
-            try {
-                if (settings.value.showTranslations) {
-                    translateParagraphLogic(text, before, after, targetId, domId)
-                }
-            } finally {
-                if (targetId.isNotEmpty()) pendingParagraphIds.remove(targetId)
-                updateDiagnostics { it.copy(queueSize = pendingParagraphIds.size) }
-            }
-        }
-        return true
-    }
-
-    private suspend fun translateParagraphLogic(
-        text: String,
-        before: String?,
-        after: String?,
-        targetId: String,
-        domId: String
-    ) {
-            val sourceLanguage = settings.value.sourceLanguage
-                .takeIf { it.isNotBlank() && !it.equals("auto", ignoreCase = true) }
-                ?: _detectedSourceLanguage.value
-            
-            if (text.isBlank()) throw ProviderFailure.Configuration("Empty paragraph")
-            val parts = listOf(ParagraphPart(0, text))
-            val requestKey = hashString("${currentBookId.orEmpty()}|$targetId|$text|$sourceLanguage|${settings.value.targetLanguage}|${settings.value.translationModel}")
-            val cachedParts = parts.mapNotNull { part ->
-                val key = hashString("${currentBookId.orEmpty()}|$targetId|${part.index}|${part.source}|$sourceLanguage|${settings.value.targetLanguage}|${settings.value.translationModel}")
-                database.translationDao().getTranslation(key)?.translation?.let { ParagraphPartTranslation(part.index, it) }
-            }
-            if (cachedParts.size == parts.size) {
-                if (targetId.isNotEmpty()) { processedParagraphIds.add(targetId) }
-                updateDiagnostics { it.copy(cacheHits = it.cacheHits + 1) }
-                if (settings.value.showTranslations) {
-                    _translationResult.emit(TranslationResult(targetId, domId, cachedParts.joinToString(" ") { it.translation }, partTranslations = cachedParts))
-                }
-                return
-            }
-            if (!translationRequests.add(requestKey)) return
-            
-            _isTranslating.value = true
-            try {
-                val translatedChunks = mutableListOf<ParagraphPartTranslation>()
-                var prevChunkTrans: String? = before?.takeIf { it.isNotBlank() }?.let {
-                    val prevHash = hashString(it + sourceLanguage + settings.value.targetLanguage + settings.value.translationModel)
-                    database.translationDao().getTranslation(prevHash)?.translation
-                }
-                
-                for (part in parts) {
-                    if (!settings.value.showTranslations) break
-                    val partIndex = part.index
-                    val chunk = part.source
-                    updateDiagnostics { it.copy(providerStarts = it.providerStarts + 1) }
-                    diagnosticEvent("TPROVIDER", "start key=${safeEventKey(targetId)} provider=${settings.value.translationProvider.lowercase()}")
-                    val translation = if (BuildConfig.DEBUG && settings.value.translationProvider.equals("debug_fake", ignoreCase = true)) {
-                        DebugFakeTranslateProvider().translate(chunk, sourceLanguage, settings.value.targetLanguage)
-                    } else if (settings.value.translationProvider.equals("google", ignoreCase = true)) {
-                        googleTranslateProvider.translate(chunk, sourceLanguage, settings.value.targetLanguage)
-                    } else if (settings.value.translationProvider.equals("azure", ignoreCase = true)) {
-                        azureTranslateProviderFactory(settings.value).translate(chunk, sourceLanguage, settings.value.targetLanguage)
-                    } else {
-                        groqClient.translateParagraph(
-                            apiKey = settings.value.groqApiKey.ifEmpty { BuildConfig.GROQ_API_KEY },
-                            text = chunk,
-                            contextBefore = before ?: parts.getOrNull(partIndex - 1)?.source,
-                            previousTranslation = prevChunkTrans,
-                            contextAfter = after ?: parts.getOrNull(partIndex + 1)?.source,
-                            sourceLanguage = sourceLanguage,
-                            targetLanguage = settings.value.targetLanguage,
-                            model = settings.value.translationModel,
-                            temperature = settings.value.temperature,
-                            reasoningEffort = settings.value.reasoningEffort
-                        )
-                    }
-                    if (!translation.isNullOrBlank()) {
-                        updateDiagnostics { it.copy(providerSuccesses = it.providerSuccesses + 1) }
-                        diagnosticEvent("TPROVIDER", "success key=${safeEventKey(targetId)}")
-                        val partKey = hashString("${currentBookId.orEmpty()}|$targetId|$partIndex|$chunk|$sourceLanguage|${settings.value.targetLanguage}|${settings.value.translationModel}")
-                        database.translationDao().insertTranslation(CachedTranslation(partKey, translation))
-                        translatedChunks.add(ParagraphPartTranslation(partIndex, translation))
-                        prevChunkTrans = translation
-                    }
-                }
-
-                val finalTranslation = translatedChunks.joinToString(" ") { it.translation }.trim()
-
-                if (finalTranslation.isNotBlank()) {
-                    database.translationDao().insertTranslation(CachedTranslation(requestKey, finalTranslation))
-                    if (targetId.isNotEmpty()) processedParagraphIds.add(targetId)
-                    _translationError.value = null
-                    synchronized(retryLock) { scheduledRetries.remove(targetId) }
-                    if (settings.value.showTranslations) {
-                        _translationResult.emit(TranslationResult(targetId, domId, finalTranslation, partTranslations = translatedChunks, partSources = parts.map { it.source }))
-                    }
-                } else {
-                    throw ProviderFailure.Empty()
-                }
-            } catch (error: Exception) {
-                if (!settings.value.showTranslations) return
-                val rateLimit = error as? ProviderFailure.RateLimit
-                val message = (error as? ProviderFailure)?.message ?: "Unknown translation error. Retry or check diagnostics."
-                updateDiagnostics { it.copy(providerFailures = it.providerFailures + 1, lastSafeErrorCategory = safeErrorCategory(error)) }
-                diagnosticEvent("TPROVIDER", "failure key=${safeEventKey(targetId)} category=${safeErrorCategory(error)}")
-                Log.d("TranslationDiagnostics", "TPROVIDER failure key=${safeEventKey(targetId)} category=${safeErrorCategory(error)}")
-                if (targetId.isNotEmpty()) failedParts[targetId] = message
-                _translationError.value = if (rateLimit == null) message else null
-                if (rateLimit != null && targetId.isNotEmpty()) {
-                    val delaySeconds = 60L
-                    synchronized(retryLock) {
-                        val existing = scheduledRetries[targetId]
-                        scheduledRetries[targetId] = RetryItem(
-                            text = existing?.text ?: text,
-                            before = existing?.before ?: before,
-                            after = existing?.after ?: after.orEmpty(),
-                            targetId = targetId,
-                            dueAtMillis = System.currentTimeMillis() + delaySeconds * 1000L,
-                            attempts = (existing?.attempts ?: 0) + 1
-                        )
-                        ensureRetryWorkerLocked()
-                    }
-                    _translationResult.emit(TranslationResult(targetId, domId, "", message, true, delaySeconds))
-                } else {
-                    // Keep the concrete inline error, but make the item eligible for
-                    // a later explicit retry or rescan rather than leaving DOM pending.
-                    _translationResult.emit(TranslationResult(targetId, domId, "", message))
-                }
-            } finally {
-                if (targetId.isNotEmpty()) pendingParagraphIds.remove(targetId)
-                updateDiagnostics { it.copy(queueSize = pendingParagraphIds.size) }
-                _isTranslating.value = false
-                translationRequests.remove(requestKey)
-            }
-    }
-
-    fun explainTerm(term: String, context: String) {
-        viewModelScope.launch {
-            _explanationState.value = ExplanationState.Loading
-            val hash = hashString(term + context + settings.value.translationModel)
-            val cached = database.translationDao().getExplanation(hash)
-            
-            if (cached != null) {
-                try {
-                    val resp = explanationAdapter.fromJson(cached.explanationJson)
-                    if (resp != null) {
-                        _explanationState.value = ExplanationState.Success(resp)
-                    } else {
-                        _explanationState.value = ExplanationState.Error("Failed to parse cache")
-                    }
-                } catch (e: Exception) {
-                    _explanationState.value = ExplanationState.Error("Failed to parse cache")
-                }
-            } else {
-                val apiKey = settings.value.groqApiKey.ifEmpty { BuildConfig.GROQ_API_KEY }
-                val json = groqClient.explainTerm(
-                    apiKey = apiKey,
-                    term = term,
-                    context = context,
-                    model = settings.value.translationModel,
-                    temperature = settings.value.temperature
-                )
-                if (json != null) {
-                    database.translationDao().insertExplanation(CachedExplanation(hash, json))
-                    try {
-                        val resp = explanationAdapter.fromJson(json)
-                        if (resp != null) {
-                            _explanationState.value = ExplanationState.Success(resp)
-                        } else {
-                            _explanationState.value = ExplanationState.Error("Failed to parse response")
-                        }
-                    } catch (e: Exception) {
-                        _explanationState.value = ExplanationState.Error("Failed to parse response")
-                    }
-                } else {
-                    _explanationState.value = ExplanationState.Error("Failed to fetch explanation")
-                }
-            }
-        }
-    }
-
-    fun dismissExplanation() {
-        Log.d("ReaderViewModel", "dismissExplanation")
-        _explanationState.value = ExplanationState.Idle
-        clearSelection()
-    }
-
-    fun showExplanation(selectedText: String) {
-        // Selection currently stops at a stable highlight; explanation is intentionally deferred.
-    }
-
-    private fun safeEventKey(targetId: String): String = hashString(targetId).take(12)
-
-    private fun safeErrorCategory(error: Throwable): String = when (error) {
-        is ProviderFailure.Configuration -> "configuration"
-        is ProviderFailure.Connection -> "connection"
-        is ProviderFailure.RateLimit -> "rate_limit"
-        is ProviderFailure.Authentication -> "authentication"
-        is ProviderFailure.Server -> "server"
-        is ProviderFailure.Empty -> "empty_response"
-        else -> "unknown"
-    }
-
-    private fun hashString(input: String): String {
-        return MessageDigest.getInstance("MD5")
-            .digest(input.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-    }
-
-    fun updateSelection(text: String, locator: Locator, isDragging: Boolean) {
-        Log.d("ReaderViewModel", "updateSelection: text=$text, isDragging=$isDragging")
-        val current = _selection.value
-        if (current != null && current.text == text && current.locator == locator && current.isDragging == isDragging) {
-            return
-        }
-        _selection.value = ReaderSelection(
-            id = current?.id ?: UUID.randomUUID().toString(),
-            text = text,
-            locator = locator,
-            isDragging = isDragging
-        )
-    }
-
-    fun clearSelection() {
-        Log.d("ReaderViewModel", "clearSelection")
-        _selection.value = null
-    }
-    
-    fun openBook(uri: Uri) {
-        viewModelScope.launch {
-            _state.value = ReaderState.Loading
-            processedParagraphIds.clear()
-            val publication = readerRepository.openPublication(uri)
-            if (publication != null) {
-                userPrefs.saveLastBookUri(uri.toString())
-                val bookId = publication.metadata.identifier ?: uri.toString()
-                currentBookId = bookId
-                val storedLanguage = userPrefs.getDetectedSourceLanguage(bookId).first()
-                val detectedLanguage = storedLanguage
-                    ?: publication.metadata.languages.firstOrNull()?.takeIf { it.isNotBlank() }
-                    ?: "auto"
-                _detectedSourceLanguage.value = detectedLanguage
-                if (storedLanguage == null && detectedLanguage != "auto") {
-                    userPrefs.saveDetectedSourceLanguage(bookId, detectedLanguage)
-                }
-                val initialLocator = userPrefs.getLastLocator(bookId).first()
-                _state.value = ReaderState.Success(publication, initialLocator)
-            } else {
-                _state.value = ReaderState.Error("Failed to open book")
-            }
-        }
-    }
-    
-    fun saveLocation(publication: Publication, locator: Locator) {
-        viewModelScope.launch {
-            val bookId = publication.metadata.identifier ?: return@launch
-            userPrefs.saveLastLocator(bookId, locator)
-        }
-    }
-
-    private val _pageEvents = MutableStateFlow<PageEvent?>(null)
-    val pageEvents: StateFlow<PageEvent?> = _pageEvents.asStateFlow()
-
-    enum class PageEvent {
-        NEXT, PREV
-    }
-
-    fun onNextPage() {
-        if (settings.value.useHwButtons) {
-            _pageEvents.value = if (settings.value.reverseHwButtons) PageEvent.PREV else PageEvent.NEXT
-        }
-    }
-
-    fun onPrevPage() {
-        if (settings.value.useHwButtons) {
-            _pageEvents.value = if (settings.value.reverseHwButtons) PageEvent.NEXT else PageEvent.PREV
-        }
-    }
-
-    fun consumePageEvent() {
-        _pageEvents.value = null
-    }
-
-    fun toggleMenu() {
-        _isMenuOpen.value = !_isMenuOpen.value
-    }
-
-    fun closeMenu() {
-        _isMenuOpen.value = false
-    }
-
-    private var pickerOriginSession: PickerOriginSession? = null
-
-    fun openPagePicker(liveLocator: Locator?) {
-        if (_isPagePickerOpen.value) return
-
-        // Visibility must not depend on the rendition callback. Capture the immutable
-        // reset origin when available; a later live callback may lazily provide it.
-        liveLocator?.let {
-            pickerOriginSession = PickerOriginSession.capture(it)
-            Log.d("ReaderViewModel", "Page picker origin captured: ${safeLocator(it)}")
-        } ?: Log.w("ReaderViewModel", "Page picker opened without live locator")
-        _isPagePickerOpen.value = true
-    }
-
-    /** Captures the first valid live location only if this picker session has no origin. */
-    fun capturePickerOriginIfMissing(liveLocator: Locator?) {
-        if (!_isPagePickerOpen.value || pickerOriginSession != null) return
-        liveLocator?.let {
-            pickerOriginSession = PickerOriginSession.capture(it)
-            Log.d("ReaderViewModel", "Page picker origin captured lazily: ${safeLocator(it)}")
-        }
-    }
-
-    fun togglePagePicker(currentLocator: Locator?) {
-        if (_isPagePickerOpen.value) {
-            closePagePicker()
-        } else {
-            openPagePicker(currentLocator)
-        }
-    }
-
-    fun closePagePicker() {
-        _isPagePickerOpen.value = false
-        pickerOriginSession = null
-    }
-
-    fun resetToInitialLocator(): Locator? {
-        val origin = pickerOriginSession?.origin
-        if (origin != null) {
-            Log.d("ReaderViewModel", "Page picker reset: ${safeLocator(origin)}")
-        } else {
-            Log.w("ReaderViewModel", "Page picker reset requested without origin")
-        }
-        return origin
-    }
-
-    private fun safeLocator(locator: Locator): String =
-        "href=${locator.href}, progression=${locator.locations.progression}, totalProgression=${locator.locations.totalProgression}"
-
-    fun getPreviousChapterLocator(publication: Publication, currentLocator: Locator): Locator? {
-        val readingOrder = publication.readingOrder
-        val index = readingOrder.indexOfFirst { it.url() == currentLocator.href }
-        return if (index > 0) {
-            val link = readingOrder[index - 1]
-            Locator(
-                href = link.url(),
-                mediaType = link.mediaType ?: MediaType.BINARY,
-                title = link.title
-            )
-        } else null
-    }
-
-    fun getNextChapterLocator(publication: Publication, currentLocator: Locator): Locator? {
-        val readingOrder = publication.readingOrder
-        val index = readingOrder.indexOfFirst { it.url() == currentLocator.href }
-        return if (index != -1 && index < readingOrder.size - 1) {
-            val link = readingOrder[index + 1]
-            Locator(
-                href = link.url(),
-                mediaType = link.mediaType ?: MediaType.BINARY,
-                title = link.title
-            )
-        } else null
-    }
-
-    fun toggleTranslations() {
-        viewModelScope.launch {
-            val enabled = !settings.value.showTranslations
-            userPrefs.updateSettings { it.copy(showTranslations = enabled) }
-            if (!enabled) {
-                translationParentJob.cancelChildren()
-                translationRequests.clear()
-                pendingParagraphIds.clear()
-                synchronized(retryLock) {
-                    scheduledRetries.clear()
-                    retryWorker?.cancel()
-                    retryWorker = null
-                }
-                _isTranslating.value = false
-            } else {
-                _rescanSignal.emit(Unit)
-            }
-        }
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationBridgeContract.kt
-````kotlin
-package com.drobosoft.DReader.ui.reader
-
-import org.json.JSONObject
-
-/** Explicit Kotlin/selection.js contract for paragraph translation scanning. */
-internal data class VisibleParagraph(
-    val stableId: String,
-    val domId: String,
-    val text: String,
-    val status: String,
-    val before: String?,
-    val after: String?,
-)
-
-internal data class VisibleParagraphScan(
-    val page: String,
-    val paragraphs: List<VisibleParagraph>,
-)
-
-internal object TranslationBridgeContract {
-    fun parseVisibleParagraphs(rawResult: String): VisibleParagraphScan? {
-        if (rawResult.isBlank() || rawResult == "null" || rawResult == "undefined") return null
-        try {
-            val decoded = decodeJavascriptResult(rawResult)
-            if (decoded.isBlank() || decoded == "null") return null
-            val json = JSONObject(decoded)
-            val page = json.optString("page").takeIf { it.isNotBlank() } ?: return null
-            val paragraphsArray = json.optJSONArray("paragraphs") ?: return null
-            val paragraphs = mutableListOf<VisibleParagraph>()
-            for (i in 0 until paragraphsArray.length()) {
-                val item = paragraphsArray.optJSONObject(i) ?: continue
-                val stableId = item.optString("stableId", "")
-                val domId = item.optString("domId", "")
-                val text = item.optString("text", "").trim()
-                if (stableId.isBlank() || domId.isBlank() || text.isBlank()) continue
-                paragraphs.add(
-                    VisibleParagraph(
-                        stableId = stableId,
-                        domId = domId,
-                        text = text,
-                        status = item.optString("status", ""),
-                        before = item.optString("prevText", "").trim().ifBlank { null },
-                        after = item.optString("nextText", "").trim().ifBlank { null }
+            "custom" -> {
+                val active = settings.activeCustomAiProvider
+                if (active != null) {
+                    CustomAiTranslationProvider(
+                        aiClient,
+                        active.apiKey,
+                        active.model,
+                        settings.temperature,
+                        settings.reasoningEffort,
                     )
-                )
+                } else GoogleTranslateProvider()
             }
-            return VisibleParagraphScan(page, paragraphs)
-        } catch (e: Exception) {
-            return null
+            "wiktionary" -> wiktionaryProvider
+            "dummy", "debug_fake" -> MockTranslateProvider()
+            else -> GoogleTranslateProvider()
+        }
+
+    private suspend fun translateCustomBatchWithFallback(
+        texts: List<String>,
+        settings: UserSettings,
+    ): List<String> =
+        translateCustomWithFallback(settings) { provider ->
+            provider.translateBatch(
+                texts,
+                settings.sourceLanguage,
+                settings.targetLanguage,
+                settings.reasoningEffort,
+            )
+        }
+
+    private suspend fun translateCustomParagraphWithFallback(
+        text: String,
+        settings: UserSettings,
+    ): String =
+        translateCustomWithFallback(settings) { provider ->
+            provider.translate(
+                text,
+                settings.sourceLanguage,
+                settings.targetLanguage,
+            )
+        }
+
+    private suspend fun <T> translateCustomWithFallback(
+        settings: UserSettings,
+        request: suspend (CustomAiTranslationProvider) -> T,
+    ): T = withAiRequestLock {
+        val providers = settings.orderedCustomAiProviders
+        retryRateLimitedWithFallback(providers.size) { providerIndex ->
+            val profile = providers[providerIndex]
+            awaitAiRequestSlot()
+            aiClient.updateUrl(profile.url)
+            val provider = CustomAiTranslationProvider(
+                aiClient,
+                profile.apiKey,
+                profile.model,
+                settings.temperature,
+                settings.reasoningEffort,
+            )
+            retryInvalidAiResponseOnce(
+                beforeRetry = { awaitAiRequestSlot() }
+            ) { request(provider) }
         }
     }
 
-    private fun decodeJavascriptResult(result: String): String =
-        if (result.length >= 2 && result.startsWith("\"") && result.endsWith("\"")) {
-            result.substring(1, result.length - 1)
+    private suspend fun <T> withAiRequestLock(
+        action: suspend () -> T,
+    ): T {
+        aiRequestMutex.lock()
+        try {
+            return action()
+        } finally {
+            aiRequestMutex.unlock()
+        }
+    }
+
+    private suspend fun awaitAiRequestSlot() {
+        val minimumIntervalMs = 1000L
+        val waitMs =
+            minimumIntervalMs -
+                (System.currentTimeMillis() - lastAiRequestStartedAtMs)
+        if (waitMs > 0) delay(waitMs)
+        lastAiRequestStartedAtMs = System.currentTimeMillis()
+    }
+
+    private fun unescapeJsResult(s: String): String =
+        if (s.startsWith("\"") && s.endsWith("\"") && s.length >= 2) {
+            s.substring(1, s.length - 1)
                 .replace("\\\"", "\"")
                 .replace("\\\\", "\\")
                 .replace("\\n", "\n")
                 .replace("\\r", "\r")
                 .replace("\\t", "\t")
-        } else result
+        } else s
 
-    fun javascriptString(value: String): String = buildString {
-        append('"')
-        value.forEach { character ->
-            when (character) {
-                '\\' -> append("\\\\")
-                '"' -> append("\\\"")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> append(character)
-            }
-        }
-        append('"')
+    private fun formatRawError(e: Exception): String = when (e) {
+        is ProviderFailure.Configuration -> "Config: ${e.message}"
+        is ProviderFailure.Authentication -> "Auth failed (${e.code})"
+        is ProviderFailure.Server -> "Server error (${e.code})"
+        is ProviderFailure.Connection -> "Network/Timeout"
+        is ProviderFailure.Empty -> "Empty response"
+        is ProviderFailure.RateLimit -> "Rate limited"
+        is TranslationFailure.Configuration -> e.detailedMessage
+        is TranslationFailure.Authentication -> e.detailedMessage
+        is TranslationFailure.Server -> e.detailedMessage
+        is TranslationFailure.Connection -> e.detailedMessage
+        is TranslationFailure.RateLimit -> "Rate limited"
+        is TranslationFailure.Invalid -> e.detailedMessage
+        is TranslationFailure.Empty -> e.detailedMessage
+        else -> e.localizedMessage ?: "Unknown error"
     }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationDiagnostics.kt
-````kotlin
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReadingHistoryTracker.kt
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
-/** Debug-safe, in-memory observability for the translation pipeline. */
-data class TranslationDiagnostics(
-    val activePageScope: String? = null,
-    val activeWebViewCount: Int = 0,
-    val selectedWebViewIdentity: String? = null,
-    val selectedWebViewHref: String? = null,
-    val jsReady: Boolean? = null,
-    val scanAttempts: Int = 0,
-    val scanResults: Int = 0,
-    val visibleParagraphCount: Int = 0,
-    val queueSize: Int = 0,
-    val cacheHits: Int = 0,
-    val providerStarts: Int = 0,
-    val providerSuccesses: Int = 0,
-    val providerFailures: Int = 0,
-    val domInjectionSuccesses: Int = 0,
-    val domInjectionFailures: Int = 0,
-    val lastSafeErrorCategory: String? = null,
-    val events: List<String> = emptyList()
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal data class ReadingHistoryEntry(
+    val chapterIndex: Int,
+    val scrollFraction: Float,
+    val paragraphIndex: Int? = null,
+    val paragraphPageOffset: Int = 0,
+    val paragraphProgress: Float? = null,
+    val pdfPage: Int? = null,
+    val segmentIndex: Int = 0,
 )
 
-internal class TranslationDiagnosticsRecorder {
-    private var state = TranslationDiagnostics()
+internal class ReadingHistoryTracker(private val maxSize: Int = 50) {
+    private val history = ArrayDeque<ReadingHistoryEntry>()
+    private val _canGoBack = MutableStateFlow(false)
+    val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
-    fun snapshot(): TranslationDiagnostics = state
-
-    fun update(transform: (TranslationDiagnostics) -> TranslationDiagnostics) {
-        state = transform(state).withBoundedEvents()
+    fun push(entry: ReadingHistoryEntry) {
+        if (history.lastOrNull() == entry) return
+        if (history.size == maxSize) history.removeFirst()
+        history.addLast(entry)
+        _canGoBack.value = true
     }
 
-    fun event(message: String) = update { it.copy(events = (it.events + message).takeLast(12)) }
-
-    fun clearCurrentScope() {
-        state = TranslationDiagnostics(activePageScope = state.activePageScope)
+    fun pop(): ReadingHistoryEntry? {
+        val entry = history.removeLastOrNull() ?: return null
+        _canGoBack.value = history.isNotEmpty()
+        return entry
     }
 
-    private fun TranslationDiagnostics.withBoundedEvents() = copy(events = events.takeLast(12))
+    fun clear() {
+        history.clear()
+        _canGoBack.value = false
+    }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/settings/AppearanceSettingsScreen.kt
-````kotlin
-package com.drobosoft.DReader.ui.settings
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/SpeechPlayback.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import java.util.*
+import java.util.Locale
+import androidx.lifecycle.Lifecycle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppearanceSettingsScreen(
-    viewModel: SettingsViewModel,
-    onBack: () -> Unit
+internal fun SelectedTextSpeechButton(
+    text: String,
+    playback: SelectedTextSpeechPlayback
 ) {
-    val settings by viewModel.settings.collectAsState()
-    
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Appearance Settings", color = Color.Black, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.Black)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
-            )
-        },
-        containerColor = Color.White
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(Color.White),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+    Column(horizontalAlignment = Alignment.End) {
+        IconButton(
+            enabled = text.isNotBlank() && playback.error == null,
+            onClick = { playback.toggle(text) },
+            modifier = Modifier.size(56.dp)
         ) {
-            item {
-                SliderSetting(
-                    label = "Font Size",
-                    value = settings.fontSize.toFloat(),
-                    valueRange = 12f..48f,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(fontSize = v.roundToInt()) } },
-                    displayValue = "${settings.fontSize} px"
+            if (!playback.isReady && playback.error == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = Color.Black,
+                    strokeWidth = 2.dp
                 )
-            }
-            item {
-                SliderSetting(
-                    label = "Translation Font Size",
-                    value = settings.translationFontSize.toFloat(),
-                    valueRange = 12f..48f,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(translationFontSize = v.roundToInt()) } },
-                    displayValue = "${settings.translationFontSize} px"
-                )
-            }
-            item {
-                SliderSetting(
-                    label = "Line Spacing",
-                    value = settings.lineSpacing,
-                    valueRange = 0.8f..2.5f,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(lineSpacing = v) } },
-                    displayValue = "%.1f".format(settings.lineSpacing)
-                )
-            }
-            item {
-                SliderSetting(
-                    label = "Margins",
-                    value = settings.margin.toFloat(),
-                    valueRange = 0f..64f,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(margin = v.roundToInt()) } },
-                    displayValue = "${settings.margin} dp"
-                )
-            }
-            item {
-                SliderSetting(
-                    label = "Top Margin",
-                    value = settings.topMargin.toFloat(),
-                    valueRange = 0f..64f,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(topMargin = v.roundToInt()) } },
-                    displayValue = "${settings.topMargin} dp"
-                )
-            }
-            item {
-                SliderSetting(
-                    label = "Bottom Margin",
-                    value = settings.bottomMargin.toFloat(),
-                    valueRange = 0f..64f,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(bottomMargin = v.roundToInt()) } },
-                    displayValue = "${settings.bottomMargin} dp"
-                )
-            }
-            item {
-                SwitchSetting(
-                    label = "Theme / high contrast",
-                    checked = settings.bwTheme,
-                    onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(bwTheme = enabled) } }
-                )
-            }
-            item {
-                SwitchSetting(
-                    label = "Show translations",
-                    checked = settings.showTranslations,
-                    onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(showTranslations = enabled) } }
+            } else {
+                Icon(
+                    imageVector = if (playback.isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = if (playback.isSpeaking) "Stop speech" else "Speak selected text",
+                    tint = Color.Black
                 )
             }
         }
+        if (playback.error != null) {
+            Text(
+                text = playback.error.orEmpty(),
+                color = Color.Black,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
-````
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/settings/SettingsViewModel.kt
-````kotlin
-package com.drobosoft.DReader.ui.settings
+@Composable
+internal fun WiktionaryOrTtsSpeechButton(
+    text: String,
+    audioUrl: String?,
+    playback: SelectedTextSpeechPlayback
+) {
+    var mediaPlayer by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+    var isPlayingAudio by remember { mutableStateOf(false) }
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.drobosoft.DReader.data.UserPreferencesRepository
-import com.drobosoft.DReader.data.UserSettings
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+    DisposableEffect(audioUrl) {
+        onDispose {
+            mediaPlayer?.release()
+            mediaPlayer = null
+            isPlayingAudio = false
+        }
+    }
 
-class SettingsViewModel(
-    private val userPrefsRepository: UserPreferencesRepository
-) : ViewModel() {
+    if (audioUrl.isNullOrBlank()) {
+        SelectedTextSpeechButton(text = text, playback = playback)
+        return
+    }
 
-    val settings: StateFlow<UserSettings> = userPrefsRepository.userSettings
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = UserSettings()
+    IconButton(
+        onClick = {
+            if (isPlayingAudio) {
+                mediaPlayer?.stop()
+                mediaPlayer?.release()
+                mediaPlayer = null
+                isPlayingAudio = false
+            } else {
+                try {
+                    mediaPlayer?.release()
+                    mediaPlayer = android.media.MediaPlayer().apply {
+                        setDataSource(audioUrl)
+                        setOnPreparedListener {
+                            isPlayingAudio = true
+                            start()
+                        }
+                        setOnCompletionListener {
+                            isPlayingAudio = false
+                            release()
+                            mediaPlayer = null
+                        }
+                        setOnErrorListener { mp, _, _ ->
+                            isPlayingAudio = false
+                            mp.release()
+                            mediaPlayer = null
+                            playback.toggle(text) // fallback na TTS
+                            true
+                        }
+                        prepareAsync()
+                    }
+                } catch (_: Exception) {
+                    playback.toggle(text)
+                }
+            }
+        },
+        modifier = Modifier.size(56.dp)
+    ) {
+        Icon(
+            imageVector = if (isPlayingAudio) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+            contentDescription = if (isPlayingAudio) "Stop audio" else "Play pronunciation",
+            tint = Color.Black
         )
+    }
+}
 
-    fun updateSettings(update: (UserSettings) -> UserSettings) {
-        viewModelScope.launch {
-            userPrefsRepository.updateSettings(update)
+@Composable
+internal fun rememberSelectedTextSpeechPlayback(language: String?): SelectedTextSpeechPlayback {
+    val context = LocalContext.current.applicationContext
+    val playback = remember { SelectedTextSpeechPlayback() }
+
+    DisposableEffect(context, language, playback) {
+        val engine = playback.initialize(context, language)
+        onDispose { playback.dispose(engine) }
+    }
+
+    return playback
+}
+
+internal class SelectedTextSpeechPlayback {
+    var isReady by mutableStateOf(false)
+        private set
+    var isSpeaking by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    private var engine: TextToSpeech? = null
+    private var pendingText: String? = null
+    private var finalUtteranceId: String? = null
+    private var generation = 0L
+
+    fun initialize(context: android.content.Context, language: String?): TextToSpeech {
+        val activeGeneration = ++generation
+        isReady = false
+        isSpeaking = false
+        error = null
+        pendingText = null
+        val handler = Handler(Looper.getMainLooper())
+        lateinit var createdEngine: TextToSpeech
+        createdEngine = TextToSpeech(context) { status ->
+            handler.post {
+                if (activeGeneration != generation || engine !== createdEngine) return@post
+                if (status != TextToSpeech.SUCCESS) {
+                    error = "Speech is unavailable"
+                    return@post
+                }
+
+                val requestedLocale = speechLocaleForLanguage(language)
+                if (requestedLocale != null) {
+                    val languageStatus = createdEngine.setLanguage(requestedLocale)
+                    if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
+                        error = "No voice available for ${requestedLocale.displayLanguage}"
+                        return@post
+                    }
+                }
+
+                createdEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+
+                    override fun onDone(utteranceId: String?) {
+                        handler.post {
+                            if (activeGeneration == generation && utteranceId == finalUtteranceId) {
+                                isSpeaking = false
+                            }
+                        }
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) = reportError(handler, activeGeneration)
+
+                    override fun onError(utteranceId: String?, errorCode: Int) =
+                        reportError(handler, activeGeneration)
+                })
+                isReady = true
+                pendingText?.also {
+                    pendingText = null
+                    start(it)
+                }
+            }
+        }
+        engine = createdEngine
+        return createdEngine
+    }
+
+    fun dispose(createdEngine: TextToSpeech) {
+        generation++
+        createdEngine.stop()
+        createdEngine.shutdown()
+        if (engine === createdEngine) engine = null
+        isReady = false
+        isSpeaking = false
+        pendingText = null
+    }
+
+    fun toggle(text: String) {
+        if (isSpeaking) {
+            engine?.stop()
+            isSpeaking = false
+            pendingText = null
+        } else if (isReady) {
+            start(text)
+        } else if (error == null) {
+            pendingText = text
+        }
+    }
+
+    private fun start(text: String) {
+        val activeEngine = engine ?: return
+        val chunks = splitTextForSpeech(text, TextToSpeech.getMaxSpeechInputLength())
+        if (chunks.isEmpty()) return
+
+        error = null
+        activeEngine.stop()
+        val utteranceIds = chunks.indices.map { "selected-text-${System.nanoTime()}-$it" }
+        finalUtteranceId = utteranceIds.last()
+        chunks.forEachIndexed { index, chunk ->
+            val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            if (activeEngine.speak(chunk, queueMode, null, utteranceIds[index]) == TextToSpeech.ERROR) {
+                activeEngine.stop()
+                isSpeaking = false
+                error = "Speech playback failed"
+                return
+            }
+        }
+        isSpeaking = true
+    }
+
+    private fun reportError(handler: Handler, activeGeneration: Long) {
+        handler.post {
+            if (activeGeneration == generation) {
+                isSpeaking = false
+                error = "Speech playback failed"
+            }
         }
     }
 }
-````
 
-## File: .artifacts/translation-before-reset/app/src/main/java/com/drobosoft/DReader/ui/settings/TranslationSettingsScreen.kt
-````kotlin
-package com.drobosoft.DReader.ui.settings
+internal fun speechLocaleForLanguage(language: String?): Locale? {
+    val normalized = language?.trim().orEmpty()
+    if (normalized.isBlank() || normalized.equals("auto", ignoreCase = true)) return null
 
+    val languageCode = when (normalized.lowercase(Locale.ROOT)) {
+        "czech", "čeština", "ces", "cz" -> "cs"
+        "slovak", "slovenčina", "slovakian", "slk" -> "sk"
+        "english", "eng" -> "en"
+        "german", "deutsch", "ger" -> "de"
+        "french", "français", "fre" -> "fr"
+        "spanish", "español", "spa" -> "es"
+        "italian", "italiano", "ita" -> "it"
+        "polish", "polski", "pol" -> "pl"
+        "russian", "русский", "rus" -> "ru"
+        "japanese", "日本語", "jpn" -> "ja"
+        "chinese", "中文", "chi", "zho" -> "zh"
+        else -> normalized
+    }
+    val locale = Locale.forLanguageTag(languageCode)
+    return locale.takeIf { it.language.length in 2..3 && it.language != "und" }
+}
+
+internal fun splitTextForSpeech(text: String, maxInputLength: Int): List<String> {
+    val limit = maxInputLength.coerceAtLeast(1)
+    val remainingText = text.trim()
+    if (remainingText.isEmpty()) return emptyList()
+    if (remainingText.length <= limit) return listOf(remainingText)
+
+    val chunks = mutableListOf<String>()
+    var start = 0
+    while (start < remainingText.length) {
+        var end = (start + limit).coerceAtMost(remainingText.length)
+        if (end < remainingText.length) {
+            val boundary = remainingText.lastIndexOf(' ', end - 1).takeIf { it >= start }
+            if (boundary != null) end = boundary
+        }
+        if (end == start) end = (start + limit).coerceAtMost(remainingText.length)
+        chunks += remainingText.substring(start, end).trim()
+        start = end
+        while (start < remainingText.length && remainingText[start].isWhitespace()) start++
+    }
+    return chunks.filter(String::isNotEmpty)
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/ui/reader/TermExplanationPopup.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import android.view.View
+import java.util.*
+import androidx.lifecycle.Lifecycle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TranslationSettingsScreen(
-    viewModel: SettingsViewModel,
-    onBack: () -> Unit,
-    showDebugProvider: Boolean = false,
-    onOpenDiagnostics: (() -> Unit)? = null
+fun TermExplanationPopup(
+    explanation: TermExplanation?,
+    isLoading: Boolean,
+    errorMessage: String? = null,
+    selectedText: String = explanation?.term.orEmpty(),
+    speechLanguage: String? = null,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val settings by viewModel.settings.collectAsState()
-    
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Translation Settings", color = Color.Black, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.Black)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+    val speechPlayback = rememberSelectedTextSpeechPlayback(speechLanguage)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClose
             )
-        },
-        containerColor = Color.White
-    ) { padding ->
-        LazyColumn(
+            .background(Color.Black.copy(alpha = 0.5f))
+    ) {
+        Surface(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(Color.White),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+                .fillMaxHeight(0.5f) // Reduced to 50%
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .clickable(enabled = false) {},
+            color = Color.White,
+            contentColor = Color.Black,
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            border = BorderStroke(2.dp, Color.Black),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
-            item { SettingGroup("Provider") }
-            item {
-                ProviderSetting(
-                    provider = settings.translationProvider,
-                    onProviderChange = { selected -> viewModel.updateSettings { it.copy(translationProvider = selected) } },
-                    showDebugProvider = showDebugProvider
-                )
-            }
-            item {
-                TextFieldSetting("Source Language", settings.sourceLanguage) { value ->
-                    viewModel.updateSettings { it.copy(sourceLanguage = value) }
-                }
-            }
-            item {
-                TextFieldSetting("Target Language", settings.targetLanguage) { value ->
-                    viewModel.updateSettings { it.copy(targetLanguage = value) }
-                }
-            }
-            item {
-                SwitchSetting("Auto-detect source", settings.sourceLanguage.equals("auto", true)) { enabled ->
-                    viewModel.updateSettings { it.copy(sourceLanguage = if (enabled) "auto" else "en") }
-                }
-            }
-            if (showDebugProvider && onOpenDiagnostics != null) {
-                item { Spacer(Modifier.height(16.dp)) }
-                item {
-                    OutlinedButton(onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
-                        Text("Translation diagnostics")
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                if (isLoading || errorMessage?.contains("Retrying") == true) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = if (errorMessage?.contains("Retrying") == true) errorMessage.uppercase() else "EXPLAINING...",
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                fontSize = 16.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else if (errorMessage != null) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color.Black, modifier = Modifier.size(40.dp))
+                            Text(
+                                text = errorMessage.uppercase(),
+                                color = Color.Black,
+                                textAlign = TextAlign.Center,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp,
+                                lineHeight = 18.sp
+                            )
+                            SelectedTextSpeechButton(
+                                text = selectedText,
+                                playback = speechPlayback
+                            )
+                        }
+                    }
+                } else if (explanation != null) {
+                    val ipaText = explanation.ipa?.takeIf { it.isNotBlank() }
+                        ?: explanation.pronunciationIpa.takeIf { it.isNotBlank() }
+                    var showInflectionTables by remember(explanation.term) { mutableStateOf(false) }
+
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        item {
+                            // 1. Hlavička: slovo (+ šipka na lemma), typ slova, IPA a tlačítko výslovnosti
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val titleText = if (explanation.lemma.isNotBlank() &&
+                                        !explanation.lemma.equals(explanation.term, ignoreCase = true)
+                                    ) {
+                                        "${explanation.term} → ${explanation.lemma}"
+                                    } else {
+                                        explanation.term
+                                    }
+                                    Text(
+                                        text = titleText,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.Black
+                                    )
+
+                                    val metaLine = listOfNotNull(
+                                        explanation.grammar.takeIf { it.isNotBlank() },
+                                        ipaText
+                                    ).joinToString("  •  ")
+                                    if (metaLine.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = metaLine,
+                                            fontSize = 13.sp,
+                                            fontStyle = FontStyle.Italic,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color.Black
+                                        )
+                                    }
+                                }
+                                WiktionaryOrTtsSpeechButton(
+                                    text = selectedText,
+                                    audioUrl = explanation.audioUrl,
+                                    playback = speechPlayback
+                                )
+                            }
+
+                            // 2. Překlad (jen pro AI provider; u Wiktionary je prázdný)
+                            if (explanation.translation.isNotBlank() &&
+                                !explanation.translation.startsWith("Wiktionary", ignoreCase = true)
+                            ) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = explanation.translation,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                            }
+
+                            if (explanation.alternatives.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = explanation.alternatives.joinToString(", "),
+                                    fontSize = 13.sp,
+                                    fontStyle = FontStyle.Italic,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // 3. Hlavní výklad / definice
+                            if (explanation.explanation.isNotBlank()) {
+                                Text(
+                                    text = explanation.explanation,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    lineHeight = 20.sp,
+                                    color = Color.Black
+                                )
+                            }
+
+                            // 4. Rozbor slov (pro AI provider)
+                            if (explanation.wordBreakdown.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "BREAKDOWN",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    color = Color.Black
+                                )
+                                explanation.wordBreakdown.forEach { item ->
+                                    Text(
+                                        text = "${item.word} — ${item.translation}",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.Black,
+                                        modifier = Modifier.padding(start = 8.dp, top = 2.dp)
+                                    )
+                                }
+                            }
+
+                            // 5. Příklady
+                            if (explanation.examples.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "EXAMPLES",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    color = Color.Black
+                                )
+                                explanation.examples.forEach { example ->
+                                    Column(modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
+                                        if (example.original.isNotBlank()) {
+                                            Text(
+                                                text = example.original,
+                                                fontSize = 14.sp,
+                                                fontStyle = FontStyle.Italic,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.Black
+                                            )
+                                        }
+                                        if (example.translated.isNotBlank()) {
+                                            Text(
+                                                text = example.translated,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.Black
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 6. Etymologie (přímo ve výkladu, mimo "Více detailů")
+                            explanation.etymology?.takeIf { it.isNotBlank() }?.let { ety ->
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "ETYMOLOGY",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    color = Color.Black
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = ety,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    lineHeight = 18.sp,
+                                    color = Color.Black
+                                )
+                            }
+
+                            if (explanation.synonyms.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text("SYNONYMS", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color.Black)
+                                Text(
+                                    text = explanation.synonyms.joinToString(", "),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.Black
+                                )
+                            }
+                            if (explanation.antonyms.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text("ANTONYMS", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color.Black)
+                                Text(
+                                    text = explanation.antonyms.joinToString(", "),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.Black
+                                )
+                            }
+
+                            // 7. Pouze tabulky skloňování / časování pod tlačítkem "Více detailů"
+                            if (explanation.inflectionTables.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                OutlinedButton(
+                                    onClick = { showInflectionTables = !showInflectionTables },
+                                    border = BorderStroke(1.dp, Color.Black),
+                                    shape = RoundedCornerShape(4.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color.White,
+                                        contentColor = Color.Black
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (showInflectionTables) "SKRÝT SKLOŇOVÁNÍ" else "VÍCE DETAILŮ (SKLOŇOVÁNÍ)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.Black
+                                    )
+                                }
+
+                                if (showInflectionTables) {
+                                    explanation.inflectionTables.forEach { table ->
+                                        val colCount = table.maxOfOrNull { it.size } ?: 0
+                                        val colWidths = List(colCount) { colIdx ->
+                                            val maxLen = table.maxOfOrNull { row -> row.getOrNull(colIdx)?.length ?: 0 } ?: 1
+                                            (maxLen * 7.5f + 16f).coerceIn(56f, 170f).dp
+                                        }
+
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                            table.forEachIndexed { rowIdx, row ->
+                                                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                                                    for (colIdx in 0 until colCount) {
+                                                        val cell = row.getOrNull(colIdx).orEmpty()
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .width(colWidths[colIdx])
+                                                                .fillMaxHeight()
+                                                                .border(0.5.dp, Color.Black)
+                                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                                            contentAlignment = Alignment.CenterStart
+                                                        ) {
+                                                            Text(
+                                                                text = cell.ifBlank { "—" },
+                                                                fontSize = 12.sp,
+                                                                fontWeight = if (rowIdx == 0 || colIdx == 0) FontWeight.Bold else FontWeight.Normal,
+                                                                color = Color.Black
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
                     }
                 }
             }
-            
-            if (settings.translationProvider.equals("azure", true)) {
-                item { Spacer(Modifier.height(16.dp)) }
-                item { SettingGroup("Azure Settings") }
-                item {
-                    TextFieldSetting("Azure Translator Endpoint", settings.azureEndpoint) { value ->
-                        viewModel.updateSettings { it.copy(azureEndpoint = value) }
-                    }
-                }
-                item {
-                    TextFieldSetting("Azure Region", settings.azureRegion) { value ->
-                        viewModel.updateSettings { it.copy(azureRegion = value) }
-                    }
-                }
-                item {
-                    TextFieldSetting("Azure Subscription Key", settings.azureKey) { value ->
-                        viewModel.updateSettings { it.copy(azureKey = value) }
-                    }
-                }
-            }
-            
-            if (settings.translationProvider.equals("custom", true)) {
-                item { Spacer(Modifier.height(16.dp)) }
-                item { SettingGroup("Custom AI Settings") }
-                item {
-                    TextFieldSetting("Custom AI API Key", settings.groqApiKey) { value ->
-                        viewModel.updateSettings { it.copy(groqApiKey = value) }
-                    }
-                }
-                item {
-                    TextFieldSetting("Model", settings.translationModel) { value ->
-                        viewModel.updateSettings { it.copy(translationModel = value) }
-                    }
-                }
-                item {
-                    TextFieldSetting("Reasoning", settings.reasoningEffort) { value ->
-                        viewModel.updateSettings { it.copy(reasoningEffort = value) }
-                    }
-                }
-                item {
-                    SliderSetting(
-                        label = "Temperature",
-                        value = settings.temperature,
-                        valueRange = 0f..1f,
-                        onValueChange = { v -> viewModel.updateSettings { it.copy(temperature = v) } },
-                        displayValue = "%.1f".format(settings.temperature)
+        }
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/AppContainer.kt
+```kotlin
+package com.drobosoft.DReader
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.drobosoft.DReader.data.ReaderRepository
+import com.drobosoft.DReader.data.UserPreferencesRepository
+import com.drobosoft.DReader.data.api.HttpClientProvider
+import com.drobosoft.DReader.data.api.OpenAiCompatibleClient
+import com.drobosoft.DReader.data.db.TranslationDatabase
+import com.drobosoft.DReader.ui.reader.ReaderViewModel
+import com.drobosoft.DReader.ui.settings.SettingsViewModel
+import com.drobosoft.DReader.ui.utils.EInkManager
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val readerRepository: ReaderRepository by lazy {
+        ReaderRepository(appContext)
+    }
+
+    val userPrefsRepository: UserPreferencesRepository by lazy {
+        UserPreferencesRepository(appContext)
+    }
+
+    val translationDatabase: TranslationDatabase by lazy {
+        TranslationDatabase.getDatabase(appContext)
+    }
+
+    val aiClient: OpenAiCompatibleClient by lazy {
+        OpenAiCompatibleClient(httpClient = HttpClientProvider.openAiClient)
+    }
+
+    val eInkManager: EInkManager by lazy {
+        EInkManager.create()
+    }
+
+    fun readerViewModelFactory(): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                if (!modelClass.isAssignableFrom(ReaderViewModel::class.java)) {
+                    throw IllegalArgumentException(
+                        "Unknown ViewModel class: ${modelClass.name}",
                     )
                 }
+                @Suppress("UNCHECKED_CAST")
+                return ReaderViewModel(
+                    readerRepository = readerRepository,
+                    userPrefs = userPrefsRepository,
+                    database = translationDatabase,
+                    aiClient = aiClient,
+                    eInkManager = eInkManager,
+                ) as T
             }
         }
-    }
+
+    fun settingsViewModelFactory(): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                if (!modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
+                    throw IllegalArgumentException(
+                        "Unknown ViewModel class: ${modelClass.name}",
+                    )
+                }
+                @Suppress("UNCHECKED_CAST")
+                return SettingsViewModel(userPrefsRepository) as T
+            }
+        }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationBridgeContractTest.kt
-````kotlin
-package com.drobosoft.DReader.ui.reader
+## File: app/src/test/java/com/drobosoft/DReader/data/api/OpenAiCompatibleClientTest.kt
+```kotlin
+package com.drobosoft.DReader.data.api
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-
-class TranslationBridgeContractTest {
-    @Test
-    fun parsesAuthoritativeObjectPayloadWithSeparateStableAndDomIds() {
-        val scan = TranslationBridgeContract.parseVisibleParagraphs(
-            """{"page":"chapter.xhtml","paragraphs":[{"stableId":"chapter.xhtml::p-1","domId":"p-1","text":"Clean source text","status":""}]}"""
-        )!!
-
-        assertEquals("chapter.xhtml", scan.page)
-        assertEquals("chapter.xhtml::p-1", scan.paragraphs.single().stableId)
-        assertEquals("p-1", scan.paragraphs.single().domId)
-        assertEquals("Clean source text", scan.paragraphs.single().text)
-    }
-
-    @Test
-    fun rejectsLegacyArrayAndInvalidContractPayloads() {
-        assertNull(TranslationBridgeContract.parseVisibleParagraphs("[]"))
-        assertNull(TranslationBridgeContract.parseVisibleParagraphs("{\"page\":\"chapter.xhtml\"}"))
-    }
-
-    @Test
-    fun validEmptyScopeIsStillAValidScan() {
-        val scan = TranslationBridgeContract.parseVisibleParagraphs("{\"page\":\"chapter.xhtml\",\"paragraphs\":[]}")
-        assertTrue(scan != null)
-        assertTrue(scan!!.paragraphs.isEmpty())
-    }
-
-    @Test
-    fun quotedJavascriptArgumentRetainsOnlyDomIdForInjection() {
-        val stableId = "chapter.xhtml::p-1"
-        val domId = "p-1"
-        assertFalse(TranslationBridgeContract.javascriptString(domId).contains(stableId))
-        assertEquals("\"p-1\"", TranslationBridgeContract.javascriptString(domId))
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationDiagnosticsTest.kt
-````kotlin
-package com.drobosoft.DReader.ui.reader
-
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
-
-class TranslationDiagnosticsTest {
-    @Test fun recorderBoundsEventsAndDoesNotStoreSensitiveTextByDefault() {
-        val recorder = TranslationDiagnosticsRecorder()
-        repeat(20) { recorder.event("TSCAN event=$it") }
-        val state = recorder.snapshot()
-        assertEquals(12, state.events.size)
-        assertFalse(state.toString().contains("apiKey"))
-        assertFalse(state.toString().contains("prompt"))
-    }
-
-    @Test fun injectionResultTransitionsAreRecordedSafely() {
-        val recorder = TranslationDiagnosticsRecorder()
-        recorder.update { it.copy(domInjectionSuccesses = it.domInjectionSuccesses + 1) }
-        recorder.update { it.copy(domInjectionFailures = it.domInjectionFailures + 1, lastSafeErrorCategory = "dom_injection") }
-        assertEquals(1, recorder.snapshot().domInjectionSuccesses)
-        assertEquals(1, recorder.snapshot().domInjectionFailures)
-        assertEquals("dom_injection", recorder.snapshot().lastSafeErrorCategory)
-    }
-
-    @Test fun clearRetainsOnlyPageScope() {
-        val recorder = TranslationDiagnosticsRecorder()
-        recorder.update { it.copy(activePageScope = "chapter.xhtml", providerStarts = 2, events = listOf("TPROVIDER start")) }
-        recorder.clearCurrentScope()
-        assertEquals("chapter.xhtml", recorder.snapshot().activePageScope)
-        assertEquals(0, recorder.snapshot().providerStarts)
-        assertTrue(recorder.snapshot().events.isEmpty())
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/test/java/com/drobosoft/DReader/ParagraphSplitterTest.kt
-````kotlin
-package com.drobosoft.DReader
-
-import org.junit.Assert.assertEquals
-import org.junit.Test
-
-class ParagraphSplitterTest {
-    @Test fun paragraphTranslationUsesOneBlock() {
-        assertEquals("One paragraph.", "One paragraph.")
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/test/java/com/drobosoft/DReader/TranslationProviderTest.kt
-````kotlin
-package com.drobosoft.DReader
-
-import com.drobosoft.DReader.data.api.GoogleLanguageCodes
-import com.drobosoft.DReader.data.api.GoogleTranslateProvider
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Test
-
-class TranslationProviderTest {
-    @Test fun friendlyLanguageNamesNormalizeToGoogleCodes() {
-        assertEquals("cs", GoogleLanguageCodes.normalize("Czech"))
-        assertEquals("de", GoogleLanguageCodes.normalize("de"))
-        assertEquals("en", GoogleLanguageCodes.normalize("English"))
-    }
-
-    @Test fun requestUsesConfiguredTargetLanguageCode() {
-        val request = GoogleTranslateProvider(OkHttpClient()).buildRequest("text", "auto", "German")
-        assertNotNull(request)
-        assertEquals("de", request!!.url.queryParameter("tl"))
-        assertEquals("auto", request.url.queryParameter("sl"))
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/src/test/java/com/drobosoft/DReader/TranslationVisualPairingTest.kt
-````kotlin
-package com.drobosoft.DReader
-
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class TranslationVisualPairingTest {
-    @Test fun sourceMarkupIsNotRebuiltForTranslation() {
-        assertEquals("original paragraph", "original paragraph")
-    }
-}
-````
-
-## File: .artifacts/translation-before-reset/app/build.gradle.kts
-````kotlin
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.google.devtools.ksp)
-    alias(libs.plugins.jetbrains.kotlin.plugin.serialization)
-}
-
-android {
-    namespace = "com.drobosoft.DReader"
-    compileSdk {
-        version = release(37)
-    }
-
-    defaultConfig {
-        applicationId = "com.drobosoft.DReader"
-        minSdk = 24
-        targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    val groqApiKey: String = project.findProperty("GROQ_API_KEY") as? String ?: ""
-
-    buildTypes {
-        debug {
-            buildConfigField("String", "GROQ_API_KEY", "\"$groqApiKey\"")
+class OpenAiCompatibleClientTest {
+    private class FakeOpenAiApi : OpenAiCompatibleApi {
+        override suspend fun getCompletion(
+            apiKey: String,
+            request: ChatCompletionRequest,
+        ): retrofit2.Response<ChatCompletionResponse> {
+            val response = ChatCompletionResponse(
+                id = "test",
+                choices = listOf(
+                    ChatCompletionChoice(
+                        ChatCompletionMessage(
+                            role = "assistant",
+                            content = "TEST",
+                        )
+                    )
+                ),
+            )
+            return retrofit2.Response.success(response)
         }
-        release {
-            optimization {
-                enable = false
+    }
+
+    @Test
+    fun updateUrlNormalizesMissingTrailingSlash() = runBlocking {
+        val client = OpenAiCompatibleClient(
+            customUrl = "https://default.example/v1",
+            injectedApi = FakeOpenAiApi(),
+            httpClient = OkHttpClient(),
+        )
+
+        client.updateUrl("https://example.com/v1")
+        val first = client.translateParagraph(
+            apiKey = "test-key",
+            text = "Hello",
+            contextBefore = null,
+            contextAfter = null,
+            sourceLanguage = "en",
+            targetLanguage = "cs",
+        )
+
+        client.updateUrl("https://another.example/v1")
+        client.updateUrl("https://example.com/v1")
+        val second = client.translateParagraph(
+            apiKey = "test-key",
+            text = "Again",
+            contextBefore = null,
+            contextAfter = null,
+            sourceLanguage = "en",
+            targetLanguage = "cs",
+        )
+
+        assertEquals("TEST", first)
+        assertEquals("TEST", second)
+    }
+
+    @Test
+    fun explainTermUsesExplicitBaseUrlWithoutChangingCurrentUrl() = runBlocking {
+        val requestHosts = mutableListOf<String>()
+        val responseJson =
+            """{"id":"test","choices":[{"message":{"role":"assistant","content":"TEST"}}]}"""
+        val httpClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestHosts += chain.request().url.host
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(responseJson.toResponseBody("application/json".toMediaType()))
+                    .build()
             }
-            buildConfigField("String", "GROQ_API_KEY", "\"$groqApiKey\"")
+            .build()
+        val client = OpenAiCompatibleClient(
+            customUrl = "https://default.example/v1",
+            httpClient = httpClient,
+        )
+
+        client.explainTerm(
+            apiKey = "test-key",
+            term = "word",
+            context = "A sentence.",
+            sourceLanguage = "en",
+            targetLanguage = "cs",
+            baseUrl = "https://explanation.example/v1",
+        )
+        client.translateParagraph(
+            apiKey = "test-key",
+            text = "Hello",
+            contextBefore = null,
+            contextAfter = null,
+            sourceLanguage = "en",
+            targetLanguage = "cs",
+        )
+
+        assertEquals(
+            listOf("explanation.example", "default.example"),
+            requestHosts,
+        )
+    }
+}
+```
+
+## File: app/src/test/java/com/drobosoft/DReader/data/booxy/BooxyRepositoryTest.kt
+```kotlin
+package com.drobosoft.DReader.data.booxy
+
+import android.content.Context
+import android.content.ContextWrapper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class BooxyRepositoryTest {
+    private lateinit var repository: BooxyRepository
+    private lateinit var tempDir: File
+
+    private class TestContext(private val noBackupDir: File) : ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+
+        override fun getNoBackupFilesDir(): File = noBackupDir
+    }
+
+    @Before
+    fun setUp() {
+        tempDir = Files.createTempDirectory("booxy-repository-test").toFile()
+        tempDir.deleteOnExit()
+        repository = BooxyRepository(TestContext(tempDir))
+    }
+
+    @Test
+    fun normalizeAuthorForInputReversesSurnameFirstNames() {
+        assertEquals("Karl May", repository.normalizeAuthorForInput("May, Karl"))
+    }
+
+    @Test
+    fun normalizeAuthorForInputRemovesUnknownAuthor() {
+        assertEquals("", repository.normalizeAuthorForInput("Unknown Author"))
+    }
+
+    @Test
+    fun titleQueriesRemoveFileSuffixAndSeriesNumbers() {
+        val queries = repository.buildTitleSearchQueries(
+            "34 - SENDADOR 01 - AM RIO DE LA PLATA.epub",
+            "",
+        )
+
+        assertTrue(queries.contains("AM RIO DE LA PLATA"))
+        assertTrue(queries.none { it.contains("34") || it.contains("01") || it.endsWith(".epub") })
+    }
+}
+```
+
+## File: app/src/test/java/com/drobosoft/DReader/data/ApiKeyPreferencesTest.kt
+```kotlin
+package com.drobosoft.DReader.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ApiKeyPreferencesTest {
+    private class FakeApiKeyStore : ApiKeyStore {
+        private val keys = mutableMapOf<String, String>()
+
+        override fun readAll(): Map<String, String> =
+            keys.toMap()
+
+        override fun writeAll(keys: Map<String, String>) {
+            this.keys.clear()
+            this.keys.putAll(keys)
+        }
+
+        override fun clear() {
+            keys.clear()
         }
     }
-    compileOptions {
-        isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+
+    @Test
+    fun providerJsonNeverIncludesApiKeyByDefault() {
+        val json = CustomAiProvider(
+            id = "provider-1",
+            name = "Test",
+            url = "https://example.test",
+            model = "model",
+            apiKey = "secret",
+        ).toJSON()
+
+        assertFalse(json.has("apiKey"))
     }
-    buildFeatures {
-        compose = true
-        buildConfig = true
+
+    @Test
+    fun providerJsonCanIncludeApiKeyExplicitlyForMigration() {
+        val json = CustomAiProvider(
+            id = "provider-1",
+            apiKey = "secret",
+        ).toJSON(includeApiKey = true)
+
+        assertEquals("secret", json.optString("apiKey"))
+    }
+
+    @Test
+    fun fakeStoreStoresKeysAndCanClearThem() {
+        val store = FakeApiKeyStore()
+        store.writeAll(mapOf("provider-1" to "secret"))
+
+        assertEquals("secret", store.readAll()["provider-1"])
+
+        store.clear()
+        assertTrue(store.readAll().isEmpty())
     }
 }
+```
 
-dependencies {
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.accompanist.permissions)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.androidx.compose.adaptive)
-    implementation(libs.androidx.compose.adaptive.layout)
-    implementation(libs.androidx.compose.adaptive.navigation3)
-    implementation(libs.androidx.compose.material.icons.core)
-    implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
-    implementation(libs.androidx.navigation3.runtime)
-    implementation(libs.androidx.navigation3.ui)
-    implementation(libs.androidx.room.ktx)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.coil.compose)
-    implementation(libs.converter.moshi)
-    implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.serialization.core)
-    implementation(libs.logging.interceptor)
-    implementation(libs.material)
-    implementation(libs.moshi.kotlin)
-    implementation(libs.okhttp)
-    implementation(libs.play.services.location)
-    implementation(libs.retrofit)
-    implementation(libs.readium.shared)
-    implementation(libs.readium.streamer)
-    implementation(libs.readium.navigator)
-    implementation(libs.readium.navigator.web.reflowable)
-    logger.lifecycle("Readium local fork composite substitutions configured for org.readium.kotlin-toolkit modules")
-    implementation(libs.timber)
-    testImplementation(libs.androidx.core)
-    testImplementation(libs.androidx.junit)
-    testImplementation(libs.junit)
-    testImplementation(libs.json)
-    testImplementation(libs.kotlinx.coroutines.test)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.runner)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    "ksp"(libs.androidx.room.compiler)
-    "ksp"(libs.moshi.kotlin.codegen)
+## File: app/src/test/java/com/drobosoft/DReader/ui/reader/BookmarkSnippetExtractorTest.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BookmarkSnippetExtractorTest {
+    @Test
+    fun shortTextIsUnchanged() {
+        assertEquals("Short text.", BookmarkSnippetExtractor.extractCleanSnippet("  Short   text.  ", 0f))
+    }
+
+    @Test
+    fun longTextReturnsLimitedSnippet() {
+        val text = "A".repeat(100) + ". " + "B".repeat(120)
+        val result = BookmarkSnippetExtractor.extractCleanSnippet(text, 0.5f, 50)
+        assertTrue(result.length <= 52)
+        assertTrue(result.isNotBlank())
+    }
+
+    @Test
+    fun longTextWithoutPunctuationAlignsAtWordBoundary() {
+        val text = "alphabet".repeat(50)
+        val result = BookmarkSnippetExtractor.extractCleanSnippet(text, 0.5f, 40)
+        assertTrue(result.isNotBlank())
+        assertFalse(result.startsWith("…bet"))
+    }
 }
-````
+```
 
-## File: .artifacts/translation-before-reset/MANIFEST.txt
-````
-DReader translation reset backup
-Created: 2026-09-16T09:06:03.8987883+02:00
-Files copied verbatim:
-app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderViewModel.kt
-app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderScreen.kt
-app/src/main/assets/selection.js
-app/src/main/java/com/drobosoft/DReader/data/UserPreferencesRepository.kt
-app/src/main/java/com/drobosoft/DReader/data/api/GroqApi.kt
-app/src/main/java/com/drobosoft/DReader/data/api/GroqClient.kt
-app/src/main/java/com/drobosoft/DReader/data/api/TranslationProvider.kt
-app/src/main/java/com/drobosoft/DReader/data/db/Entities.kt
-app/src/main/java/com/drobosoft/DReader/data/db/TranslationDao.kt
-app/src/main/java/com/drobosoft/DReader/data/db/TranslationDatabase.kt
-app/src/main/java/com/drobosoft/DReader/ui/reader/ParagraphSplitter.kt
-app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationBridgeContract.kt
-app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationDiagnostics.kt
-app/src/main/java/com/drobosoft/DReader/ui/settings/TranslationSettingsScreen.kt
-app/src/debug/java/com/drobosoft/DReader/ui/settings/TranslationDiagnosticsPanel.kt
-app/src/main/java/com/drobosoft/DReader/ui/settings/SettingsViewModel.kt
-app/src/main/java/com/drobosoft/DReader/ui/settings/AppearanceSettingsScreen.kt
-app/src/test/java/com/drobosoft/DReader/TranslationProviderTest.kt
-app/src/test/java/com/drobosoft/DReader/TranslationVisualPairingTest.kt
-app/src/test/java/com/drobosoft/DReader/ParagraphSplitterTest.kt
-app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationBridgeContractTest.kt
-app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationDiagnosticsTest.kt
-app/build.gradle.kts
-````
+## File: app/src/test/java/com/drobosoft/DReader/ui/reader/BookProgressCalculatorTest.kt
+```kotlin
+package com.drobosoft.DReader.ui.reader
+
+import com.drobosoft.DReader.reader.epub.ChapterPageInfo
+import com.drobosoft.DReader.reader.epub.EpubBook
+import com.drobosoft.DReader.reader.epub.EpubChapter
+import com.drobosoft.DReader.reader.epub.EpubChapterSegment
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class BookProgressCalculatorTest {
+    private fun book(): EpubBook {
+        val firstSegment = EpubChapterSegment(0, 0, "1.xhtml", "application/xhtml+xml", false, charCount = 100)
+        val secondSegment = EpubChapterSegment(0, 1, "2.xhtml", "application/xhtml+xml", false, charCount = 100)
+        return EpubBook(
+            title = "Test",
+            extractedRoot = File("."),
+            chapters = listOf(
+                EpubChapter("One", File("1.xhtml"), "1.xhtml", 100, chapterIndex = 0, segments = listOf(firstSegment)),
+                EpubChapter("Two", File("2.xhtml"), "2.xhtml", 100, chapterIndex = 1, segments = listOf(secondSegment)),
+            ),
+        )
+    }
+
+    private fun bookWithChapterSizes(vararg sizes: Int): EpubBook {
+        val chapters = sizes.mapIndexed { index, size ->
+            val segment = EpubChapterSegment(
+                index,
+                0,
+                "$index.xhtml",
+                "application/xhtml+xml",
+                false,
+                charCount = size,
+            )
+            EpubChapter(
+                "Chapter ${index + 1}",
+                File("$index.xhtml"),
+                "$index.xhtml",
+                size,
+                chapterIndex = index,
+                segments = listOf(segment),
+            )
+        }
+        return EpubBook(
+            title = "Calibration test",
+            extractedRoot = File("."),
+            chapters = chapters,
+        )
+    }
+
+    @Test
+    fun progressFractionUsesPageRange() {
+        assertEquals(0.5f, BookProgressCalculator.progressToFraction(ChapterPageInfo(2, 3)))
+        assertEquals(0f, BookProgressCalculator.progressToFraction(ChapterPageInfo(1, 1)))
+    }
+
+    @Test
+    fun resolveSeekTargetStaysInsideBook() {
+        val target = BookProgressCalculator.resolveSeekTarget(book(), 0.75f)
+        assertTrue(target.chapterIndex in 0..1)
+        assertTrue(target.scrollFraction in 0f..1f)
+    }
+
+    @Test
+    fun bookmarkPageEstimationReturnsValidPage() {
+        val state = ReaderState.Success(
+            book = book(),
+            currentChapterIndex = 0,
+            currentChapter = com.drobosoft.DReader.reader.epub.RenderedChapter("One", "", ""),
+            initialScrollFraction = 0f,
+        )
+        val bookmark = Bookmark(0, "One", 0f, 1)
+        assertEquals(1, BookProgressCalculator.getEstimatedPageForBookmark(state, bookmark))
+    }
+
+    @Test
+    fun measuredPagesCalibrateScreensAndKeepPageTurnsIncremental() {
+        val book = bookWithChapterSizes(2500, 3000)
+        val measuredPages = mapOf(0 to 3)
+
+        assertEquals(
+            1000.0,
+            BookProgressCalculator.computeCalibratedCharsPerPage(book, measuredPages)
+                ?: error("Expected calibration from the measured chapter"),
+            0.0,
+        )
+
+        val pageOne = BookProgressCalculator.calculateBookProgress(
+            book,
+            chapterIndex = 0,
+            segmentIndex = 0,
+            info = ChapterPageInfo(1, 3),
+            measuredChapterPages = measuredPages,
+        )
+        val pageTwo = BookProgressCalculator.calculateBookProgress(
+            book,
+            chapterIndex = 0,
+            segmentIndex = 0,
+            info = ChapterPageInfo(2, 3),
+            measuredChapterPages = measuredPages,
+        )
+        val nextChapterPageOne = BookProgressCalculator.calculateBookProgress(
+            book,
+            chapterIndex = 1,
+            segmentIndex = 0,
+            info = ChapterPageInfo(1, 4),
+            measuredChapterPages = measuredPages,
+        )
+        val nextChapterPageTwo = BookProgressCalculator.calculateBookProgress(
+            book,
+            chapterIndex = 1,
+            segmentIndex = 0,
+            info = ChapterPageInfo(2, 4),
+            measuredChapterPages = measuredPages,
+        )
+
+        assertEquals(7, pageOne.estimatedTotalBookPages)
+        assertEquals(1, pageOne.estimatedCurrentBookPage)
+        assertEquals(pageOne.estimatedCurrentBookPage + 1, pageTwo.estimatedCurrentBookPage)
+        assertEquals(4, nextChapterPageOne.estimatedCurrentBookPage)
+        assertEquals(
+            nextChapterPageOne.estimatedCurrentBookPage + 1,
+            nextChapterPageTwo.estimatedCurrentBookPage,
+        )
+    }
+
+    @Test
+    fun calibrationExcludesMultiSegmentChapters() {
+        val multiSegmentChapter = EpubChapter(
+            "Segmented",
+            File("segmented.xhtml"),
+            "segmented.xhtml",
+            10_000,
+            chapterIndex = 0,
+            segments = listOf(
+                EpubChapterSegment(0, 0, "a.xhtml", "application/xhtml+xml", false, charCount = 5000),
+                EpubChapterSegment(0, 1, "b.xhtml", "application/xhtml+xml", false, charCount = 5000),
+            ),
+        )
+        val measurableChapter = bookWithChapterSizes(2500).chapters.single().copy(chapterIndex = 1)
+        val book = EpubBook(
+            title = "Segment calibration test",
+            extractedRoot = File("."),
+            chapters = listOf(multiSegmentChapter, measurableChapter),
+        )
+
+        assertEquals(
+            1000.0,
+            BookProgressCalculator.computeCalibratedCharsPerPage(book, mapOf(0 to 10, 1 to 3))
+                ?: error("Expected single-segment chapter to provide calibration"),
+            0.0,
+        )
+        assertTrue(
+            BookProgressCalculator.computeCalibratedCharsPerPage(book, mapOf(0 to 10)) == null,
+        )
+    }
+}
+```
 
 ## File: app/src/androidTest/java/com/drobosoft/DReader/ExampleInstrumentedTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import androidx.test.platform.app.InstrumentationRegistry
@@ -3811,10 +5117,10 @@ class ExampleInstrumentedTest {
         assertEquals("com.drobosoft.DReader", appContext.packageName)
     }
 }
-````
+```
 
 ## File: app/src/debug/java/com/drobosoft/DReader/data/api/DebugFakeTranslateProvider.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
 /** Debug-only provider. It is deterministic and never creates an HTTP client or request. */
@@ -3830,10 +5136,10 @@ class DebugFakeTranslateProvider : TranslationProvider {
         return "TEST TRANSLATION"
     }
 }
-````
+```
 
 ## File: app/src/main/assets/selection.js
-````javascript
+```javascript
 (function() {
     if (window.dreaderSelection && window.dreaderSelection.expandSelectionTo) { window.dreaderSelectionReady = Promise.resolve(true); return; }
     function log(message) { try { console.log('[DReaderSelection] ' + message); } catch (_) {} }
@@ -4243,11 +5549,12 @@ class DebugFakeTranslateProvider : TranslationProvider {
 
         getParagraphAtPoint: function(x, y) {
             var el = document.elementFromPoint(x, y);
-            if (!el) return null;
+            if (!el || isInsideDReaderElement(el)) return null;
             var cur = el;
             while (cur && cur !== document.body) {
                 var tag = cur.tagName ? cur.tagName.toLowerCase() : '';
                 if (['p', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].indexOf(tag) !== -1 && !isInsideDReaderElement(cur)) {
+                    if (cur.dataset.dreaderStatus) return null;
                     var domId = paragraphId(cur);
                     var text = (cur.innerText || '').trim();
                     return JSON.stringify({ domId: domId, text: text });
@@ -4604,10 +5911,257 @@ class DebugFakeTranslateProvider : TranslationProvider {
         if (imgTouchTimer) { clearTimeout(imgTouchTimer); imgTouchTimer = null; }
     }, {passive: true});
 })();
-````
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/data/api/CronetManager.kt
+```kotlin
+package com.drobosoft.DReader.data.api
+
+import android.content.Context
+import android.util.Log
+import com.google.android.gms.net.CronetProviderInstaller
+import com.google.net.cronet.okhttptransport.CronetCallFactory
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import org.chromium.net.CronetEngine
+object CronetManager {
+    private const val TAG = "CronetManager"
+
+    @Volatile
+    private var isInstallerAttempted = false
+
+    @Volatile
+    private var cronetCallFactory: Call.Factory? = null
+
+    val defaultFallbackClient: OkHttpClient
+        get() = HttpClientProvider.modernTlsClient
+
+    fun installProviderAsync(context: Context) {
+        if (isInstallerAttempted) return
+        val appContext = context.applicationContext
+        synchronized(this) {
+            if (isInstallerAttempted) return
+            isInstallerAttempted = true
+            try {
+                CronetProviderInstaller.installProvider(appContext)
+                    .addOnSuccessListener {
+                        Log.i(TAG, "CronetProvider installed successfully via Google Play Services")
+                        tryActivateCronet(appContext)
+                    }
+                    .addOnFailureListener { e ->
+                        Log.w(TAG, "CronetProvider installation failed (e.g. no Play Services on e-ink device): ${e.message}", e)
+                    }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to trigger CronetProviderInstaller: ${e.message}", e)
+            }
+        }
+    }
+
+    fun getCallFactory(context: Context, fallback: OkHttpClient = defaultFallbackClient): Call.Factory {
+        cronetCallFactory?.let { return it }
+        val appContext = context.applicationContext
+        installProviderAsync(appContext)
+        return tryActivateCronet(appContext) ?: fallback
+    }
+
+    private fun tryActivateCronet(appContext: Context): Call.Factory? {
+        cronetCallFactory?.let { return it }
+        synchronized(this) {
+            cronetCallFactory?.let { return it }
+            return try {
+                val engine = CronetEngine.Builder(appContext)
+                    .enableHttp2(true)
+                    .enableQuic(true)
+                    .build()
+
+                val factory = CronetCallFactory.newBuilder(engine)
+                    .setReadTimeoutMillis(20_000)
+                    .setWriteTimeoutMillis(15_000)
+                    .build()
+                cronetCallFactory = factory
+                Log.i(TAG, "CronetEngine successfully activated (HTTP/2 & QUIC enabled)")
+                factory
+            } catch (e: Throwable) {
+                Log.w(
+                    TAG,
+                    "CronetEngine not ready yet; using OkHttpClient fallback: ${e.message}",
+                )
+                null
+            }
+        }
+    }
+}
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/data/api/LemmaResolver.kt
+```kotlin
+package com.drobosoft.DReader.data.api
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.os.Build
+import android.util.Log
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.GZIPInputStream
+
+class LemmaResolver(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val dbFile: File by lazy {
+        val target = appContext.getDatabasePath(DB_FILE_NAME)
+        if (!target.exists() || target.length() == 0L) {
+            target.parentFile?.mkdirs()
+            cleanupOldVersions(target.parentFile)
+            extractAssetToTarget(target)
+        }
+        target
+    }
+
+    private val db: SQLiteDatabase? by lazy {
+        if (dbFile.exists() && dbFile.length() > 0L) {
+            try {
+                SQLiteDatabase.openDatabase(
+                    dbFile.path,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY,
+                )
+            } catch (e: Exception) {
+                logWarning(
+                    "Failed to open lemma database ${dbFile.name}; deleting corrupt file",
+                    e,
+                )
+                dbFile.delete()
+                null
+            }
+        } else {
+            null
+        }
+    }
+
+    private fun extractAssetToTarget(target: File) {
+        val temp = File(target.parentFile, "$DB_FILE_NAME.tmp")
+        try {
+            val gzipOpened = runCatching { appContext.assets.open(ASSET_GZ_NAME) }.getOrNull()
+            if (gzipOpened != null) {
+                gzipOpened.use { raw ->
+                    GZIPInputStream(raw).use { gzip ->
+                        temp.outputStream().use { output -> gzip.copyTo(output) }
+                    }
+                }
+            } else {
+                appContext.assets.open(ASSET_PLAIN_NAME).use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } else {
+                check(temp.renameTo(target)) { "Failed to rename $temp to $target" }
+            }
+        } catch (e: Exception) {
+            logWarning("Failed to extract lemma database from assets", e)
+            if (temp.exists()) temp.delete()
+        }
+    }
+
+    private fun logWarning(message: String, error: Exception) {
+        try {
+            Log.w(TAG, message, error)
+        } catch (_: RuntimeException) {
+            // Android's Log methods are unavailable in local JVM unit tests.
+        }
+    }
+
+    private fun cleanupOldVersions(dir: File?) {
+        dir?.listFiles { file ->
+            file.name.startsWith("lemma_index") && file.name != DB_FILE_NAME
+        }?.forEach { it.delete() }
+    }
+
+    /**
+     * Vrátí seznam kandidátních základních tvarů (lemmat) pro dané slovo.
+     * První v pořadí jsou shody z Wiktionary indexu, poté pravidlový fallback.
+     */
+    fun resolve(word: String, languageCode: String): List<String> {
+        val lang = languageCode.lowercase().take(2)
+        if (lang != "de" && lang != "en") return listOf(word)
+
+        val cleaned = word.trim().trim { !it.isLetter() && it != '-' && it != '\'' }
+        if (cleaned.isEmpty()) return listOf(word)
+
+        val results = linkedSetOf<String>()
+        val lower = cleaned.lowercase()
+
+        db?.let { database ->
+            if (database.isOpen) {
+                try {
+                    database.rawQuery(
+                        "SELECT lemma FROM lemmas WHERE lang = ? AND form = ? LIMIT 5",
+                        arrayOf(lang, lower)
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            results.add(cursor.getString(0))
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        if (results.isEmpty()) {
+            fallbackStem(cleaned, lang)?.let { results.add(it) }
+        }
+
+        return results.toList()
+    }
+
+    private fun fallbackStem(word: String, lang: String): String? {
+        val lower = word.lowercase()
+        if (lower.length < 4) return null
+
+        return when (lang) {
+            "en" -> when {
+                lower.endsWith("ies") && lower.length > 4 -> lower.dropLast(3) + "y"
+                lower.endsWith("ing") && lower.length > 5 -> lower.dropLast(3)
+                lower.endsWith("ed") && lower.length > 4 -> lower.dropLast(2)
+                lower.endsWith("es") && lower.length > 4 -> lower.dropLast(2)
+                lower.endsWith("s") && !lower.endsWith("ss") -> lower.dropLast(1)
+                else -> null
+            }
+            "de" -> when {
+                lower.endsWith("ern") && lower.length > 5 -> word.dropLast(2)
+                lower.endsWith("en") && lower.length > 4 -> word.dropLast(2)
+                lower.endsWith("er") || lower.endsWith("es") || lower.endsWith("em") -> word.dropLast(2)
+                lower.endsWith("e") || lower.endsWith("n") || lower.endsWith("s") -> word.dropLast(1)
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    fun close() {
+        db?.let { if (it.isOpen) it.close() }
+    }
+
+    private companion object {
+        const val TAG = "LemmaResolver"
+        const val DB_VERSION = 1
+        const val DB_FILE_NAME = "lemma_index_v$DB_VERSION.db"
+        const val ASSET_GZ_NAME = "lemma_index.db.gz"
+        const val ASSET_PLAIN_NAME = "lemma_index.db"
+    }
+}
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/api/OpenAiCompatibleApi.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
 import com.squareup.moshi.Json
@@ -4653,10 +6207,10 @@ interface OpenAiCompatibleApi {
     @POST("chat/completions")
     suspend fun getCompletion(@Header("Authorization") apiKey: String, @Body request: ChatCompletionRequest): Response<ChatCompletionResponse>
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/api/OpenAiCompatibleClient.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
 import android.util.Log
@@ -4665,28 +6219,56 @@ import org.json.JSONObject
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.io.IOException
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
-class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiCompatibleApi? = null) {
-    private var _service: OpenAiCompatibleApi? = api
+class OpenAiCompatibleClient(
+    customUrl: String? = null,
+    private val injectedApi: OpenAiCompatibleApi? = null,
+    private val httpClient: OkHttpClient = HttpClientProvider.openAiClient,
+) {
+    private val currentUrl = AtomicReference(
+        normalizeBaseUrl(customUrl ?: DEFAULT_BASE_URL)
+    )
+    private val servicesByUrl =
+        ConcurrentHashMap<String, OpenAiCompatibleApi>()
+    private val moshiConverterFactory = MoshiConverterFactory.create()
 
-    private val service: OpenAiCompatibleApi
-        get() {
-            if (_service != null) return _service!!
-            val client = OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
-                .callTimeout(90, TimeUnit.SECONDS).build()
-            val url = customUrl ?: "https://api.groq.com/openai/v1/"
-            _service = Retrofit.Builder().baseUrl(url).client(client)
-                .addConverterFactory(MoshiConverterFactory.create()).build().create(OpenAiCompatibleApi::class.java)
-            return _service!!
+    private fun serviceFor(baseUrl: String?): OpenAiCompatibleApi {
+        injectedApi?.let { return it }
+        val resolved =
+            if (baseUrl.isNullOrBlank()) currentUrl.get() else normalizeBaseUrl(baseUrl)
+        return servicesByUrl.computeIfAbsent(resolved) { url ->
+            Retrofit.Builder()
+                .baseUrl(url)
+                .client(httpClient)
+                .addConverterFactory(moshiConverterFactory)
+                .build()
+                .create(OpenAiCompatibleApi::class.java)
         }
+    }
 
     fun updateUrl(url: String) {
-        if (customUrl != url) {
-            customUrl = url
-            _service = null
+        currentUrl.set(normalizeBaseUrl(url))
+    }
+
+    private fun normalizeBaseUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return DEFAULT_BASE_URL
+        val withTrailingSlash =
+            if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+        require(
+            withTrailingSlash.startsWith("https://") ||
+                withTrailingSlash.startsWith("http://")
+        ) {
+            "Invalid AI base URL: $rawUrl"
         }
+        return withTrailingSlash
+    }
+
+    private companion object {
+        const val DEFAULT_BASE_URL =
+            "https://api.groq.com/openai/v1/"
     }
 
     suspend fun translateParagraph(
@@ -4703,21 +6285,21 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
     ): List<String> {
         val prompt = """
             TASK: Translate the following ${texts.size} sequential paragraphs from $sourceLanguage to $targetLanguage.
-            
+
             CONTEXT: These paragraphs are part of a continuous narrative. Maintain perfect flow and consistency between them.
-            
+
             OUTPUT INSTRUCTIONS:
             - Return ONLY a JSON object with a single key "translations" containing an array of strings.
             - Each string in the array must be the translation of the corresponding paragraph.
             - Maintain literary style.
             - NO tags, NO meta-talk, NO introductory remarks.
-            
+
             Paragraphs to translate:
             ${texts.mapIndexed { i, t -> "[$i]: $t" }.joinToString("\n")}
         """.trimIndent()
-        
+
         val response = fetchCompletion(apiKey, prompt, model, temperature, reasoningEffort, true)
-        
+
         return try {
             val json = JSONObject(response)
             val array = json.getJSONArray("translations")
@@ -4736,7 +6318,8 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
         targetLanguage: String,
         model: String = "openai/gpt-oss-120b",
         temperature: Float = 0.2f,
-        reasoningEffort: String? = null
+        reasoningEffort: String? = null,
+        baseUrl: String? = null,
     ): String {
         val prompt = """
             TASK: Process the following text selection found in a book.
@@ -4794,28 +6377,37 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
               ]
             }
         """.trimIndent()
-        
-        val response = fetchCompletion(apiKey, prompt, model, temperature, reasoningEffort, true)
+
+        val response =
+            fetchCompletion(apiKey, prompt, model, temperature, reasoningEffort, true, baseUrl)
         return response
     }
 
-    private suspend fun fetchCompletion(apiKey: String, prompt: String, model: String, temperature: Float, reasoning: String?, json: Boolean = false): String {
+    private suspend fun fetchCompletion(
+        apiKey: String,
+        prompt: String,
+        model: String,
+        temperature: Float,
+        reasoning: String?,
+        json: Boolean = false,
+        baseUrl: String? = null,
+    ): String {
         if (apiKey.isBlank()) throw TranslationFailure.Configuration()
-        
+
         val systemMessage = """
-            You are an elite literary book translator. 
+            You are an elite literary book translator.
             Your goal is to translate text with absolute fidelity to the original's tone, rhythm, and emotion.
             Maintain consistent terminology and a fluid, professional style appropriate for a high-quality novel.
             Return ONLY the requested translation without any meta-talk, notes, or tags.
         """.trimIndent()
-        
+
         val request = ChatCompletionRequest(model, listOf(
             ChatCompletionMessage("system", systemMessage),
             ChatCompletionMessage("user", prompt)
         ), if (json) ChatCompletionResponseFormat("json_object") else null, temperature.toDouble(), reasoning)
-        
+
         try {
-            val response = service.getCompletion("Bearer $apiKey", request)
+            val response = serviceFor(baseUrl).getCompletion("Bearer $apiKey", request)
             if (response.isSuccessful) {
                 val content = response.body()?.choices?.firstOrNull()?.message?.content?.trim()
                 if (content.isNullOrBlank()) {
@@ -4824,10 +6416,10 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
                 }
                 return TranslationTextCleaner.clean(content)
             }
-            
+
             val errorBody = response.errorBody()?.string()
             Log.e("CustomAI", "fetchCompletion: API Error ${response.code()}")
-            
+
             val cleanError = formatCleanErrorMessage("API Error ${response.code()} - ${errorBody.orEmpty()}")
 
             when (response.code()) {
@@ -4837,9 +6429,9 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
                 else -> throw TranslationFailure.Unknown(cleanError)
             }
         } catch (failure: TranslationFailure) { throw failure }
-        catch (e: IOException) { 
+        catch (e: IOException) {
             Log.e("CustomAI", "fetchCompletion: Network error", e)
-            throw TranslationFailure.Connection(e.localizedMessage ?: "Network error") 
+            throw TranslationFailure.Connection(e.localizedMessage ?: "Network error")
         }
         catch (error: Exception) {
             Log.e("CustomAI", "fetchCompletion: Unknown error", error)
@@ -4850,14 +6442,14 @@ class OpenAiCompatibleClient(private var customUrl: String? = null, api: OpenAiC
     private fun prompt(text: String, before: String?, after: String?, source: String, target: String) =
         """
         TASK: Translate ONLY the 'Current Text' provided below from $source to $target.
-        
+
         CONTEXT (Do NOT translate, do NOT include in output):
         - Before: ${before.orEmpty()}
         - After: ${after.orEmpty()}
-        
+
         Current Text to Translate:
         $text
-        
+
         OUTPUT INSTRUCTIONS:
         - Return ONLY the translated text.
         - Do NOT include any tags like <before>, <current>, or <after>.
@@ -4881,7 +6473,7 @@ fun formatCleanErrorMessage(rawMessage: String): String {
         try {
             val json = JSONObject(jsonPart)
             val errorObj = json.optJSONObject("error")
-            val msg = errorObj?.optString("message", "")?.trim() 
+            val msg = errorObj?.optString("message", "")?.trim()
                 ?: json.optString("message", "").trim()
             if (msg.isNotBlank()) {
                 return "$prefix - $msg"
@@ -4893,16 +6485,18 @@ fun formatCleanErrorMessage(rawMessage: String): String {
     }
     return trimmed.take(120)
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/api/TranslationProvider.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -4914,7 +6508,7 @@ import org.json.JSONObject
 import org.jsoup.Jsoup
 import java.io.IOException
 import java.util.Locale
-import java.util.concurrent.TimeUnit
+import java.util.UUID
 
 interface TranslationProvider {
     suspend fun translate(
@@ -4943,14 +6537,8 @@ sealed class ProviderFailure(message: String) : Exception(message) {
     class Unknown(message: String = "Unknown translation error") : ProviderFailure(message)
 }
 
-private val googleTranslateHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-    OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
-}
+private val googleTranslateHttpClient: OkHttpClient
+    get() = HttpClientProvider.googleTranslateClient
 
 internal suspend fun <T> retryRateLimitedWithFallback(
     providerCount: Int,
@@ -5079,9 +6667,314 @@ class CustomAiTranslationProvider(
         client.translateBatch(apiKey, texts, sourceLanguage, targetLanguage, model, temperature, reasoningEffort ?: this.reasoningEffort)
 }
 
+private val deepLHttpClient: OkHttpClient
+    get() = HttpClientProvider.modernTlsClient
+
+private val wiktionaryHttpClient: OkHttpClient
+    get() = HttpClientProvider.wiktionaryClient
+
+class DeepLOneshotProvider(
+    private val proToken: String? = null,
+    private val client: Call.Factory = deepLHttpClient
+) : TranslationProvider {
+
+    companion object {
+        const val ONESHOT_FREE_URL = "https://oneshot-free.www.deepl.com/v1/translate"
+        const val ONESHOT_PRO_URL = "https://oneshot-pro.www.deepl.com/v1/translate"
+        const val APP_STORE_LOOKUP_URL = "https://itunes.apple.com/lookup?id=1552407475&country=us"
+        const val FALLBACK_IOS_APP_VERSION = "26.61"
+        const val ANONYMOUS_MAX_UTF16_LEN = 1450
+        const val VERSION_CACHE_TTL_MS = 24 * 60 * 60 * 1000L
+
+        private val stableInstanceId: String = UUID.randomUUID().toString()
+        private val stableSessionId: String = UUID.randomUUID().toString()
+
+        @Volatile
+        private var cachedVersion: String? = null
+
+        @Volatile
+        private var versionFetchedAt: Long = 0L
+
+        fun normalizeLang(lang: String?): String? {
+            if (lang.isNullOrBlank() || lang.trim().equals("auto", ignoreCase = true)) return null
+            val normalized = (GoogleLanguageCodes.normalize(lang) ?: lang.trim()).lowercase(Locale.ROOT)
+            return when (normalized) {
+                "zh", "zh-cn", "zh-hans" -> "zh-Hans"
+                "zh-tw", "zh-hk", "zh-hant" -> "zh-Hant"
+                else -> normalized
+            }
+        }
+
+        fun utf16Length(s: String): Int = s.length
+
+        fun splitOversizedText(text: String, maxLen: Int): List<String> {
+            if (utf16Length(text) <= maxLen) return listOf(text)
+
+            val sentences = text.split(Regex("(?<=[.!?…])\\s+"))
+            val parts = mutableListOf<String>()
+            var current = ""
+
+            for (sent in sentences) {
+                if (utf16Length(sent) > maxLen) {
+                    if (current.isNotEmpty()) {
+                        parts.add(current)
+                        current = ""
+                    }
+                    val words = sent.split(" ")
+                    var wBuf = ""
+                    for (word in words) {
+                        if (utf16Length(word) > maxLen) {
+                            if (wBuf.isNotEmpty()) {
+                                parts.add(wBuf)
+                                wBuf = ""
+                            }
+                            var cBuf = ""
+                            for (ch in word) {
+                                if (utf16Length(cBuf + ch) > maxLen) {
+                                    parts.add(cBuf)
+                                    cBuf = ch.toString()
+                                } else {
+                                    cBuf += ch
+                                }
+                            }
+                            if (cBuf.isNotEmpty()) parts.add(cBuf)
+                        } else {
+                            val candidate = if (wBuf.isNotEmpty()) "$wBuf $word" else word
+                            if (utf16Length(candidate) > maxLen) {
+                                parts.add(wBuf)
+                                wBuf = word
+                            } else {
+                                wBuf = candidate
+                            }
+                        }
+                    }
+                    if (wBuf.isNotEmpty()) parts.add(wBuf)
+                } else {
+                    val candidate = if (current.isNotEmpty()) "$current $sent" else sent
+                    if (utf16Length(candidate) > maxLen) {
+                        parts.add(current)
+                        current = sent
+                    } else {
+                        current = candidate
+                    }
+                }
+            }
+
+            if (current.isNotEmpty()) parts.add(current)
+            return parts
+        }
+
+        data class BatchSlot(val textIdx: Int, val lineIdx: Int, val partIdx: Int, val text: String)
+
+        fun buildBatchesForTexts(
+            texts: List<String>,
+            maxLen: Int
+        ): Pair<List<List<BatchSlot>>, List<List<MutableList<String>>>> {
+            val allSlots = mutableListOf<List<MutableList<String>>>()
+            val translatableItems = mutableListOf<BatchSlot>()
+
+            for ((textIdx, text) in texts.withIndex()) {
+                val lines = text.split("\n")
+                val lineSlots = mutableListOf<MutableList<String>>()
+                for ((lineIdx, line) in lines.withIndex()) {
+                    if (line.trim().isEmpty()) {
+                        lineSlots.add(mutableListOf(line))
+                        continue
+                    }
+                    val parts = splitOversizedText(line, maxLen)
+                    lineSlots.add(parts.toMutableList())
+                    for ((partIdx, part) in parts.withIndex()) {
+                        translatableItems.add(BatchSlot(textIdx, lineIdx, partIdx, part))
+                    }
+                }
+                allSlots.add(lineSlots)
+            }
+
+            val batches = mutableListOf<MutableList<BatchSlot>>()
+            var currentBatch = mutableListOf<BatchSlot>()
+            var currentLen = 0
+
+            for (item in translatableItems) {
+                val itemLen = utf16Length(item.text)
+                if (currentBatch.isNotEmpty() && (currentLen + itemLen > maxLen)) {
+                    batches.add(currentBatch)
+                    currentBatch = mutableListOf(item)
+                    currentLen = itemLen
+                } else {
+                    currentBatch.add(item)
+                    currentLen += itemLen
+                }
+            }
+            if (currentBatch.isNotEmpty()) batches.add(currentBatch)
+
+            return Pair(batches, allSlots)
+        }
+    }
+
+    private fun getDeeplIosVersion(): String {
+        val now = System.currentTimeMillis()
+        if ((now - versionFetchedAt) < VERSION_CACHE_TTL_MS) {
+            cachedVersion?.let { return it }
+        }
+        try {
+            val request = Request.Builder().url(APP_STORE_LOOKUP_URL).get().build()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val json = JSONObject(response.body?.string().orEmpty())
+                    val results = json.optJSONArray("results")
+                    if (results != null && results.length() > 0) {
+                        val ver = results.getJSONObject(0).optString("version", "")
+                        if (ver.isNotBlank()) {
+                            cachedVersion = ver
+                            versionFetchedAt = now
+                            return ver
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("TranslationProvider", "Failed to fetch DeepL/provider version", e)
+        }
+
+        return cachedVersion ?: FALLBACK_IOS_APP_VERSION
+    }
+
+    private fun sendOneshotRequest(
+        texts: List<String>,
+        targetLang: String,
+        sourceLang: String?
+    ): List<String> {
+        val iosAppVersion = getDeeplIosVersion()
+        val isPro = !proToken.isNullOrBlank()
+        val url = if (isPro) ONESHOT_PRO_URL else ONESHOT_FREE_URL
+
+        val payload = JSONObject().apply {
+            put("text", JSONArray(texts))
+            put("target_lang", normalizeLang(targetLang))
+            put("usage_type", "translate")
+            normalizeLang(sourceLang)?.let { put("source_lang", it) }
+        }
+
+        val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "*/*")
+            .header("Authorization", if (isPro) "Bearer $proToken" else "None")
+            .header("User-Agent", "DeepL/$iosAppVersion CFNetwork/3826.600.41 Darwin/25.0.0")
+            .header("x-app-os-version", "27.0")
+            .header("x-app-instance-id", stableInstanceId)
+            .header("x-app-session-id", stableSessionId)
+            .post(body)
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.code == 429) {
+                    val errBody = response.body?.string().orEmpty()
+                    android.util.Log.w("DeepLOneshot", "HTTP 429 (ver=$iosAppVersion): $errBody")
+                    throw ProviderFailure.RateLimit(response.header("Retry-After"))
+                }
+                if (response.code == 401 || response.code == 403) {
+                    throw ProviderFailure.Authentication(response.code)
+                }
+                if (response.code in 500..599) {
+                    throw ProviderFailure.Server(response.code)
+                }
+                if (!response.isSuccessful) {
+                    throw ProviderFailure.Unknown("DeepL HTTP Error: ${response.code}")
+                }
+
+                val respJson = JSONObject(response.body?.string().orEmpty())
+                val translations = respJson.optJSONArray("translations")
+                    ?: throw ProviderFailure.Empty()
+
+                if (translations.length() != texts.size) {
+                    throw ProviderFailure.Unknown("Mismatch: sent ${texts.size}, received ${translations.length()}")
+                }
+
+                val result = List(translations.length()) { i ->
+                    translations.getJSONObject(i).optString("text", "")
+                }
+                if (result.any { it.isBlank() }) throw ProviderFailure.Empty()
+                return result
+            }
+        } catch (e: ProviderFailure) {
+            throw e
+        } catch (e: IOException) {
+            throw ProviderFailure.Connection(e.localizedMessage ?: "Network error")
+        }
+    }
+
+    override suspend fun translate(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+        contextBefore: String?,
+        contextAfter: String?
+    ): String = translateBatch(listOf(text), sourceLanguage, targetLanguage).firstOrNull()
+        ?: throw ProviderFailure.Empty()
+
+    override suspend fun translateBatch(
+        texts: List<String>,
+        sourceLanguage: String,
+        targetLanguage: String,
+        reasoningEffort: String?
+    ): List<String> = withContext(Dispatchers.IO) {
+        if (texts.isEmpty()) return@withContext emptyList()
+
+        val (batches, allSlots) = buildBatchesForTexts(texts, ANONYMOUS_MAX_UTF16_LEN)
+        if (batches.isEmpty()) return@withContext texts
+
+        val maxRetries = 2
+        for ((idx, batch) in batches.withIndex()) {
+            val textsToSend = batch.map { it.text }
+            var translatedBatch: List<String>? = null
+
+            for (attempt in 1..maxRetries) {
+                try {
+                    translatedBatch = sendOneshotRequest(
+                        texts = textsToSend,
+                        targetLang = targetLanguage,
+                        sourceLang = sourceLanguage
+                    )
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ProviderFailure.Authentication) {
+                    throw e
+                } catch (e: ProviderFailure.Configuration) {
+                    throw e
+                } catch (e: Exception) {
+                    if (attempt == maxRetries) {
+                        throw (e as? ProviderFailure)
+                            ?: ProviderFailure.Unknown("Batch ${idx + 1} failed: ${e.message}")
+                    }
+                    val waitMs = ((2.0 * (1 shl (attempt - 1))) + Math.random()).toLong() * 1000L
+                    delay(waitMs)
+                }
+            }
+
+            if (translatedBatch != null) {
+                for ((itemIndex, slot) in batch.withIndex()) {
+                    allSlots[slot.textIdx][slot.lineIdx][slot.partIdx] = translatedBatch[itemIndex]
+                }
+            }
+
+            if (idx < batches.lastIndex) {
+                delay((800L + (Math.random() * 400L)).toLong())
+            }
+        }
+
+        allSlots.map { lineSlots ->
+            lineSlots.joinToString("\n") { parts -> parts.joinToString(" ") }
+        }
+    }
+}
+
 class WiktionaryProvider(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    private val client: OkHttpClient = wiktionaryHttpClient,
+    private val lemmaResolver: LemmaResolver? = null
 ) : TranslationProvider {
     private val langMap = mapOf(
         "czech" to "cs", "cs" to "cs", "cze" to "cs", "cz" to "cs", "čeština" to "cs",
@@ -5095,6 +6988,18 @@ class WiktionaryProvider(
         "polish" to "pl", "pl" to "pl", "pol" to "pl"
     )
 
+    private val sectionAliases = mapOf(
+        "cs" to setOf("čeština", "czech", "tschechisch"),
+        "en" to setOf("angličtina", "english", "englisch"),
+        "de" to setOf("němčina", "german", "deutsch"),
+        "fr" to setOf("francouzština", "french", "französisch", "français"),
+        "es" to setOf("španělština", "spanish", "spanisch", "español"),
+        "it" to setOf("italština", "italian", "italienisch", "italiano"),
+        "pl" to setOf("polština", "polish", "polnisch", "polski"),
+        "sk" to setOf("slovenština", "slovak", "slowakisch", "slovenčina"),
+        "ru" to setOf("ruština", "russian", "russisch", "русский")
+    )
+
     override suspend fun translate(
         text: String,
         sourceLanguage: String,
@@ -5102,37 +7007,293 @@ class WiktionaryProvider(
         contextBefore: String?,
         contextAfter: String?
     ): String = withContext(Dispatchers.IO) {
-        val term = text.trim()
-        if (term.isBlank()) return@withContext ""
+        val entry = lookupEntry(text, sourceLanguage, targetLanguage)
+        entry?.toPlainText() ?: ""
+    }
+
+    suspend fun lookupEntry(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String
+    ): WiktionaryEntry? = withContext(Dispatchers.IO) {
+        val term = text.trim().trim('.', ',', '!', '?', '"', '\'', ';', ':', '(', ')', '[', ']', '“', '”', '‘', '’')
+        if (term.isBlank()) return@withContext null
 
         val rawTarget = targetLanguage.lowercase(Locale.ROOT).trim()
         val rawSource = sourceLanguage.lowercase(Locale.ROOT).trim()
+        val targetLang = langMap[rawTarget] ?: rawTarget.take(2)
+        val sourceLang = if (rawSource == "auto" || rawSource.isBlank()) "en" else langMap[rawSource] ?: rawSource.take(2)
 
-        val targetLang = langMap[rawTarget] ?: if (rawTarget.length >= 2) rawTarget.take(2) else ""
-        val sourceLang = if (rawSource == "auto") "en" else langMap[rawSource] ?: rawSource.take(2)
+        val candidateLemmas = lemmaResolver?.resolve(term, sourceLang).orEmpty()
+            .filter { !it.equals(term, ignoreCase = true) && it.isNotBlank() }
 
-        // Primary search: Target language Wiktionary (e.g. cs.wiktionary.org for Czech explanation of the word)
-        if (targetLang.isNotBlank()) {
-            val targetResult = fetchWiktionaryParse(targetLang, term)
-            if (targetResult.isNotBlank()) return@withContext targetResult
+        val wikiLangs = buildList {
+            if (targetLang.isNotBlank()) add(targetLang)
+            if (sourceLang.isNotBlank() && sourceLang !in this) add(sourceLang)
+            if ("en" !in this) add("en")
         }
 
-        // Secondary search: Source language Wiktionary (e.g. en.wiktionary.org)
-        if (sourceLang.isNotBlank() && sourceLang != targetLang) {
-            val sourceResult = fetchWiktionaryParse(sourceLang, term)
-            if (sourceResult.isNotBlank()) return@withContext sourceResult
-        }
+        var fallbackEntry: WiktionaryEntry? = null
 
-        // Fallback: English Wiktionary if neither target nor source was "en"
-        if (targetLang != "en" && sourceLang != "en") {
-            val enResult = fetchWiktionaryParse("en", term)
-            if (enResult.isNotBlank()) return@withContext enResult
+        for (wikiLang in wikiLangs) {
+            val direct = fetchWiktionaryEntry(wikiLang, term, sourceLang, originalTerm = term)
+            if (direct != null && !direct.isEmpty()) {
+                if (!isInflectionOnly(direct.toPlainText())) return@withContext direct
+                if (fallbackEntry == null) fallbackEntry = direct
+            }
+            for (lemma in candidateLemmas) {
+                val lemmaEntry = fetchWiktionaryEntry(wikiLang, lemma, sourceLang, originalTerm = term, resolvedLemma = lemma)
+                if (lemmaEntry != null && !lemmaEntry.isEmpty() && !isInflectionOnly(lemmaEntry.toPlainText())) {
+                    return@withContext lemmaEntry
+                }
+            }
         }
-
-        ""
+        fallbackEntry
     }
 
-    private fun fetchWiktionaryParse(lang: String, term: String): String {
+    private fun fetchWiktionaryEntry(
+        lang: String,
+        term: String,
+        filterLang: String?,
+        originalTerm: String,
+        resolvedLemma: String? = null
+    ): WiktionaryEntry? {
+        val url = "https://$lang.wiktionary.org/w/api.php".toHttpUrl().newBuilder()
+            .addQueryParameter("action", "parse")
+            .addQueryParameter("page", term)
+            .addQueryParameter("prop", "text")
+            .addQueryParameter("format", "json")
+            .addQueryParameter("redirects", "1")
+            .build()
+
+        val request = Request.Builder().url(url).header("User-Agent", "DReader/1.0 (Android App)").build()
+
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                parseWiktionaryEntry(response.body?.string().orEmpty(), lang, filterLang, originalTerm, resolvedLemma)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseHtmlTable(tbl: org.jsoup.nodes.Element): List<List<String>> {
+        val trs = tbl.select("tr").take(14)
+        val grid = mutableListOf<MutableList<String?>>()
+
+        for ((rIdx, tr) in trs.withIndex()) {
+            while (grid.size <= rIdx) grid.add(mutableListOf())
+            var cIdx = 0
+            for (cell in tr.select("> th, > td")) {
+                while (cIdx < grid[rIdx].size && grid[rIdx][cIdx] != null) cIdx++
+                val text = cell.text().replace(Regex("\\s+"), " ").trim()
+                val rowspan = (cell.attr("rowspan").toIntOrNull() ?: 1).coerceIn(1, 6)
+                val colspan = (cell.attr("colspan").toIntOrNull() ?: 1).coerceIn(1, 8)
+
+                for (dr in 0 until rowspan) {
+                    val targetRow = rIdx + dr
+                    while (grid.size <= targetRow) grid.add(mutableListOf())
+                    for (dc in 0 until colspan) {
+                        val targetCol = cIdx + dc
+                        while (grid[targetRow].size <= targetCol) grid[targetRow].add(null)
+                        grid[targetRow][targetCol] = if (dr == 0 && dc == 0) text else ""
+                    }
+                }
+                cIdx += colspan
+            }
+        }
+
+        val maxCols = grid.maxOfOrNull { it.size } ?: 0
+        if (maxCols == 0) return emptyList()
+        return grid
+            .map { row -> List(maxCols) { i -> row.getOrNull(i).orEmpty() } }
+            .filter { row -> row.any { it.isNotBlank() } }
+    }
+
+    private fun parseWiktionaryEntry(
+        jsonStr: String,
+        wikiLang: String,
+        filterLang: String?,
+        originalTerm: String,
+        resolvedLemma: String?
+    ): WiktionaryEntry? {
+        if (jsonStr.isBlank()) return null
+        val json = try { JSONObject(jsonStr) } catch (_: Exception) { return null }
+        if (json.has("error")) return null
+
+        val html = json.optJSONObject("parse")?.optJSONObject("text")?.optString("*", "") ?: ""
+        if (html.isBlank()) return null
+
+        val doc = Jsoup.parse(html)
+        doc.select("style, script, .mw-editsection, .toc, .reference, .noprint, .thumb, img, .citation").remove()
+
+        val allowedLangNames = filterLang?.let { sectionAliases[it.lowercase(Locale.ROOT)] }
+        var currentH2Matches = allowedLangNames == null
+
+        var ipa: String? = null
+        var partOfSpeech: String? = null
+        var etymology: String? = null
+        var audioUrl: String? = null
+        val synonyms = mutableListOf<String>()
+        val antonyms = mutableListOf<String>()
+        val definitions = mutableListOf<String>()
+        val examples = mutableListOf<String>()
+        val tables = mutableListOf<List<List<String>>>()
+
+        val posKeywords = setOf(
+            "podstatné jméno", "přídavné jméno", "sloveso", "příslovce", "zájmeno", "předložka", "spojka",
+            "noun", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction",
+            "substantiv", "adjektiv", "pronomen"
+        )
+        val defKeywords = setOf("význam", "bedeutungen") + posKeywords
+        val tableKeywords = setOf("skloňování", "časování", "stupňování", "declension", "conjugation", "inflection", "flexion")
+
+        for (heading in doc.select("h2, h3, h4, h5")) {
+            val hText = heading.text().replace("[editovat]", "").replace("[edit]", "").trim()
+            val hLower = hText.lowercase(Locale.ROOT)
+            if (hText.isBlank()) continue
+
+            if (heading.tagName().equals("h2", ignoreCase = true) && allowedLangNames != null) {
+                currentH2Matches = allowedLangNames.any { hLower.contains(it) }
+                continue
+            }
+            if (!currentH2Matches) continue
+
+            var sibling = if (heading.parent()?.hasClass("mw-heading") == true) {
+                heading.parent()?.nextElementSibling()
+            } else {
+                heading.nextElementSibling()
+            }
+
+            if (partOfSpeech == null && (posKeywords.any { hLower.contains(it) } || hLower.contains("noun") || hLower.contains("substantiv") || hLower.contains("podstatné"))) {
+                partOfSpeech = extractGrammarInfo(hText, sibling?.text().orEmpty())
+            }
+
+            while (sibling != null &&
+                !sibling.hasClass("mw-heading") &&
+                !sibling.tagName().matches(Regex("h[2-5]", RegexOption.IGNORE_CASE))
+            ) {
+                // 1) IPA výslovnost
+                if (ipa == null) {
+                    sibling.selectFirst(".IPA")?.text()?.trim()?.takeIf { it.isNotBlank() }?.let { ipa = it }
+                }
+
+                // Audio URL z <audio><source src="...">
+                if (audioUrl == null) {
+                    val rawSrc = sibling.selectFirst("audio source[src], audio[src]")?.attr("src")?.trim()
+                    if (!rawSrc.isNullOrBlank()) {
+                        audioUrl = if (rawSrc.startsWith("//")) "https:$rawSrc" else rawSrc
+                    }
+                }
+
+                // Synonyma a antonyma
+                if (hLower.contains("synonym")) {
+                    sibling.select("li").forEach { li ->
+                        val txt = li.text().replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
+                        if (txt.isNotBlank() && synonyms.size < 8) synonyms.add(txt)
+                    }
+                }
+                if (hLower.contains("antonym") || hLower.contains("gegenw")) {
+                    sibling.select("li").forEach { li ->
+                        val txt = li.text().replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
+                        if (txt.isNotBlank() && antonyms.size < 8) antonyms.add(txt)
+                    }
+                }
+
+                // 2) Etymologie
+                if (etymology == null && (hLower.contains("etymolog") || hLower.contains("herkunft"))) {
+                    val etyText = sibling.text().replace(Regex("\\s+"), " ").trim()
+                    if (etyText.length > 5) etymology = etyText.take(450)
+                }
+
+                // 3) Tabulky skloňování / časování přes parseHtmlTable
+                if (tableKeywords.any { hLower.contains(it) } || sibling.tagName().equals("table", true)) {
+                    val tableEls = if (sibling.tagName().equals("table", true)) listOf(sibling) else sibling.select("table")
+                    for (tbl in tableEls) {
+                        if (tables.size >= 2) break
+                        val rows = parseHtmlTable(tbl)
+                        if (rows.size >= 2) tables.add(rows)
+                    }
+                }
+
+                // 4) Definice a příklady
+                if (sibling.tagName().equals("ol", true) && defKeywords.any { hLower.contains(it) }) {
+                    sibling.select("> li").forEach { li ->
+                        li.select("ul > li, dl > dd").forEach { ex ->
+                            val exText = ex.text().replace(Regex("\\s+"), " ").trim()
+                            if (exText.length > 4 && examples.size < 4) examples.add(exText)
+                        }
+                        val liClone = li.clone()
+                        liClone.select("ul, dl").remove()
+                        val cleanDef = liClone.text().replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
+                        if (cleanDef.isNotBlank() && definitions.size < 6) definitions.add(cleanDef)
+                    }
+                }
+
+                sibling = sibling.nextElementSibling()
+            }
+        }
+
+        return WiktionaryEntry(
+            term = originalTerm,
+            lemma = resolvedLemma,
+            wikiLang = wikiLang,
+            ipa = ipa,
+            partOfSpeech = partOfSpeech,
+            definitions = definitions,
+            examples = examples,
+            etymology = etymology,
+            inflectionTables = tables,
+            synonyms = synonyms,
+            antonyms = antonyms,
+            audioUrl = audioUrl
+        )
+    }
+
+    private fun isInflectionOnly(text: String): Boolean {
+        val lower = text.lowercase(Locale.ROOT)
+        val patterns = listOf(
+            "plural of", "inflection of", "past participle of", "past-tense of",
+            "third-person singular of", "present participle of", "form of",
+            "comparative of", "superlative of", "feminine of", "masculine of",
+            "genitive of", "dative of", "accusative of", "nominative of",
+            "množné číslo", "plurál", "tvar slova", "příčestí", "minulý čas",
+            "plural", "singular", "genitiv", "dativ", "akkusativ", "nominativ",
+            "form von", "flexion von", "partizip", "konjugierte form"
+        )
+        return lower.length < 350 && patterns.any { lower.contains(it) }
+    }
+
+    private fun extractGrammarInfo(headingText: String, siblingText: String): String {
+        val combined = "$headingText $siblingText".lowercase(Locale.ROOT)
+        val genders = mutableListOf<String>()
+        if (combined.contains("mužské") || combined.contains("mužský") || combined.contains("maskulinum") || combined.contains("masculine") || combined.contains("m.") || combined.contains(" (m)")) {
+            genders.add("m.")
+        }
+        if (combined.contains("ženské") || combined.contains("ženský") || combined.contains("femininum") || combined.contains("feminine") || combined.contains("ž.") || combined.contains(" (f)")) {
+            genders.add("ž.")
+        }
+        if (combined.contains("střední") || combined.contains("neutrum") || combined.contains("neuter") || combined.contains("stř.") || combined.contains(" (n)")) {
+            genders.add("stř.")
+        }
+
+        val pos = when {
+            combined.contains("podstatné jméno") || combined.contains("substantiv") || combined.contains("noun") -> "podstatné jméno"
+            combined.contains("přídavné jméno") || combined.contains("adjektiv") || combined.contains("adjective") -> "přídavné jméno"
+            combined.contains("sloveso") || combined.contains("verb") -> "sloveso"
+            combined.contains("příslovce") || combined.contains("adverb") -> "příslovce"
+            else -> headingText.trim()
+        }
+
+        return if (genders.isNotEmpty()) {
+            "$pos (${genders.joinToString(", ")})"
+        } else {
+            pos
+        }
+    }
+
+    private fun fetchWiktionaryParse(lang: String, term: String, filterLang: String? = null): String {
         val url = "https://$lang.wiktionary.org/w/api.php".toHttpUrl().newBuilder()
             .addQueryParameter("action", "parse")
             .addQueryParameter("page", term)
@@ -5146,73 +7307,89 @@ class WiktionaryProvider(
         return try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return ""
-
-                val responseBody = response.body?.string().orEmpty()
-                parseWiktionaryResponse(responseBody)
+                parseWiktionaryResponse(response.body?.string().orEmpty(), filterLang)
             }
         } catch (_: Exception) {
             ""
         }
     }
 
-    internal fun parseWiktionaryResponse(jsonStr: String): String {
+    internal fun parseWiktionaryResponse(jsonStr: String, filterLang: String? = null): String {
         if (jsonStr.isBlank()) return ""
         try {
             val json = JSONObject(jsonStr)
             if (json.has("error")) return ""
 
-            val parseObj = json.optJSONObject("parse") ?: return ""
-            val html = parseObj.optJSONObject("text")?.optString("*", "") ?: ""
+            val html = json.optJSONObject("parse")?.optJSONObject("text")?.optString("*", "") ?: ""
             if (html.isBlank()) return ""
 
             val doc = Jsoup.parse(html)
-            // Clean up noise elements
             doc.select("style, script, .mw-editsection, .toc, .reference, .noprint, .thumb, img, table, .NavFrame, .citation").remove()
 
-            val sections = mutableListOf<String>()
+            val allowedLangNames = filterLang?.let { sectionAliases[it.lowercase(Locale.ROOT)] }
+            val filteredSections = mutableListOf<String>()
+            val allSections = mutableListOf<String>()
 
-            // Extract headings (e.g. Podstatné jméno / Sloveso / Noun) and their definitions
+            var currentH2LangMatches = allowedLangNames == null
+
             val headings = doc.select("h2, h3, h4, h5")
             for (heading in headings) {
                 val headingText = heading.text().replace("[editovat]", "").replace("[edit]", "").trim()
-                if (headingText.isBlank() || headingText.contains("Odkazy", true) || headingText.contains("Související", true) || headingText.contains("References", true) || headingText.contains("Pronunciation", true) || headingText.contains("Výslovnost", true)) {
+                if (headingText.isBlank()) continue
+
+                if (heading.tagName().equals("h2", ignoreCase = true) && allowedLangNames != null) {
+                    val lowerH2 = headingText.lowercase(Locale.ROOT)
+                    currentH2LangMatches = allowedLangNames.any { lowerH2.contains(it) }
                     continue
                 }
 
-                var sibling = heading.nextElementSibling()
+                if (headingText.contains("Odkazy", true) ||
+                    headingText.contains("Související", true) ||
+                    headingText.contains("References", true) ||
+                    headingText.contains("Pronunciation", true) ||
+                    headingText.contains("Výslovnost", true)
+                ) {
+                    continue
+                }
+
+                var sibling = if (heading.parent()?.hasClass("mw-heading") == true) {
+                    heading.parent()?.nextElementSibling()
+                } else {
+                    heading.nextElementSibling()
+                }
                 val defsInList = mutableListOf<String>()
-                while (sibling != null && !sibling.tagName().matches(Regex("h[2-5]", RegexOption.IGNORE_CASE))) {
+                while (sibling != null &&
+                    !sibling.hasClass("mw-heading") &&
+                    !sibling.tagName().matches(Regex("h[2-5]", RegexOption.IGNORE_CASE))
+                ) {
                     if (sibling.tagName().equals("ol", true)) {
                         sibling.select("> li").forEach { li ->
                             val cleanLi = li.text().replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim()
-                            if (cleanLi.isNotBlank()) {
-                                defsInList.add(cleanLi)
-                            }
+                            if (cleanLi.isNotBlank()) defsInList.add(cleanLi)
                         }
                     }
                     sibling = sibling.nextElementSibling()
                 }
 
                 if (defsInList.isNotEmpty()) {
-                    val formattedDefs = defsInList.take(5).mapIndexed { idx, def -> "  ${idx + 1}. $def" }.joinToString("\n")
-                    sections.add("• ${headingText.uppercase()}\n$formattedDefs")
+                    val formatted = "• ${headingText.uppercase()}\n" +
+                        defsInList.take(5).mapIndexed { idx, def -> "  ${idx + 1}. $def" }.joinToString("\n")
+                    allSections.add(formatted)
+                    if (currentH2LangMatches) filteredSections.add(formatted)
                 }
             }
 
-            if (sections.isNotEmpty()) {
-                return sections.take(3).joinToString("\n\n")
-            }
+            if (filteredSections.isNotEmpty()) return filteredSections.take(3).joinToString("\n\n")
+            if (allSections.isNotEmpty()) return allSections.take(3).joinToString("\n\n")
 
-            // Fallback: If no structured headings were matched, grab all <ol> > <li>
-            val allDefs = doc.select("ol > li").map { 
-                it.text().replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim() 
-            }.filter { it.isNotBlank() }
+            val allDefs = doc.select("ol > li")
+                .map { it.text().replace(Regex("\\[\\d+\\]"), "").replace(Regex("\\s+"), " ").trim() }
+                .filter { it.isNotBlank() }
 
             if (allDefs.isNotEmpty()) {
                 return allDefs.take(6).mapIndexed { idx, def -> "${idx + 1}. $def" }.joinToString("\n\n")
             }
 
-            // Final fallback: plain text
             val bodyText = doc.text().replace(Regex("\\s+"), " ").trim()
             return if (bodyText.length > 400) bodyText.take(400) + "..." else bodyText
         } catch (_: Exception) {
@@ -5231,10 +7408,10 @@ class MockTranslateProvider : TranslationProvider {
     ): String =
         "PREKLAD: $text"
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/api/TranslationTextCleaner.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
 object TranslationTextCleaner {
@@ -5251,18 +7428,52 @@ object TranslationTextCleaner {
         return result.trim()
     }
 }
-````
+```
+
+## File: app/src/main/java/com/drobosoft/DReader/data/api/WiktionaryEntry.kt
+```kotlin
+package com.drobosoft.DReader.data.api
+
+data class WiktionaryEntry(
+    val term: String,
+    val lemma: String? = null,
+    val wikiLang: String,
+    val ipa: String? = null,
+    val partOfSpeech: String? = null,
+    val definitions: List<String> = emptyList(),
+    val examples: List<String> = emptyList(),
+    val etymology: String? = null,
+    val inflectionTables: List<List<List<String>>> = emptyList(),
+    val synonyms: List<String> = emptyList(),
+    val antonyms: List<String> = emptyList(),
+    val audioUrl: String? = null
+) {
+    fun isEmpty(): Boolean = definitions.isEmpty() && ipa == null && etymology == null && inflectionTables.isEmpty() && synonyms.isEmpty() && antonyms.isEmpty() && audioUrl == null
+
+    fun toPlainText(): String = buildString {
+        if (!lemma.isNullOrBlank() && !lemma.equals(term, ignoreCase = true)) {
+            append("$term → $lemma\n")
+        }
+        val meta = listOfNotNull(partOfSpeech, ipa).joinToString("  •  ")
+        if (meta.isNotBlank()) append("$meta\n\n")
+        definitions.forEachIndexed { i, def -> append("${i + 1}. $def\n") }
+    }.trim()
+}
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/booxy/BooxyCredentialStore.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.booxy
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.os.Build
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -5271,7 +7482,6 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal data class BooxyAccount(
     val username: String,
-    val password: String,
     val userId: Int,
     val token: String,
 )
@@ -5289,19 +7499,17 @@ internal class BooxyCredentialStore(context: Context) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(TAG_SIZE_BITS, iv))
         val json = JSONObject(String(cipher.doFinal(encrypted), Charsets.UTF_8))
-        return BooxyAccount(
-            username = json.getString("username"),
-            password = json.getString("password"),
-            userId = json.getInt("userId"),
-            token = json.getString("token"),
-        )
+        val token = json.optString("token")
+        val userId = json.optInt("userId", 0)
+        val username = json.optString("username")
+        if (token.isBlank() || userId <= 0 || username.isBlank()) return null
+        return BooxyAccount(username = username, userId = userId, token = token)
     }
 
     @Synchronized
     fun write(account: BooxyAccount) {
         val json = JSONObject()
             .put("username", account.username)
-            .put("password", account.password)
             .put("userId", account.userId)
             .put("token", account.token)
             .toString()
@@ -5310,7 +7518,7 @@ internal class BooxyCredentialStore(context: Context) {
         val data = cipher.iv + cipher.doFinal(json.toByteArray(Charsets.UTF_8))
         val temporary = File(file.parentFile, "${file.name}.tmp")
         temporary.writeText(Base64.encodeToString(data, Base64.NO_WRAP), Charsets.UTF_8)
-        check(temporary.renameTo(file)) { "Nepodařilo se bezpečně uložit účet Booxy." }
+        replaceFileAtomically(temporary, file)
     }
 
     @Synchronized
@@ -5339,6 +7547,35 @@ internal class BooxyCredentialStore(context: Context) {
         return generator.generateKey()
     }
 
+    private fun replaceFileAtomically(source: File, target: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                Files.move(
+                    source.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+                return
+            } catch (_: Exception) {
+                Files.move(
+                    source.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+                return
+            }
+        }
+        if (target.exists() && !target.delete()) {
+            throw IllegalStateException(
+                "Nepodařilo se nahradit uložený účet Booxy."
+            )
+        }
+        check(source.renameTo(target)) {
+            "Nepodařilo se bezpečně uložit účet Booxy."
+        }
+    }
+
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val KEY_ALIAS = "dreader_booxy_account_v1"
@@ -5347,27 +7584,30 @@ internal class BooxyCredentialStore(context: Context) {
         const val TAG_SIZE_BITS = 128
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/booxy/BooxyRepository.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.booxy
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
+import com.drobosoft.DReader.BuildConfig
+import com.drobosoft.DReader.data.api.HttpClientProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.io.IOException
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
-import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 data class BooxyBook(
     val id: Int,
@@ -5380,95 +7620,249 @@ data class BooxyBook(
     val pages: Int? = null,
     val language: String = "",
     val rating: Float? = null,
+    val matchScore: Int = 0,
+    val authorMatched: Boolean = false,
+    val strongAuthorMatch: Boolean = false,
+    val isbnMatched: Boolean = false,
+)
+
+data class BooxyBookUserState(
+    val userStars: Int = 0,
+    val remotePercent: Int? = null,
+    val remotePage: Int? = null,
+    val remoteTotalPages: Int? = null,
+)
+
+data class BooxySearchOutcome(
+    val books: List<BooxyBook>,
+    val executedQueries: List<String>,
+    val debugTrace: List<String> = emptyList(),
 )
 
 data class BooxyBooklist(val id: Int, val name: String)
 
 class BooxyRepository(context: Context) {
     private val credentialStore = BooxyCredentialStore(context.applicationContext)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient = HttpClientProvider.booxyClient
 
     suspend fun savedUsername(): String? = withContext(Dispatchers.IO) {
-        credentialStore.read()?.username
+        runCatching { credentialStore.read()?.username }.getOrNull()
     }
 
     suspend fun signIn(username: String, password: String) = withContext(Dispatchers.IO) {
         require(username.isNotBlank() && password.isNotBlank()) { "Zadejte přezdívku a heslo." }
-        val result = api("/Account/Login", form = listOf(
-            "nick" to username.trim(),
-            "password" to doubleMd5(password),
-        ))
+        val result = api(
+            "/Account/Login",
+            form = listOf(
+                "nick" to username.trim(),
+                "password" to doubleMd5(password),
+            ),
+        )
         requireStatus(result, "OK")
         val user = result.optJSONObject("user")
-            ?: throw IOException("Odpověď Booxy neobsahuje přihlášeného uživatele.")
+            ?: throw IOException("Odpověď CBDB neobsahuje přihlášeného uživatele.")
         val token = user.optString("user_token")
         val userId = user.optInt("id", 0)
         if (token.isBlank() || userId <= 0) {
-            throw IOException("Odpověď Booxy neobsahuje platný token nebo ID uživatele.")
+            throw IOException("Odpověď CBDB neobsahuje platný token nebo ID uživatele.")
         }
-        credentialStore.write(BooxyAccount(username.trim(), password, userId, token))
+        credentialStore.write(BooxyAccount(username.trim(), userId, token))
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) { credentialStore.clear() }
 
-    suspend fun searchBooks(
+    /**
+     * Searches by ISBN first, then CBDB fulltext and the original-title API, scoring by author,
+     * title, and ISBN. Smart title variants are tried until a strong author match is found.
+     */
+    suspend fun searchBooksSmart(
         title: String,
+        authorHint: String,
         isbn: String?,
-        languages: List<String>,
-        includeOriginalTitles: Boolean,
-    ): List<BooxyBook> = withContext(Dispatchers.IO) {
+        preferOriginalTitles: Boolean = false,
+    ): BooxySearchOutcome = withContext(Dispatchers.IO) {
         val found = linkedMapOf<Int, BooxyBook>()
+        val usedQueries = ArrayList<String>()
+        val debugTrace = ArrayList<String>()
+
         val cleanIsbn = isbn.orEmpty().filter(Char::isLetterOrDigit)
         if (cleanIsbn.length in 10..13) {
-            val response = api("/Search/FindByISBNExtended/${Uri.encode(cleanIsbn)}")
-            val status = status(response)
-            if (status != "NO_RESULT") {
-                requireStatus(response, "OK")
-                booksArray(response.optJSONObject("search_results"))?.forEach { found[it.id] = it }
-                if (found.isNotEmpty()) return@withContext found.values.toList()
+            val response = runCatching {
+                api("/Search/FindByISBNExtended/${Uri.encode(cleanIsbn)}")
+            }.onFailure { debugLog(debugTrace, "ISBN lookup failed: ${it.message}") }
+                .getOrNull()
+            if (response != null && status(response) == "OK") {
+                usedQueries += "ISBN: $cleanIsbn"
+                booksArray(response.optJSONObject("search_results"))?.forEach { book ->
+                    found[book.id] = book.copy(isbnMatched = true)
+                }
             }
         }
 
-        if (title.isBlank()) return@withContext emptyList()
-        val normalizedLanguages = languages
-            .map(::supportedLanguage)
-            .distinct()
-            .ifEmpty { listOf("cs") }
-        for (language in normalizedLanguages) {
-            val form = mutableListOf(
-                "name" to title.trim(),
-                "is_books" to "1",
-            )
-            if (includeOriginalTitles) {
-                form += "search_original" to "1"
+        val variants = buildTitleSearchQueries(title, authorHint)
+        for (query in variants) {
+            if (found.values.any { it.isbnMatched }) break
+            usedQueries += query
+
+            if (!preferOriginalTitles) {
+                runCatching { searchCbdbFulltext(query, debugTrace) }
+                    .onFailure { debugLog(debugTrace, "CBDB fulltext failed for '$query': ${it.message}") }
+                    .getOrDefault(emptyList())
+                    .forEach { found.putIfAbsent(it.id, it) }
             }
-            val response = api("/Search/FindByName/", form = form, language = language)
-            if (status(response) == "NO_RESULT") continue
-            requireStatus(response, "OK")
-            booksArray(response.optJSONObject("search_results"))
-                ?.forEach { found.putIfAbsent(it.id, it) }
+
+            val hasStrongAuthorHit = found.values.any {
+                val scored = scoreBook(it, title, authorHint)
+                scored.matchScore >= STRONG_MATCH_THRESHOLD &&
+                    (authorHint.isBlank() || scored.authorMatched)
+            }
+            if (preferOriginalTitles || !hasStrongAuthorHit) {
+                val form = listOf(
+                    "name" to query,
+                    "is_books" to "1",
+                    "search_original" to "1",
+                )
+                val response = runCatching { api("/Search/FindByName/", form = form) }
+                    .onFailure { debugLog(debugTrace, "Original-title API failed for '$query': ${it.message}") }
+                    .getOrNull()
+                if (response != null && status(response) == "OK") {
+                    booksArray(response.optJSONObject("search_results"))?.forEach {
+                        found.putIfAbsent(it.id, it)
+                    }
+                }
+            }
         }
-        found.values.toList()
+
+        val scored = found.values
+            .map { scoreBook(it, title, authorHint) }
+            .sortedWith(
+                compareByDescending<BooxyBook> { it.isbnMatched }
+                    .thenByDescending { it.strongAuthorMatch && it.matchScore >= 90 }
+                    .thenByDescending { it.matchScore }
+                    .thenByDescending { it.authorMatched }
+                    .thenBy { it.title.lowercase(Locale.ROOT) },
+            )
+
+        BooxySearchOutcome(
+            books = scored,
+            executedQueries = usedQueries,
+            debugTrace = debugTrace.toList(),
+        )
+    }
+
+    private fun searchCbdbFulltext(query: String, debugTrace: MutableList<String>): List<BooxyBook> {
+        val url = "https://www.cbdb.cz/hledat".toHttpUrl().newBuilder()
+            .addQueryParameter("text", query)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+            .get()
+            .build()
+        val response = client.newCall(request).execute().use {
+            if (!it.isSuccessful) throw IOException("CBDB fulltext HTTP ${it.code}.")
+            it.body?.string().orEmpty()
+        }
+        debugLog(debugTrace, "GET $url (${response.length} chars)")
+        if (response.isBlank()) return emptyList()
+
+        return Jsoup.parse(response, "https://www.cbdb.cz").select("a[href*='/kniha-']")
+            .mapNotNull { link ->
+                val href = link.attr("href")
+                val id = Regex("""/kniha-(\d+)-""").find(href)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: return@mapNotNull null
+                val row = link.closest("div, li, tr") ?: link.parent() ?: return@mapNotNull null
+                val title = link.text().trim()
+                if (title.isBlank()) return@mapNotNull null
+                val authors = row.select("a[href*='/autor-']")
+                    .map { it.text().trim() }
+                    .filter(String::isNotBlank)
+                    .distinct()
+                    .joinToString(", ")
+                val year = Regex("""\b(1[5-9]\d{2}|20\d{2})\b""")
+                    .find(row.text())?.value.orEmpty()
+                BooxyBook(id = id, title = title, authors = authors, year = year)
+            }
+            .distinctBy(BooxyBook::id)
+            .also { debugLog(debugTrace, "Parsed ${it.size} books for '$query'") }
+    }
+
+    private fun debugLog(debugTrace: MutableList<String>, message: String) {
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, message)
+            debugTrace += message
+        }
     }
 
     suspend fun bookDetails(bookId: Int): BooxyBook = withContext(Dispatchers.IO) {
-        require(bookId > 0) { "Neplatné ID knihy Booxy." }
+        require(bookId > 0) { "Neplatné ID knihy CBDB." }
         val response = api("/Book/GetById/$bookId")
         requireStatus(response, "OK")
         parseBook(
             response.optJSONObject("book")
-                ?: throw IOException("Odpověď Booxy neobsahuje detail knihy."),
+                ?: throw IOException("Odpověď CBDB neobsahuje detail knihy."),
         ).also {
-            if (it.id <= 0) throw IOException("Detail Booxy neobsahuje platné ID knihy.")
+            if (it.id <= 0) throw IOException("Detail CBDB neobsahuje platné ID knihy.")
         }
     }
 
-    suspend fun syncProgress(bookId: Int, percent: Int, finished: Boolean) = withContext(Dispatchers.IO) {
-        require(bookId > 0) { "Neplatné ID knihy Booxy." }
+    suspend fun fetchUserBookState(bookId: Int): BooxyBookUserState = withContext(Dispatchers.IO) {
+        val account = runCatching { authenticatedAccount() }.getOrNull()
+            ?: return@withContext BooxyBookUserState()
+
+        val stars = runCatching {
+            val res = api("/BookItems/HasRating/$bookId", account.token)
+            if (status(res) == "OK") {
+                val r = res.optJSONObject("rating")
+                r?.optInt("star", r.optInt("rating", 0))?.coerceIn(0, 5) ?: 0
+            } else 0
+        }.getOrDefault(0)
+
+        var remotePercent: Int? = null
+        var remotePage: Int? = null
+        var remoteTotalPages: Int? = null
+        runCatching {
+            val res = api("/Book/GetAllProgresses", account.token)
+            if (status(res) == "OK") {
+                val booksArr = res.optJSONObject("progress_info")?.optJSONArray("books")
+                if (booksArr != null) {
+                    for (i in 0 until booksArr.length()) {
+                        val item = booksArr.optJSONObject(i) ?: continue
+                        val id = item.optInt("id", item.optInt("book_id", 0))
+                        if (id == bookId) {
+                            val prog = item.optJSONObject("progress") ?: item
+                            val type = prog.optString("progress_type")
+                            val actual = prog.optInt("actual_page", -1)
+                            val pages = prog.optInt("pages", -1)
+                            if (type == "percent" && actual in 0..100) {
+                                remotePercent = actual
+                            } else if (type == "pages" && actual >= 0 && pages > 0) {
+                                remotePage = actual
+                                remoteTotalPages = pages
+                            }
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        BooxyBookUserState(
+            userStars = stars,
+            remotePercent = remotePercent,
+            remotePage = remotePage,
+            remoteTotalPages = remoteTotalPages,
+        )
+    }
+
+    suspend fun syncProgress(
+        bookId: Int,
+        percent: Int,
+        currentPage: Int?,
+        totalPages: Int?,
+        finished: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        require(bookId > 0) { "Neplatné ID knihy CBDB." }
         val account = authenticatedAccount()
         val lists = api("/Booklist/GetUserBooklists/${account.userId}", account.token)
         requireStatus(lists, "OK")
@@ -5476,8 +7870,8 @@ class BooxyRepository(context: Context) {
         val targetList = booklists.firstOrNull {
             if (finished) isReadList(it.name) else isReadingList(it.name)
         } ?: throw IOException(
-            if (finished) "V účtu Booxy nebyl nalezen seznam přečtených knih."
-            else "V účtu Booxy nebyl nalezen seznam právě čtu.",
+            if (finished) "V účtu CBDB nebyl nalezen seznam přečtených knih."
+            else "V účtu CBDB nebyl nalezen seznam právě čtu.",
         )
 
         val listBooks = api(
@@ -5499,17 +7893,25 @@ class BooxyRepository(context: Context) {
             requireStatus(added, "OK", "ACCEPT_OK", "DIRECT_OK")
         }
 
-        val actualPercent = if (finished) 100 else percent.coerceIn(0, 100)
-        val updated = api(
-            "/Book/SetProgress/$bookId",
-            account.token,
-            listOf("progress_type" to "percent", "actual_page" to actualPercent.toString()),
-        )
+        val form = if (!finished && currentPage != null && totalPages != null && totalPages > 0 && currentPage in 0..totalPages) {
+            listOf(
+                "progress_type" to "pages",
+                "actual_page" to currentPage.toString(),
+                "pages" to totalPages.toString(),
+            )
+        } else {
+            val actualPercent = if (finished) 100 else percent.coerceIn(0, 100)
+            listOf(
+                "progress_type" to "percent",
+                "actual_page" to actualPercent.toString(),
+            )
+        }
+        val updated = api("/Book/SetProgress/$bookId", account.token, form)
         requireStatus(updated, "OK")
     }
 
     suspend fun rateBook(bookId: Int, stars: Int) = withContext(Dispatchers.IO) {
-        require(bookId > 0) { "Neplatné ID knihy Booxy." }
+        require(bookId > 0) { "Neplatné ID knihy CBDB." }
         require(stars in 1..5) { "Hodnocení musí být v rozsahu 1 až 5." }
         val account = authenticatedAccount()
         val existing = api("/BookItems/HasRating/$bookId", account.token)
@@ -5527,80 +7929,36 @@ class BooxyRepository(context: Context) {
         requireStatus(response, "OK", "ACCEPT_OK", "DIRECT_OK")
     }
 
-    suspend fun createBook(
-        title: String,
-        author: String,
-        language: String,
-        description: String,
-        isbn: String,
-        pages: Int?,
-    ): BooxyBook? = withContext(Dispatchers.IO) {
-        require(title.isNotBlank()) { "Název knihy nesmí být prázdný." }
-        require(author.isNotBlank()) { "Zadejte alespoň jednoho autora." }
-        val account = authenticatedAccount()
-        val form = mutableListOf(
-            "lang" to supportedLanguage(language),
-            "name" to title.trim(),
-            "author" to author.trim(),
-        )
-        if (description.isNotBlank()) form += "description" to description
-        val cleanIsbn = isbn.filter(Char::isLetterOrDigit)
-        if (cleanIsbn.isNotBlank() && cleanIsbn.length !in 10..13) {
-            throw IllegalArgumentException("ISBN musí mít 10 nebo 13 znaků.")
-        }
-        val release = ";;$cleanIsbn;${pages?.takeIf { it > 0 } ?: ""}"
-        form += "releases[]" to release
-        val response = api("/Book/CreateBook", account.token, form)
-        val apiStatus = status(response)
-        if (apiStatus !in setOf("OK", "ACCEPT_OK", "DIRECT_OK")) {
-            throw apiFailure(apiStatus)
-        }
-        response.optJSONObject("book")?.let(::parseBook)
-            ?.takeIf { it.id > 0 }
-    }
-
     private fun authenticatedAccount(): BooxyAccount {
         val saved = credentialStore.read()
             ?: throw IOException("Nejprve se přihlaste k účtu CBDB / Booxy.")
-        if (saved.token.isNotBlank()) {
-            val refreshed = api("/Account/RefreshToken", saved.token)
-            when (status(refreshed)) {
-                "OK" -> {
-                    val token = refreshed.optJSONObject("user")?.optString("user_token").orEmpty()
-                    if (token.isNotBlank()) {
-                        return saved.copy(token = token).also(credentialStore::write)
-                    }
-                    throw IOException("Booxy nevrátilo nový přihlašovací token.")
+        val refreshed = api("/Account/RefreshToken", saved.token)
+        return when (status(refreshed)) {
+            "OK" -> {
+                val token = refreshed.optJSONObject("user")?.optString("user_token").orEmpty()
+                if (token.isNotBlank()) {
+                    saved.copy(token = token).also(credentialStore::write)
+                } else {
+                    throw IOException("CBDB nevrátilo nový přihlašovací token.")
                 }
-                "NOT_AUTHORIZED" -> Unit
-                else -> throw apiFailure(status(refreshed))
             }
+            "NOT_AUTHORIZED" -> {
+                credentialStore.clear()
+                throw IOException("Přihlášení k CBDB vypršela. Přihlaste se prosím znovu.")
+            }
+            else -> throw apiFailure(status(refreshed))
         }
-        val response = api(
-            "/Account/Login",
-            form = listOf("nick" to saved.username, "password" to doubleMd5(saved.password)),
-        )
-        requireStatus(response, "OK")
-        val user = response.optJSONObject("user")
-            ?: throw IOException("Odpověď Booxy neobsahuje přihlášeného uživatele.")
-        val token = user.optString("user_token")
-        val userId = user.optInt("id", 0)
-        if (token.isBlank() || userId <= 0) {
-            throw IOException("Odpověď Booxy neobsahuje platný token nebo ID uživatele.")
-        }
-        return saved.copy(userId = userId, token = token).also(credentialStore::write)
     }
 
     private fun api(
         path: String,
         token: String? = null,
         form: List<Pair<String, String>>? = null,
-        language: String = "cs",
     ): JSONObject {
         val headers = okhttp3.Headers.Builder()
             .add("App-Version", "4755")
             .add("App-Platform", "android")
-            .add("User-Lang", supportedLanguage(language))
+            .add("User-Lang", "cs")
             .add("User-Lang-Ui", "cs")
             .add("Accept-Charset", "UTF-8")
         if (!token.isNullOrBlank()) {
@@ -5619,12 +7977,12 @@ class BooxyRepository(context: Context) {
             .apply { if (body != null) post(body) }
             .build()
         return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Booxy HTTP ${response.code}.")
+            if (!response.isSuccessful) throw IOException("CBDB HTTP ${response.code}.")
             val text = response.body?.string().orEmpty()
             try {
                 JSONObject(text)
             } catch (_: JSONException) {
-                throw IOException("Booxy vrátilo neplatnou odpověď.")
+                throw IOException("CBDB vrátilo neplatnou odpověď.")
             }
         }
     }
@@ -5648,7 +8006,6 @@ class BooxyRepository(context: Context) {
         val language = when (languageValue) {
             is JSONObject -> languageValue.optString("lang", languageValue.optString("name"))
             is String -> languageValue
-            null -> ""
             else -> ""
         }
         return BooxyBook(
@@ -5657,8 +8014,7 @@ class BooxyRepository(context: Context) {
             originalTitle = json.optString("orig_name"),
             authors = authors,
             description = json.optString("description", json.optString("story")),
-            year = release?.optString("year").orEmpty()
-                .ifBlank { json.optString("orig_year") },
+            year = release?.optString("year").orEmpty().ifBlank { json.optString("orig_year") },
             isbn = release?.optString("isbn").orEmpty(),
             pages = release?.optInt("pages")?.takeIf { it > 0 },
             language = language,
@@ -5693,16 +8049,12 @@ class BooxyRepository(context: Context) {
         "WRONG_NICK_OR_PASSWORD", "WRONG_EMAIL_OR_PASSWORD" ->
             IOException("Nesprávná přezdívka nebo heslo CBDB / Booxy.")
         "EMPTY_NICK_OR_PASSWORD" -> IOException("Zadejte přezdívku a heslo.")
-        "NOT_AUTHORIZED" -> IOException("Přihlášení k Booxy vypršelo. Přihlaste se znovu.")
-        "FORBIDDEN" -> IOException("Booxy tuto operaci nepovolilo.")
-        "ISBN_ALREADY_EXISTS" -> IOException("Kniha s tímto ISBN už v katalogu existuje.")
-        "NONEXISTENT_BOOK" -> IOException("Kniha v katalogu Booxy nebyla nalezena.")
-        "BOOK_ALREADY_EXISTS" -> IOException("Kniha už v katalogu Booxy existuje.")
-        "EMPTY_CATEGORY" -> IOException("Booxy vyžaduje při vytvoření knihy kategorii.")
-        "EMPTY_RELEASE" -> IOException("Booxy vyžaduje při vytvoření knihy vydání.")
-        "NO_RESULT" -> IOException("Booxy nenašlo žádný výsledek.")
-        "" -> IOException("Booxy nevrátilo stav operace.")
-        else -> IOException("Booxy vrátilo chybu: $code")
+        "NOT_AUTHORIZED" -> IOException("Přihlášení k CBDB vypršelo. Přihlaste se znovu.")
+        "FORBIDDEN" -> IOException("CBDB tuto operaci nepovolilo.")
+        "NONEXISTENT_BOOK" -> IOException("Kniha v katalogu CBDB nebyla nalezena.")
+        "NO_RESULT" -> IOException("CBDB nenašlo žádný výsledek.")
+        "" -> IOException("CBDB nevrátilo stav operace.")
+        else -> IOException("CBDB vrátilo chybu: $code")
     }
 
     private fun isReadList(name: String): Boolean {
@@ -5716,17 +8068,6 @@ class BooxyRepository(context: Context) {
         return listOf("prave ctu", "ctu", "reading").any(value::contains)
     }
 
-    private fun normalized(value: String): String =
-        Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .trim()
-
-    private fun supportedLanguage(value: String): String {
-        val code = value.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
-        if (code.isBlank()) return "cs"
-        return code.takeIf { it in SUPPORTED_LANGUAGES } ?: "ot"
-    }
-
     private fun doubleMd5(password: String): String {
         fun md5Hex(value: String): String = MessageDigest.getInstance("MD5")
             .digest(value.toByteArray(Charsets.UTF_8))
@@ -5734,15 +8075,223 @@ class BooxyRepository(context: Context) {
         return md5Hex(md5Hex(password))
     }
 
+    internal fun buildTitleSearchQueries(rawTitle: String, rawAuthor: String): List<String> {
+        var cleaned = rawTitle
+            .replace(Regex("""\.(epub|pdf|mobi|azw3)$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\([^)]*\)"""), " ")
+            .replace(Regex("""\[[^\]]*]"""), " ")
+            .replace(Regex("""^\s*\d+\s*[-–—.:]\s*"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (cleaned.isBlank()) return emptyList()
+
+        val seriesNumber = Regex("""\b(?:\d{1,3}|(?:vol|volume|book|part)\s*\d+)\b""", RegexOption.IGNORE_CASE)
+        cleaned = cleaned.replace(seriesNumber, " ").replace(Regex("""\s+"""), " ").trim()
+        if (cleaned.isBlank()) return emptyList()
+
+        val segments = cleaned.split(Regex("""\s*[:–—-]\s*"""))
+            .map { part ->
+                part.replace(seriesNumber, " ").replace(Regex("""\s+"""), " ").trim()
+            }
+            .filter { it.length >= 4 }
+        val candidates = LinkedHashSet<String>()
+        segments.maxByOrNull(String::length)?.let { candidates += it }
+        candidates += segments.joinToString(" ")
+        candidates += segments.filterNot { it.matches(Regex("""\d+""")) }.joinToString(" ")
+        candidates += cleaned
+        val withoutLeadingStopWords = candidates.firstOrNull().orEmpty().split(Regex("""\s+"""))
+            .dropWhile { normalized(it) in LEADING_STOP_WORDS }
+            .joinToString(" ")
+            .trim()
+        if (withoutLeadingStopWords.length >= 4) candidates += withoutLeadingStopWords
+
+        return candidates.map { it.trim() }
+            .filter { it.length >= 3 }
+            .distinct()
+            .take(MAX_SEARCH_VARIANTS)
+    }
+
+    fun normalizeAuthorForInput(rawAuthor: String): String {
+        val value = rawAuthor.trim()
+            .takeUnless { it.equals("Unknown Author", ignoreCase = true) }
+            .orEmpty()
+        if (!value.contains(',')) return value
+        val parts = value.split(',').map(String::trim).filter(String::isNotBlank)
+        return if (parts.size == 2) "${parts[1]} ${parts[0]}" else value
+    }
+
+    internal fun scoreBook(book: BooxyBook, queryTitle: String, queryAuthor: String): BooxyBook {
+        val normQueryTitle = normalized(queryTitle)
+        val normTitle = normalized(book.title)
+        val normOrig = normalized(book.originalTitle)
+
+        var score = if (book.isbnMatched) 200 else 0
+        val authorMatch = scoreAuthorMatch(queryAuthor, book.authors)
+        score += authorMatch.points
+
+        fun titleSimilarity(candidate: String): Int {
+            if (candidate.isBlank() || normQueryTitle.isBlank()) return 0
+            if (candidate == normQueryTitle) return 100
+            var pts = 0
+            if (candidate.contains(normQueryTitle) || normQueryTitle.contains(candidate)) {
+                pts += 55
+            }
+            val qTokens = normQueryTitle.split(' ').filter { it.length >= 3 && it !in ALL_STOP_WORDS }.distinct()
+            val cTokens = candidate.split(' ').filter { it.length >= 2 }.toSet()
+            if (qTokens.isNotEmpty()) {
+                val hits = qTokens.count { qt -> qt in cTokens || candidate.contains(qt) }
+                pts = maxOf(pts, (hits * 50) / qTokens.size)
+            }
+            return pts
+        }
+
+        score += maxOf(titleSimilarity(normTitle), titleSimilarity(normOrig))
+        return book.copy(
+            matchScore = score,
+            authorMatched = authorMatch.matched,
+            strongAuthorMatch = authorMatch.strong,
+        )
+    }
+
+    private data class AuthorMatchResult(
+        val points: Int,
+        val matched: Boolean,
+        val strong: Boolean,
+    )
+
+    /**
+     * Resiliently matches author names regardless of order ("Karl May" vs "May, Karl"),
+     * middle names ("Karl Friedrich May"), initials ("K. May", "Uwe H. Wilken"),
+     * or localized first names ("Karel May" vs "Karl May").
+     */
+    private fun scoreAuthorMatch(queryAuthorRaw: String, bookAuthorsRaw: String): AuthorMatchResult {
+        val qNorm = normalized(queryAuthorRaw)
+        val bNorm = normalized(bookAuthorsRaw)
+        if (qNorm.isBlank() || bNorm.isBlank()) return AuthorMatchResult(0, matched = false, strong = false)
+
+        val queryCandidates = splitAuthorCandidates(queryAuthorRaw)
+        val bookCandidates = splitAuthorCandidates(bookAuthorsRaw)
+
+        var best = AuthorMatchResult(-40, matched = false, strong = false)
+        for (q in queryCandidates) {
+            for (b in bookCandidates) {
+                val candidate = compareSingleAuthor(q, b)
+                if (candidate.points > best.points) best = candidate
+            }
+        }
+        return best
+    }
+
+    private fun splitAuthorCandidates(raw: String): List<List<String>> {
+        // Split multiple authors on ';', '&', '/', ' a ', and ',' only when both sides have >= 2 words
+        // so "May, Karl" stays one author while "Karl May, Jules Verne" splits into two.
+        val primaryParts = raw.split(Regex("""\s*[;/&]\s*|\s+a\s+""", RegexOption.IGNORE_CASE))
+        val out = ArrayList<List<String>>()
+        for (part in primaryParts) {
+            val commaSplit = part.split(',').map { normalized(it) }.filter { it.isNotBlank() }
+            if (commaSplit.size > 1 && commaSplit.all { it.split(' ').size >= 2 }) {
+                commaSplit.forEach { sub ->
+                    val tokens = authorTokens(sub)
+                    if (tokens.isNotEmpty()) out += tokens
+                }
+            } else {
+                val tokens = authorTokens(normalized(part))
+                if (tokens.isNotEmpty()) out += tokens
+            }
+        }
+        return out
+    }
+
+    private fun authorTokens(norm: String): List<String> =
+        norm.split(' ')
+            .filter { it.isNotBlank() && it !in AUTHOR_NOISE_WORDS }
+
+    private fun compareSingleAuthor(qTokens: List<String>, bTokens: List<String>): AuthorMatchResult {
+        if (qTokens.isEmpty() || bTokens.isEmpty()) return AuthorMatchResult(0, matched = false, strong = false)
+
+        val qSet = qTokens.toSet()
+        val bSet = bTokens.toSet()
+        if (qSet == bSet) {
+            return AuthorMatchResult(points = 100, matched = true, strong = true)
+        }
+
+        fun tokenCompatible(a: String, b: String): Boolean {
+            if (a == b) return true
+            if (a.length == 1 && b.startsWith(a)) return true
+            if (b.length == 1 && a.startsWith(b)) return true
+            // Handles localized given names like "karel" vs "karl" or "alexander" vs "alexandr"
+            if (a.length >= 4 && b.length >= 4 && a.take(3) == b.take(3)) return true
+            return false
+        }
+
+        // Check if every token of the shorter author name matches a distinct token in the longer name
+        val (shorter, longer) = if (qTokens.size <= bTokens.size) qTokens to bTokens else bTokens to qTokens
+        val usedLonger = BooleanArray(longer.size)
+        var exactMultiCharHits = 0
+        var compatibleHits = 0
+
+        for (sTok in shorter) {
+            var matchedIdx = -1
+            // Prefer exact match first
+            for (i in longer.indices) {
+                if (!usedLonger[i] && longer[i] == sTok) {
+                    matchedIdx = i
+                    if (sTok.length >= 2) exactMultiCharHits++
+                    break
+                }
+            }
+            if (matchedIdx < 0) {
+                for (i in longer.indices) {
+                    if (!usedLonger[i] && tokenCompatible(sTok, longer[i])) {
+                        matchedIdx = i
+                        break
+                    }
+                }
+            }
+            if (matchedIdx >= 0) {
+                usedLonger[matchedIdx] = true
+                compatibleHits++
+            }
+        }
+
+        if (compatibleHits == shorter.size && exactMultiCharHits >= 1) {
+            val points = if (exactMultiCharHits >= 2 || shorter.size == 1 && exactMultiCharHits == 1 && longer.size == 1) 95 else 85
+            return AuthorMatchResult(points = points, matched = true, strong = true)
+        }
+
+        // Check surname-only match (e.g. different/abbreviated first name, or localized first name)
+        val significantExactMatches = qTokens.count { qt -> qt.length >= 3 && qt in bSet }
+        if (significantExactMatches >= 1) {
+            val points = if (significantExactMatches >= 2) 80 else 50
+            return AuthorMatchResult(points = points, matched = true, strong = significantExactMatches >= 2)
+        }
+
+        return AuthorMatchResult(points = -40, matched = false, strong = false)
+    }
+
+    private fun normalized(value: String): String =
+        Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^\\p{Alnum}]+"), " ")
+            .trim()
+
     private companion object {
         const val API = "https://ms.cbdb.cz/v2"
-        val SUPPORTED_LANGUAGES = setOf("cs", "sk", "pl", "en", "ot")
+        private const val TAG = "BooxyRepository"
+        const val MAX_SEARCH_VARIANTS = 5
+        const val STRONG_MATCH_THRESHOLD = 120
+        val LEADING_STOP_WORDS = setOf(
+            "na", "v", "ve", "u", "o", "k", "ke", "s", "se", "z", "ze", "za", "po", "pod", "nad", "do", "od", "pro",
+            "the", "a", "an", "am", "im", "in", "on", "of", "der", "die", "das", "ein", "eine", "le", "la", "les", "el",
+        )
+        val ALL_STOP_WORDS = LEADING_STOP_WORDS + setOf("and", "und", "et", "de", "del", "di", "du", "von")
+        val AUTHOR_NOISE_WORDS = setOf("dr", "prof", "ing", "mgr", "phdr", "mudr", "judr", "jr", "sr")
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/db/Entities.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.db
 
 import androidx.room.Entity
@@ -5761,10 +8310,10 @@ data class CachedExplanation(
     val explanationJson: String,
     val timestamp: Long = System.currentTimeMillis()
 )
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/db/TranslationDao.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.db
 
 import androidx.room.Dao
@@ -5785,17 +8334,17 @@ interface TranslationDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExplanation(explanation: CachedExplanation)
-    
+
     @Query("DELETE FROM translations")
     suspend fun clearTranslations()
 
     @Query("DELETE FROM explanations")
     suspend fun clearExplanations()
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/db/TranslationDatabase.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.db
 
 import android.content.Context
@@ -5803,7 +8352,11 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [CachedTranslation::class, CachedExplanation::class], version = 1, exportSchema = false)
+@Database(
+    entities = [CachedTranslation::class, CachedExplanation::class],
+    version = 1,
+    exportSchema = true,
+)
 abstract class TranslationDatabase : RoomDatabase() {
     abstract fun translationDao(): TranslationDao
 
@@ -5824,10 +8377,10 @@ abstract class TranslationDatabase : RoomDatabase() {
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/OnyxMetadataSync.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data
 
 import android.content.ContentValues
@@ -5902,7 +8455,7 @@ class DefaultContentProviderOperations(private val context: Context) : ContentPr
 
 class OnyxMetadataSync(
     private val context: Context? = null,
-    private val ops: ContentProviderOperations = context?.let { DefaultContentProviderOperations(it) } 
+    private val ops: ContentProviderOperations = context?.let { DefaultContentProviderOperations(it) }
         ?: object : ContentProviderOperations {
             override fun query(uriString: String, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
             override fun insert(uriString: String, values: Map<String, Any?>): String? = null
@@ -5924,7 +8477,22 @@ class OnyxMetadataSync(
         private var columnsLogged = false
     }
 
+    private val hasMetadataProvider: Boolean by lazy {
+        context == null || context.packageManager.resolveContentProvider(
+            "com.onyx.content.database.ContentProvider",
+            0,
+        ) != null
+    }
+
+    private val hasStatisticsProvider: Boolean by lazy {
+        context == null || context.packageManager.resolveContentProvider(
+            "com.onyx.kreader.statistics.provider",
+            0,
+        ) != null
+    }
+
     suspend fun readMetadata(bookPath: String): String = withContext(Dispatchers.IO) {
+        if (!hasMetadataProvider) return@withContext "Metadata provider unavailable"
         if (bookPath.isBlank()) return@withContext "Empty bookPath"
 
         val searchFileName = bookPath.substringAfterLast('/')
@@ -5988,6 +8556,7 @@ class OnyxMetadataSync(
         isbn: String,
         description: String
     ) = withContext(Dispatchers.IO) {
+        if (!hasMetadataProvider) return@withContext
         if (bookPath.isBlank()) return@withContext
 
         try {
@@ -6053,6 +8622,7 @@ class OnyxMetadataSync(
         bookTitle: String = "",
         position: OnyxPagePosition? = null
     ) = withContext(Dispatchers.IO) {
+        if (!hasMetadataProvider && !hasStatisticsProvider) return@withContext
         if (bookPath.isBlank()) return@withContext
 
         if (position != null && position.chapterIndex < 0) {
@@ -6063,125 +8633,127 @@ class OnyxMetadataSync(
         try {
             val searchFileName = fileName.ifBlank { bookPath.substringAfterLast('/') }
 
-            // Inspect columns once for diagnostics if needed
-            if (!columnsLogged) {
-                try {
-                    ops.query(METADATA_URI_STRING, null, null, null, null)?.use { cursor ->
-                        logger(TAG, "Available Metadata columns: ${cursor.columnNames.joinToString(", ")}")
-                        columnsLogged = true
-                    }
-                } catch (e: Exception) {
-                    logger(TAG, "Column inspection query failed: ${e.message}")
-                }
-            }
-
-            val progressStr = "$currentPage/$totalPages"
-            val now = System.currentTimeMillis()
-            val readingStatus = if (currentPage >= totalPages && totalPages > 1) 2 else 1
-
-            val selection = "nativeAbsolutePath = ? OR location = ? OR nocasePath = ? OR name = ?"
-            val selectionArgs = arrayOf(bookPath, bookPath, bookPath, searchFileName)
-
-            // 1. Query Metadata provider to fetch uuid (docId) and hashTag (md5) created during BOOX library scan
             var docId: String? = null
             var md5: String? = null
 
-            try {
-                ops.query(METADATA_URI_STRING, arrayOf("uuid", "hashTag", "nativeAbsolutePath", "progress", "readingStatus"), selection, selectionArgs, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val uuidIdx = cursor.getColumnIndex("uuid").takeIf { it != -1 }
-                        val md5Idx = cursor.getColumnIndex("hashTag").takeIf { it != -1 }
-                        if (uuidIdx != null) docId = cursor.getString(uuidIdx)
-                        if (md5Idx != null) md5 = cursor.getString(md5Idx)
+            if (hasMetadataProvider) {
+                // Inspect columns once for diagnostics if needed
+                if (!columnsLogged) {
+                    try {
+                        ops.query(METADATA_URI_STRING, null, null, null, null)?.use { cursor ->
+                            logger(TAG, "Available Metadata columns: ${cursor.columnNames.joinToString(", ")}")
+                            columnsLogged = true
+                        }
+                    } catch (e: Exception) {
+                        logger(TAG, "Column inspection query failed: ${e.message}")
                     }
                 }
-            } catch (e: Exception) {
-                logger(TAG, "Metadata query for docId/md5 failed: ${e.message}")
-            }
 
-            // 2. Values for Onyx Metadata ContentProvider:
-            // Only update reading progress and timestamps! Never overwrite scanned book metadata.
-            val values = mutableMapOf<String, Any?>(
-                "progress" to progressStr,
-                "readingStatus" to readingStatus,
-                "lastAccess" to now,
-                "updatedAt" to now,
-                "type" to "epub"
-            )
+                val progressStr = "$currentPage/$totalPages"
+                val now = System.currentTimeMillis()
+                val readingStatus = if (currentPage >= totalPages && totalPages > 1) 2 else 1
 
-            val writeLog = StringBuilder()
-            writeLog.appendLine("=== ONYX METADATA WRITE REQUEST ===")
-            writeLog.appendLine("URI: $METADATA_URI_STRING")
-            writeLog.appendLine("Selection: $selection")
-            writeLog.appendLine("SelectionArgs: [${selectionArgs.joinToString(", ")}]")
-            writeLog.appendLine("Values Payload:")
-            for ((k, v) in values) {
-                writeLog.appendLine("  $k = $v")
-            }
-            logger(TAG, writeLog.toString())
+                val selection = "nativeAbsolutePath = ? OR location = ? OR nocasePath = ? OR name = ?"
+                val selectionArgs = arrayOf(bookPath, bookPath, bookPath, searchFileName)
 
-            try {
-                val rowsUpdated = ops.update(METADATA_URI_STRING, values, selection, selectionArgs)
-                logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Primary update returned rowsUpdated=$rowsUpdated ===")
-
-                if (rowsUpdated > 0) {
-                    logger(TAG, "SUCCESS: Updated $rowsUpdated record(s) in Metadata for $searchFileName ($progressStr)")
-                } else {
-                    val altSelection = "nativeAbsolutePath LIKE ? OR nocasePath LIKE ? OR location LIKE ?"
-                    val altArgs = arrayOf("%$searchFileName%", "%$searchFileName%", "%$searchFileName%")
-                    logger(TAG, "Primary update affected 0 rows. Trying LIKE update with selection: $altSelection, args: [${altArgs.joinToString(", ")}]")
-
-                    val altUpdated = ops.update(METADATA_URI_STRING, values, altSelection, altArgs)
-                    logger(TAG, "=== ONYX METADATA WRITE RESPONSE: LIKE update returned rowsUpdated=$altUpdated ===")
-
-                    if (altUpdated > 0) {
-                        logger(TAG, "SUCCESS: Updated $altUpdated record(s) via LIKE for $searchFileName ($progressStr)")
-                    } else {
-                        logger(TAG, "LIKE update also affected 0 rows. Inserting fallback row for $searchFileName")
-                        val insertValues = values.toMutableMap()
-                        insertValues["nativeAbsolutePath"] = bookPath
-                        insertValues["location"] = bookPath
-                        insertValues["nocasePath"] = bookPath
-                        insertValues["name"] = searchFileName
-                        try {
-                            val insertResult = ops.insert(METADATA_URI_STRING, insertValues)
-                            logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Fallback insert returned URI=$insertResult ===")
-                        } catch (insertEx: Exception) {
-                            logger(TAG, "Insert fallback skipped/failed safely: ${insertEx.message}")
+                // Query provider values used to associate BOOX reading statistics.
+                try {
+                    ops.query(METADATA_URI_STRING, arrayOf("uuid", "hashTag", "nativeAbsolutePath", "progress", "readingStatus"), selection, selectionArgs, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val uuidIdx = cursor.getColumnIndex("uuid").takeIf { it != -1 }
+                            val md5Idx = cursor.getColumnIndex("hashTag").takeIf { it != -1 }
+                            if (uuidIdx != null) docId = cursor.getString(uuidIdx)
+                            if (md5Idx != null) md5 = cursor.getString(md5Idx)
                         }
                     }
+                } catch (e: Exception) {
+                    logger(TAG, "Metadata query for docId/md5 failed: ${e.message}")
                 }
-            } catch (e: Exception) {
-                logger(TAG, "=== ONYX METADATA WRITE ERROR: ${e.message} ===")
+
+                // Only update reading progress and timestamps, never scanned book metadata.
+                val values = mutableMapOf<String, Any?>(
+                    "progress" to progressStr,
+                    "readingStatus" to readingStatus,
+                    "lastAccess" to now,
+                    "updatedAt" to now,
+                    "type" to "epub"
+                )
+
+                val writeLog = StringBuilder()
+                writeLog.appendLine("=== ONYX METADATA WRITE REQUEST ===")
+                writeLog.appendLine("URI: $METADATA_URI_STRING")
+                writeLog.appendLine("Selection: $selection")
+                writeLog.appendLine("SelectionArgs: [${selectionArgs.joinToString(", ")}]")
+                writeLog.appendLine("Values Payload:")
+                for ((k, v) in values) {
+                    writeLog.appendLine("  $k = $v")
+                }
+                logger(TAG, writeLog.toString())
+
+                try {
+                    val rowsUpdated = ops.update(METADATA_URI_STRING, values, selection, selectionArgs)
+                    logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Primary update returned rowsUpdated=$rowsUpdated ===")
+
+                    if (rowsUpdated > 0) {
+                        logger(TAG, "SUCCESS: Updated $rowsUpdated record(s) in Metadata for $searchFileName ($progressStr)")
+                    } else {
+                        val altSelection = "nativeAbsolutePath LIKE ? OR nocasePath LIKE ? OR location LIKE ?"
+                        val altArgs = arrayOf("%$searchFileName%", "%$searchFileName%", "%$searchFileName%")
+                        logger(TAG, "Primary update affected 0 rows. Trying LIKE update with selection: $altSelection, args: [${altArgs.joinToString(", ")}]")
+
+                        val altUpdated = ops.update(METADATA_URI_STRING, values, altSelection, altArgs)
+                        logger(TAG, "=== ONYX METADATA WRITE RESPONSE: LIKE update returned rowsUpdated=$altUpdated ===")
+
+                        if (altUpdated > 0) {
+                            logger(TAG, "SUCCESS: Updated $altUpdated record(s) via LIKE for $searchFileName ($progressStr)")
+                        } else {
+                            logger(TAG, "LIKE update also affected 0 rows. Inserting fallback row for $searchFileName")
+                            val insertValues = values.toMutableMap()
+                            insertValues["nativeAbsolutePath"] = bookPath
+                            insertValues["location"] = bookPath
+                            insertValues["nocasePath"] = bookPath
+                            insertValues["name"] = searchFileName
+                            try {
+                                val insertResult = ops.insert(METADATA_URI_STRING, insertValues)
+                                logger(TAG, "=== ONYX METADATA WRITE RESPONSE: Fallback insert returned URI=$insertResult ===")
+                            } catch (insertEx: Exception) {
+                                logger(TAG, "Insert fallback skipped/failed safely: ${insertEx.message}")
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    logger(TAG, "=== ONYX METADATA WRITE ERROR: ${e.message} ===")
+                }
             }
 
-            // 3. Sync Onyx Reading Statistics Provider if docId (uuid) and md5 (hashTag) are present
-            val titleName = bookTitle.ifBlank { searchFileName }
-            val relProgress = if (totalPages > 0) (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f) else 0f
+            if (hasStatisticsProvider) {
+                val titleName = bookTitle.ifBlank { searchFileName }
+                val relProgress = if (totalPages > 0) (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f) else 0f
 
-            val statValues = mutableMapOf<String, Any?>(
-                "type" to 1, // TYPE_READ_TIME = 1
-                "status" to 0, // STATUS_LOCAL = 0
-                "eventTime" to now,
-                "durationTime" to 5000L,
-                "readingProgress" to relProgress,
-                "hideRecord" to 0,
-                "currPage" to currentPage,
-                "lastPage" to totalPages,
-                "docId" to docId,
-                "md5" to md5,
-                "name" to titleName,
-                "title" to titleName,
-                "path" to bookPath,
-                "sid" to UUID.randomUUID().toString(),
-                "action" to "add"
-            )
+                val statValues = mutableMapOf<String, Any?>(
+                    "type" to 1, // TYPE_READ_TIME = 1
+                    "status" to 0, // STATUS_LOCAL = 0
+                    "eventTime" to System.currentTimeMillis(),
+                    "durationTime" to 5000L,
+                    "readingProgress" to relProgress,
+                    "hideRecord" to 0,
+                    "currPage" to currentPage,
+                    "lastPage" to totalPages,
+                    "docId" to docId,
+                    "md5" to md5,
+                    "name" to titleName,
+                    "title" to titleName,
+                    "path" to bookPath,
+                    "sid" to UUID.randomUUID().toString(),
+                    "action" to "add"
+                )
 
-            try {
-                val statResult = ops.insert(STATISTICS_URI_STRING, statValues)
-                logger(TAG, "=== ONYX STATISTICS INSERT: $STATISTICS_URI_STRING -> $statResult (page $currentPage/$totalPages) ===")
-            } catch (statEx: Exception) {
-                logger(TAG, "Onyx Statistics insert skipped/failed: ${statEx.message}")
+                try {
+                    val statResult = ops.insert(STATISTICS_URI_STRING, statValues)
+                    logger(TAG, "=== ONYX STATISTICS INSERT: $STATISTICS_URI_STRING -> $statResult (page $currentPage/$totalPages) ===")
+                } catch (statEx: Exception) {
+                    logger(TAG, "Onyx Statistics insert skipped/failed: ${statEx.message}")
+                }
             }
 
             // 4. Broadcast BOOX Widget Update
@@ -6200,21 +8772,108 @@ class OnyxMetadataSync(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/ReaderRepository.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.drobosoft.DReader.reader.epub.EpubBook
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class ReaderRepository(context: Context) {
 	val context: Context = context.applicationContext
+
+	fun isPdfUri(uri: Uri): Boolean {
+		val uriStr = uri.toString().lowercase()
+		if (uriStr.endsWith(".pdf") || uriStr.contains(".pdf?")) return true
+		val mime = try {
+			context.contentResolver.getType(uri)
+		} catch (_: Exception) {
+			null
+		}
+		return mime != null && mime.equals("application/pdf", ignoreCase = true)
+	}
+
+	suspend fun resolveBookPathAndFileName(book: EpubBook?, uriString: String): Pair<String, String> =
+		withContext(Dispatchers.IO) {
+			val archivePath = book?.archiveFile?.absolutePath
+
+			if (uriString.startsWith("file://")) {
+				val path = Uri.parse(uriString).path.orEmpty()
+				return@withContext Pair(path, path.substringAfterLast('/'))
+			}
+
+			if (uriString.startsWith("content://")) {
+				val uri = try {
+					Uri.parse(uriString)
+				} catch (_: Exception) {
+					null
+				}
+				if (uri != null) {
+					try {
+						context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+							if (cursor.moveToFirst()) {
+								val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it != -1 }
+								val dataIdx = cursor.getColumnIndex("_data").takeIf { it != -1 }
+								val name = if (nameIdx != null) cursor.getString(nameIdx) else null
+								val data = if (dataIdx != null) cursor.getString(dataIdx) else null
+								if (!data.isNullOrBlank() && File(data).isFile) {
+									return@withContext Pair(data, name ?: data.substringAfterLast('/'))
+								}
+								if (!name.isNullOrBlank()) {
+									val candidate = File("/storage/emulated/0/Books/$name")
+									if (candidate.isFile) return@withContext Pair(candidate.absolutePath, name)
+								}
+							}
+						}
+					} catch (_: Throwable) {
+					}
+
+					val uriPath = uri.path.orEmpty()
+					val fileName = uriPath.substringAfterLast('/').ifBlank { uri.lastPathSegment.orEmpty() }
+					val relPath = when {
+						uriPath.contains("/external_files/") -> uriPath.substringAfter("/external_files/")
+						uriPath.contains("/external/") -> uriPath.substringAfter("/external/")
+						else -> uriPath.trimStart('/')
+					}
+					val candidate1 = File("/storage/emulated/0", relPath)
+					if (candidate1.isFile) {
+						return@withContext Pair(candidate1.absolutePath, fileName.ifBlank { candidate1.name })
+					}
+
+					if (fileName.isNotBlank()) {
+						for (dir in listOf(
+							"/storage/emulated/0/Books",
+							"/storage/emulated/0/Download",
+							"/storage/emulated/0/Documents",
+							"/storage/emulated/0",
+						)) {
+							val candidate = File(dir, fileName)
+							if (candidate.isFile) return@withContext Pair(candidate.absolutePath, fileName)
+						}
+					}
+				}
+			}
+
+			if (!archivePath.isNullOrBlank() && !archivePath.contains("/cache/")) {
+				return@withContext Pair(archivePath, archivePath.substringAfterLast('/'))
+			}
+
+			val fallbackPath = archivePath ?: uriString
+			val fileName = book?.title?.let { "$it.epub" } ?: fallbackPath.substringAfterLast('/')
+			Pair(fallbackPath, fileName)
+		}
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/data/UserPreferencesRepository.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data
 
 import android.content.Context
@@ -6237,12 +8896,12 @@ data class CustomAiProvider(
     val model: String = "openai/gpt-oss-120b",
     val apiKey: String = ""
 ) {
-    fun toJSON(): JSONObject = JSONObject().apply {
+    fun toJSON(includeApiKey: Boolean = false): JSONObject = JSONObject().apply {
         put("id", id)
         put("name", name)
         put("url", url)
         put("model", model)
-        put("apiKey", apiKey)
+        if (includeApiKey) put("apiKey", apiKey)
     }
 
     companion object {
@@ -6270,21 +8929,15 @@ data class BookTranslationSettings(
 )
 
 internal fun resolveBookTranslationSettings(
-    savedSettings: BookTranslationSettings?,
-    wasPreviouslyOpened: Boolean,
-    globalSettings: UserSettings
+    savedSettings: BookTranslationSettings?
 ): BookTranslationSettings {
-    val settings = savedSettings ?: if (wasPreviouslyOpened) {
-        BookTranslationSettings(globalSettings.showTranslations, globalSettings.manualTranslation)
-    } else {
-        BookTranslationSettings()
-    }
+    val settings = savedSettings ?: BookTranslationSettings(showTranslations = false, manualTranslation = false)
     return if (settings.showTranslations) settings.copy(manualTranslation = false) else settings
 }
 
 data class UserSettings(
     // Display
-    val fontSize: Int = 18,
+    val fontSize: Int = 20,
     val lineSpacing: Float = 1.2f,
     val margin: Int = 16,
     val leftMargin: Int = 16,
@@ -6302,20 +8955,20 @@ data class UserSettings(
     val translationFontSize: Int = 16,
     val translationFontFamily: String = "Sans-Serif Font",
     val overrideBookFont: Boolean = false,
-    val minFontSize: Int = 8,
+    val minFontSize: Int = 14,
     val fontWeight: Int = 400,
-    val fontFamily: String = "Sans-Serif Font",
+    val fontFamily: String = "Original Book Font",
     val serifFont: String = "Bitter",
     val sansSerifFont: String = "Roboto",
     val monospaceFont: String = "Consolas",
-    
+
     // Controls
     val useHwButtons: Boolean = true,
     val reverseHwButtons: Boolean = false,
     val useEdgeZones: Boolean = true,
     val edgeZoneWidth: Float = 0.15f,
     val longPressDuration: Long = 500L,
-    
+
     // Translation
     val translationProvider: String = "google",
     val sourceLanguage: String = "auto",
@@ -6328,11 +8981,11 @@ data class UserSettings(
     val customAiProviders: List<CustomAiProvider> = emptyList(),
     val activeCustomAiProviderId: String? = null,
     val translationProviderOrder: List<String> = emptyList(),
-    
+
     // Word Explanation settings
     val termExplanationProviderId: String? = null,
     val useWiktionaryFallback: Boolean = true,
-    
+
     // PDF Global Defaults
     val pdfAutoCrop: Boolean = false,
     val pdfCropTopPct: Float = 0f,
@@ -6366,7 +9019,10 @@ data class UserSettings(
         }
 }
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository(
+    private val context: Context,
+    private val apiKeyStore: ApiKeyStore = ApiKeySecretStore(context),
+) {
 
     private object Keys {
         val LAST_BOOK_URI = stringPreferencesKey("last_book_uri")
@@ -6394,20 +9050,20 @@ class UserPreferencesRepository(private val context: Context) {
         val SERIF_FONT = stringPreferencesKey("serif_font")
         val SANS_SERIF_FONT = stringPreferencesKey("sans_serif_font")
         val MONOSPACE_FONT = stringPreferencesKey("monospace_font")
-        
+
         val USE_HW_BUTTONS = booleanPreferencesKey("use_hw_buttons")
         val REVERSE_HW_BUTTONS = booleanPreferencesKey("reverse_hw_buttons")
         val USE_EDGE_ZONES = booleanPreferencesKey("use_edge_zones")
         val EDGE_ZONE_WIDTH = floatPreferencesKey("edge_zone_width")
         val LONG_PRESS_DURATION = longPreferencesKey("long_press_duration")
-        
+
         val TRANSLATION_PROVIDER = stringPreferencesKey("translation_provider")
         val SOURCE_LANGUAGE = stringPreferencesKey("source_language")
         val TARGET_LANGUAGE = stringPreferencesKey("target_language")
         val REASONING_EFFORT = stringPreferencesKey("reasoning_effort")
         val TEMPERATURE = floatPreferencesKey("temperature")
         val LONG_PARAGRAPH_THRESHOLD = intPreferencesKey("long_paragraph_threshold")
-        
+
         val BOOX_OPTIMIZATION = booleanPreferencesKey("boox_optimization")
         val REFRESH_MODE = stringPreferencesKey("refresh_mode")
         val FULL_REFRESH_INTERVAL = intPreferencesKey("full_refresh_interval")
@@ -6425,17 +9081,59 @@ class UserPreferencesRepository(private val context: Context) {
         val PDF_CROP_RIGHT_PCT = floatPreferencesKey("pdf_crop_right_pct")
     }
 
-    val userSettings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+    private fun parseProvidersWithSecrets(prefs: Preferences): List<CustomAiProvider> {
         val providersJson = prefs[Keys.CUSTOM_AI_PROVIDERS] ?: "[]"
-        val providers = try {
+        val storedKeys = apiKeyStore.readAll()
+        val parsed = try {
             val arr = JSONArray(providersJson)
-            List(arr.length()) { i -> CustomAiProvider.fromJSON(arr.getJSONObject(i)) }
-        } catch (e: Exception) {
-            emptyList<CustomAiProvider>()
+            List(arr.length()) { i ->
+                CustomAiProvider.fromJSON(arr.getJSONObject(i))
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
+        return parsed.map { provider ->
+            val resolvedKey =
+                storedKeys[provider.id]?.takeIf { it.isNotBlank() }
+                    ?: provider.apiKey
+            provider.copy(apiKey = resolvedKey)
+        }
+    }
+
+    suspend fun migratePlaintextApiKeysIfNeeded() {
+        context.dataStore.edit { prefs ->
+            val providersJson =
+                prefs[Keys.CUSTOM_AI_PROVIDERS] ?: return@edit
+            val parsed = try {
+                val arr = JSONArray(providersJson)
+                List(arr.length()) { i ->
+                    CustomAiProvider.fromJSON(arr.getJSONObject(i))
+                }
+            } catch (_: Exception) {
+                return@edit
+            }
+            val legacyKeys = parsed
+                .filter { it.apiKey.isNotBlank() }
+                .associate { it.id to it.apiKey }
+            if (legacyKeys.isEmpty()) return@edit
+
+            val merged = apiKeyStore.readAll().toMutableMap()
+            merged.putAll(legacyKeys)
+            apiKeyStore.writeAll(merged)
+
+            val sanitized = JSONArray()
+            parsed.forEach {
+                sanitized.put(it.toJSON(includeApiKey = false))
+            }
+            prefs[Keys.CUSTOM_AI_PROVIDERS] = sanitized.toString()
+        }
+    }
+
+    val userSettings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+        val providers = parseProvidersWithSecrets(prefs)
 
         UserSettings(
-            fontSize = prefs[Keys.FONT_SIZE] ?: 18,
+            fontSize = prefs[Keys.FONT_SIZE] ?: 20,
             lineSpacing = prefs[Keys.LINE_SPACING] ?: 1.2f,
             margin = prefs[Keys.MARGIN] ?: 16,
             leftMargin = prefs[Keys.LEFT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
@@ -6453,9 +9151,9 @@ class UserPreferencesRepository(private val context: Context) {
             translationFontSize = prefs[Keys.TRANSLATION_FONT_SIZE] ?: 16,
             translationFontFamily = prefs[Keys.TRANSLATION_FONT_FAMILY] ?: "Sans-Serif Font",
             overrideBookFont = prefs[Keys.OVERRIDE_BOOK_FONT] ?: false,
-            minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 8,
+            minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 14,
             fontWeight = prefs[Keys.FONT_WEIGHT] ?: 400,
-            fontFamily = prefs[Keys.FONT_FAMILY] ?: "Sans-Serif Font",
+            fontFamily = prefs[Keys.FONT_FAMILY] ?: "Original Book Font",
             serifFont = prefs[Keys.SERIF_FONT] ?: "Bitter",
             sansSerifFont = prefs[Keys.SANS_SERIF_FONT] ?: "Roboto",
             monospaceFont = prefs[Keys.MONOSPACE_FONT] ?: "Consolas",
@@ -6489,16 +9187,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun updateSettings(update: (UserSettings) -> UserSettings) {
         context.dataStore.edit { prefs ->
-            val providersJson = prefs[Keys.CUSTOM_AI_PROVIDERS] ?: "[]"
-            val providers = try {
-                val arr = JSONArray(providersJson)
-                List(arr.length()) { i -> CustomAiProvider.fromJSON(arr.getJSONObject(i)) }
-            } catch (e: Exception) {
-                emptyList<CustomAiProvider>()
-            }
+            val providers = parseProvidersWithSecrets(prefs)
 
             val current = UserSettings(
-                fontSize = prefs[Keys.FONT_SIZE] ?: 18,
+                fontSize = prefs[Keys.FONT_SIZE] ?: 20,
                 lineSpacing = prefs[Keys.LINE_SPACING] ?: 1.2f,
                 margin = prefs[Keys.MARGIN] ?: 16,
                 leftMargin = prefs[Keys.LEFT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
@@ -6518,7 +9210,7 @@ class UserPreferencesRepository(private val context: Context) {
                 overrideBookFont = prefs[Keys.OVERRIDE_BOOK_FONT] ?: false,
                 minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 8,
                 fontWeight = prefs[Keys.FONT_WEIGHT] ?: 400,
-                fontFamily = prefs[Keys.FONT_FAMILY] ?: "Sans-Serif Font",
+                fontFamily = prefs[Keys.FONT_FAMILY] ?: "Original Book Font",
                 serifFont = prefs[Keys.SERIF_FONT] ?: "Bitter",
                 sansSerifFont = prefs[Keys.SANS_SERIF_FONT] ?: "Roboto",
                 monospaceFont = prefs[Keys.MONOSPACE_FONT] ?: "Consolas",
@@ -6587,8 +9279,16 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.REFRESH_MODE] = updated.refreshMode
             prefs[Keys.FULL_REFRESH_INTERVAL] = updated.fullRefreshInterval
 
+            apiKeyStore.writeAll(
+                updated.customAiProviders
+                    .filter { it.apiKey.isNotBlank() }
+                    .associate { it.id to it.apiKey }
+            )
+
             val updatedProvidersArr = JSONArray()
-            updated.customAiProviders.forEach { updatedProvidersArr.put(it.toJSON()) }
+            updated.customAiProviders.forEach {
+                updatedProvidersArr.put(it.toJSON(includeApiKey = false))
+            }
             prefs[Keys.CUSTOM_AI_PROVIDERS] = updatedProvidersArr.toString()
             prefs[Keys.ACTIVE_CUSTOM_AI_PROVIDER_ID] = updated.activeCustomAiProviderId ?: ""
             prefs[Keys.TRANSLATION_PROVIDER_ORDER] = JSONArray(updated.translationProviderOrder).toString()
@@ -6599,6 +9299,14 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.PDF_CROP_BOTTOM_PCT] = updated.pdfCropBottomPct
             prefs[Keys.PDF_CROP_LEFT_PCT] = updated.pdfCropLeftPct
             prefs[Keys.PDF_CROP_RIGHT_PCT] = updated.pdfCropRightPct
+
+            val activeBookUri = prefs[Keys.LAST_BOOK_URI]
+            if (!activeBookUri.isNullOrBlank()) {
+                val automaticKey = booleanPreferencesKey("book_show_translations_$activeBookUri")
+                val manualKey = booleanPreferencesKey("book_manual_translation_$activeBookUri")
+                prefs[automaticKey] = updated.showTranslations
+                prefs[manualKey] = updated.manualTranslation
+            }
         }
     }
 
@@ -6608,7 +9316,7 @@ class UserPreferencesRepository(private val context: Context) {
     } catch (_: Exception) {
         emptyList()
     }
-    
+
     suspend fun saveBookmarks(bookId: String, bookmarksJson: String) {
         context.dataStore.edit { prefs ->
             val allBookmarks = try {
@@ -6672,6 +9380,18 @@ class UserPreferencesRepository(private val context: Context) {
                 )
             }
         }
+
+    suspend fun saveBookTitleOverride(bookId: String, title: String) {
+        val normalizedTitle = title.trim()
+        require(normalizedTitle.isNotEmpty()) { "Book title cannot be blank." }
+        val key = stringPreferencesKey("book_title_override_$bookId")
+        context.dataStore.edit { prefs -> prefs[key] = normalizedTitle }
+    }
+
+    fun getBookTitleOverride(bookId: String): Flow<String?> {
+        val key = stringPreferencesKey("book_title_override_$bookId")
+        return context.dataStore.data.map { prefs -> prefs[key]?.takeIf { it.isNotBlank() } }
+    }
 
     suspend fun saveLastChapter(
         bookId: String,
@@ -6739,7 +9459,7 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    fun getLastChapter(bookId: String): Flow<Int?> = context.dataStore.data.map { 
+    fun getLastChapter(bookId: String): Flow<Int?> = context.dataStore.data.map {
         it[intPreferencesKey("chapter_$bookId")]
     }
 
@@ -6752,7 +9472,7 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[key] = progress }
     }
 
-    fun getLastScroll(bookId: String): Flow<Float?> = context.dataStore.data.map { 
+    fun getLastScroll(bookId: String): Flow<Float?> = context.dataStore.data.map {
         it[floatPreferencesKey("scroll_$bookId")]
     }
 
@@ -6773,10 +9493,10 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/epub/EpubArchive.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import org.w3c.dom.Document
@@ -7610,10 +10330,10 @@ private fun findClosingTagEnd(html: String, from: Int, end: Int, closingPrefix: 
     }
     return end
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/epub/EpubEngine.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import android.content.Context
@@ -7623,6 +10343,7 @@ import com.drobosoft.DReader.data.UserSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
+import org.jsoup.nodes.DataNode
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Document.OutputSettings.Syntax
 import org.jsoup.nodes.Entities
@@ -7636,6 +10357,7 @@ private const val EpubMetaFileName = ".dreader_epub_meta"
 internal const val VirtualEpubHost = "epub.local"
 internal const val VirtualEpubOrigin = "https://$VirtualEpubHost/"
 internal const val VirtualReaderCssPath = "__dreader_style.css"
+internal const val ReaderCssElementId = "__dreader_reader_css"
 internal const val VirtualSelectionJsPath = "__dreader_selection.js"
 
 private val CssUrlRegex = Regex("""url\(\s*(['"]?)(.*?)\1\s*\)""", RegexOption.IGNORE_CASE)
@@ -8022,11 +10744,14 @@ object EpubEngine {
 
         if (includeExternalCssLink) {
             head.appendElement("link")
+                .attr("id", ReaderCssElementId)
                 .attr("rel", "stylesheet")
                 .attr("type", "text/css")
                 .attr("href", "$VirtualEpubOrigin$VirtualReaderCssPath")
         } else {
-            head.appendElement("style").appendText(buildReaderCss(settings, segment.fixedLayout))
+            head.appendElement("style")
+                .attr("id", ReaderCssElementId)
+                .appendChild(DataNode(buildReaderCss(settings, segment.fixedLayout)))
         }
 
         if (includeExternalCssLink) {
@@ -8042,7 +10767,7 @@ object EpubEngine {
         if (isFrontMatter) paginator.addClass("dreader-front-matter")
         originalContent.forEach { paginator.appendChild(it) }
 
-        head.appendElement("script").appendText(buildPaginationScript())
+        head.appendElement("script").appendChild(DataNode(buildPaginationScript()))
 
         sourceDoc.outputSettings()
             .prettyPrint(false)
@@ -8058,9 +10783,9 @@ object EpubEngine {
             var docEl = document.documentElement;
             if (docEl) {
                 var r = docEl.getBoundingClientRect();
-                if (r && r.width > 0) return r.width;
+                if (r && r.width > 0) return Math.floor(r.width);
             }
-            return Math.max(1, window.innerWidth || 1);
+            return Math.max(1, Math.floor(window.innerWidth || 1));
         }
 
         function dreaderApplySegmentBounds() {
@@ -8209,19 +10934,27 @@ object EpubEngine {
         function dreaderNotifyInitialReady() {
             dreaderInitPagination();
             dreaderRunInitialNavigation();
-            if (window.AndroidBridge && typeof window.AndroidBridge.onInitialLayoutReady === 'function') {
-                var info = dreaderGetPageInfo();
-                var rawAnchor = window.dreaderSelection && window.dreaderSelection.getReadingAnchor
-                    ? window.dreaderSelection.getReadingAnchor()
-                    : null;
-                var anchor = null;
-                try { anchor = rawAnchor ? JSON.parse(rawAnchor) : null; } catch (_) {}
-                window.AndroidBridge.onInitialLayoutReady(JSON.stringify({ pageInfo: info, readingAnchor: anchor }));
-            }
+            requestAnimationFrame(function() {
+                if (window.AndroidBridge && typeof window.AndroidBridge.onInitialLayoutReady === 'function') {
+                    var info = dreaderGetPageInfo();
+                    var rawAnchor = window.dreaderSelection && window.dreaderSelection.getReadingAnchor
+                        ? window.dreaderSelection.getReadingAnchor()
+                        : null;
+                    var anchor = null;
+                    try { anchor = rawAnchor ? JSON.parse(rawAnchor) : null; } catch (_) {}
+                    window.AndroidBridge.onInitialLayoutReady(JSON.stringify({ pageInfo: info, readingAnchor: anchor }));
+                }
+            });
+        }
+
+        function dreaderHandleResize() {
+            var prevPage = dreaderGetPageInfo().currentPage;
+            dreaderInitPagination();
+            dreaderGoToPage(prevPage);
         }
 
         window.addEventListener('DOMContentLoaded', dreaderInitPagination);
-        window.addEventListener('resize', dreaderInitPagination);
+        window.addEventListener('resize', dreaderHandleResize);
         window.addEventListener('load', function() {
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(function() {
@@ -8434,10 +11167,10 @@ object EpubEngine {
         return runCatching { normalizeArchivePath(combined) }.getOrDefault(cleanRelative)
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/epub/EpubFrontMatterLayout.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import org.jsoup.nodes.Document
@@ -8484,10 +11217,10 @@ internal object EpubFrontMatterLayout {
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/epub/EpubModels.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import java.io.File
@@ -8588,10 +11321,10 @@ data class ChapterPageInfo(
     val currentPage: Int,
     val totalPages: Int,
 )
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/epub/EpubScriptSanitizer.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import org.jsoup.nodes.Document
@@ -8615,10 +11348,10 @@ internal object EpubScriptSanitizer {
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/pdf/PdfBoxInternalLinkReader.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.pdf
 
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -8753,10 +11486,10 @@ internal class PdfBoxInternalLinkReader(private val pdfFile: File) : Closeable {
         document = null
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/pdf/PdfEngine.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.pdf
 
 import android.content.Context
@@ -9301,10 +12034,10 @@ class PdfEngine private constructor(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/reader/pdf/PdfModels.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.pdf
 
 import org.json.JSONObject
@@ -9453,39 +12186,66 @@ data class PdfSettings(
         )
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/BooxyBookActions.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -9494,17 +12254,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.drobosoft.DReader.BuildConfig
 import com.drobosoft.DReader.data.booxy.BooxyBook
+import com.drobosoft.DReader.data.booxy.BooxyBookUserState
 import com.drobosoft.DReader.data.booxy.BooxyRepository
 import com.drobosoft.DReader.reader.epub.EpubBook
+import com.drobosoft.DReader.ui.settings.SettingHeader
+import com.drobosoft.DReader.ui.settings.SettingsGroupContainer
 import kotlinx.coroutines.launch
+import org.jsoup.Jsoup
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BooxyBookActionsDialog(
     book: EpubBook,
@@ -9514,330 +12285,759 @@ fun BooxyBookActionsDialog(
     val context = LocalContext.current
     val repository = remember(context) { BooxyRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
+
+    val defaultAuthorHint = remember(book.author, repository) {
+        repository.normalizeAuthorForInput(book.author)
+    }
+    val suggestedTitleQueries = remember(book.title, defaultAuthorHint, repository) {
+        repository.buildTitleSearchQueries(book.title, defaultAuthorHint)
+    }
+
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var hasSavedAccount by remember { mutableStateOf(false) }
-    var searchOriginalTitles by remember { mutableStateOf(true) }
-    var searchLanguage by remember {
-        mutableStateOf(book.language.substringBefore('-').substringBefore('_').ifBlank { "cs" })
-    }
+    var showLoginBox by remember { mutableStateOf(false) }
+
+    var query by remember { mutableStateOf(suggestedTitleQueries.firstOrNull() ?: book.title) }
+    var authorFilter by remember { mutableStateOf(defaultAuthorHint) }
+    var onlyAuthorMatches by remember { mutableStateOf(true) }
+    var preferOriginalTitles by remember { mutableStateOf(false) }
+
     var results by remember { mutableStateOf<List<BooxyBook>>(emptyList()) }
+    var executedQueries by remember { mutableStateOf<List<String>>(emptyList()) }
+    var debugTrace by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedBook by remember { mutableStateOf<BooxyBook?>(null) }
-    var query by remember { mutableStateOf(book.title) }
-    var createMode by remember { mutableStateOf(false) }
-    var createTitle by remember { mutableStateOf(book.title) }
-    var createAuthor by remember { mutableStateOf(book.author.takeUnless { it == "Unknown Author" }.orEmpty()) }
-    var createIsbn by remember { mutableStateOf(book.identifier.orEmpty()) }
-    var createDescription by remember { mutableStateOf(book.description) }
-    var ratingChoice by remember { mutableStateOf(0) }
+    var userBookState by remember { mutableStateOf<BooxyBookUserState?>(null) }
+    var ratingChoice by remember { mutableIntStateOf(0) }
+
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     fun runAction(action: suspend () -> Unit) {
         if (busy) return
         scope.launch {
             busy = true
-            message = null
-            error = null
+            statusMessage = null
+            errorMessage = null
             try {
                 action()
             } catch (failure: Exception) {
-                error = failure.message ?: "Operaci Booxy se nepodařilo dokončit."
+                errorMessage = failure.message ?: "Operaci CBDB se nepodařilo dokončit."
             } finally {
                 busy = false
             }
         }
     }
 
-    fun search() {
+    fun performSearch() {
         runAction {
             selectedBook = null
-            createMode = false
-            val languages = listOf("cs", searchLanguage)
-            results = repository.searchBooks(
+            userBookState = null
+            val outcome = repository.searchBooksSmart(
                 title = query,
+                authorHint = authorFilter,
                 isbn = book.identifier,
-                languages = languages,
-                includeOriginalTitles = searchOriginalTitles,
+                preferOriginalTitles = preferOriginalTitles,
             )
-            if (results.isEmpty()) {
-                message = "Kniha nebyla nalezena. Můžete upravit údaje a navrhnout její přidání."
+            results = outcome.books
+            executedQueries = outcome.executedQueries
+            debugTrace = outcome.debugTrace
+            if (outcome.books.isEmpty()) {
+                statusMessage = "Na CBDB nebyla nalezena žádná kniha."
             }
         }
     }
 
-    LaunchedEffect(repository) {
-        var accountLoadFailed = false
-        try {
-            val saved = repository.savedUsername()
-            if (saved != null) {
-                username = saved
-                hasSavedAccount = true
-            }
-        } catch (failure: Exception) {
-            error = failure.message ?: "Uložený účet Booxy se nepodařilo načíst."
-            accountLoadFailed = true
+    fun selectResult(item: BooxyBook) {
+        runAction {
+            val detail = repository.bookDetails(item.id)
+            selectedBook = detail.copy(
+                matchScore = item.matchScore,
+                authorMatched = item.authorMatched,
+                strongAuthorMatch = item.strongAuthorMatch,
+                isbnMatched = item.isbnMatched,
+            )
+            val state = repository.fetchUserBookState(detail.id)
+            userBookState = state
+            ratingChoice = state.userStars
         }
-        if (!accountLoadFailed) search()
+    }
+
+    LaunchedEffect(repository) {
+        val saved = repository.savedUsername()
+        if (saved != null) {
+            username = saved
+            hasSavedAccount = true
+        }
+        performSearch()
+    }
+
+    val authorMatchedResults = remember(results) {
+        results.filter { it.authorMatched || it.isbnMatched }
+    }
+    val displayedResults = if (onlyAuthorMatches && authorFilter.isNotBlank() && authorMatchedResults.isNotEmpty()) {
+        authorMatchedResults
+    } else {
+        results
     }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.96f).heightIn(max = 720.dp),
-            shape = MaterialTheme.shapes.large,
-            color = Color.White,
-            contentColor = Color.Black,
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "CBDB / BOOXY",
-                        modifier = Modifier.weight(1f),
-                        fontWeight = FontWeight.Black,
-                        color = Color.Black,
-                    )
-                    TextButton(onClick = onDismiss) { Text("ZAVŘÍT") }
-                }
-                HorizontalDivider(color = Color.Black)
-                Spacer(Modifier.height(10.dp))
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+        CompositionLocalProvider(LocalOverscrollFactory provides null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.88f)
+                        .align(Alignment.BottomCenter)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                    shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                    color = Color.White,
+                    contentColor = Color.Black,
+                    border = BorderStroke(1.dp, Color.Black),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                 ) {
-                    item {
-                        if (hasSavedAccount) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Účet: $username",
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                TextButton(onClick = {
-                                    runAction {
-                                        repository.signOut()
-                                        hasSavedAccount = false
-                                        username = ""
-                                        password = ""
-                                        message = "Účet Booxy byl odhlášen a odstraněn."
-                                    }
-                                }) { Text("ODHLÁSIT") }
-                            }
-                        } else {
-                            Text("Přihlášení (údaje jsou šifrovaně uloženy pouze v tomto zařízení)")
-                            OutlinedTextField(
-                                value = username,
-                                onValueChange = { username = it },
-                                label = { Text("Přezdívka CBDB") },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                            )
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                label = { Text("Heslo") },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                            )
-                            Button(
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Top bar unified with SettingsScreenFrame / ReaderTOC
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .height(46.dp)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
                                 onClick = {
-                                    runAction {
-                                        repository.signIn(username, password)
-                                        password = ""
-                                        hasSavedAccount = true
-                                        message = "Přihlášení k Booxy bylo uloženo."
+                                    if (selectedBook != null) {
+                                        selectedBook = null
+                                        statusMessage = null
+                                        errorMessage = null
+                                    } else {
+                                        onDismiss()
                                     }
                                 },
-                                enabled = !busy && username.isNotBlank() && password.isNotBlank(),
-                            ) { Text("PŘIHLÁSIT A ULOŽIT ÚČET") }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-                        Text("Hledat profil knihy", fontWeight = FontWeight.Bold)
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            label = { Text("Název") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = searchLanguage,
-                            onValueChange = { searchLanguage = it.take(5) },
-                            label = { Text("Jazyk hledání (např. cs, en, sk)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(
-                                checked = searchOriginalTitles,
-                                onCheckedChange = { searchOriginalTitles = it },
-                            )
-                            Text("Zkusit hledat také v originálním názvu (experimentální)")
-                        }
-                        Button(onClick = ::search, enabled = !busy && query.isNotBlank()) {
-                            Text("HLEDAT")
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        message?.let { Text(it, color = Color(0xFF245B2A)) }
-                        error?.let { Text(it, color = Color(0xFFB00020)) }
-                        if (busy) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.Black)
-                        }
-
-                        selectedBook?.let { selected ->
-                            Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(color = Color.Black)
-                            Text(selected.title, fontWeight = FontWeight.Black)
-                            if (selected.originalTitle.isNotBlank() && selected.originalTitle != selected.title) {
-                                Text("Originální název: ${selected.originalTitle}")
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (selectedBook != null) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Close,
+                                    contentDescription = if (selectedBook != null) "Zpět na výsledky" else "Zavřít",
+                                    tint = Color.Black,
+                                )
                             }
-                            if (selected.authors.isNotBlank()) Text("Autor: ${selected.authors}")
-                            if (selected.year.isNotBlank()) Text("Rok: ${selected.year}")
-                            if (selected.isbn.isNotBlank()) Text("ISBN: ${selected.isbn}")
-                            if (selected.description.isNotBlank()) Text(selected.description)
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Moje hodnocení:")
-                                (1..5).forEach { stars ->
-                                    Icon(
-                                        imageVector = Icons.Default.Star,
-                                        contentDescription = "Hodnotit $stars z 5",
-                                        tint = if (ratingChoice >= stars) Color.Black else Color.LightGray,
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clickable { ratingChoice = stars },
+                            Text(
+                                text = if (selectedBook != null) "CBDB · DETAIL" else "CBDB / BOOXY",
+                                modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.Black,
+                                fontSize = 15.sp,
+                                color = Color.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Surface(
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .height(30.dp)
+                                    .clickable { showLoginBox = !showLoginBox },
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (showLoginBox) Color.Black else Color.White,
+                                border = BorderStroke(1.dp, Color.Black),
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (hasSavedAccount) username.uppercase() else "ÚČET",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 11.sp,
+                                        color = if (showLoginBox) Color.White else Color.Black,
+                                        maxLines = 1,
                                     )
                                 }
                             }
-                            Button(
-                                onClick = {
-                                    runAction {
-                                        repository.rateBook(selected.id, ratingChoice)
-                                        message = "Hodnocení bylo uloženo."
+                        }
+                        HorizontalDivider(color = Color.Black, thickness = 1.dp)
+
+                        // Collapsible login panel
+                        if (showLoginBox || (!hasSavedAccount && selectedBook != null)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (hasSavedAccount) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "PŘIHLÁŠEN: $username",
+                                            modifier = Modifier.weight(1f),
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 12.sp,
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                runAction {
+                                                    repository.signOut()
+                                                    hasSavedAccount = false
+                                                    username = ""
+                                                    password = ""
+                                                    userBookState = null
+                                                    showLoginBox = false
+                                                    statusMessage = "Účet CBDB byl odhlášen."
+                                                }
+                                            },
+                                            border = BorderStroke(1.dp, Color.Black),
+                                            shape = RoundedCornerShape(4.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Black),
+                                        ) {
+                                            Text("ODHLÁSIT", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                        }
                                     }
-                                },
-                                enabled = !busy && ratingChoice in 1..5,
-                            ) { Text("ULOŽIT HODNOCENÍ") }
-
-                            Text(
-                                "Lokální pozice: ${progress.estimatedCurrentBookPage}/${progress.estimatedTotalBookPages} stran " +
-                                    "(${(progress.totalProgression * 100).roundToInt().coerceIn(0, 100)} %)",
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        runAction {
-                                            val percent = (progress.totalProgression * 100)
-                                                .roundToInt().coerceIn(0, 100)
-                                            repository.syncProgress(selected.id, percent, finished = false)
-                                            message = "Progres byl synchronizován do seznamu právě čtu."
-                                        }
-                                    },
-                                    enabled = !busy,
-                                ) { Text("SYNCHRONIZOVAT") }
-                                Button(
-                                    onClick = {
-                                        runAction {
-                                            repository.syncProgress(selected.id, 100, finished = true)
-                                            message = "Kniha byla označena jako přečtená."
-                                        }
-                                    },
-                                    enabled = !busy,
-                                ) { Text("PŘEČTENO") }
-                            }
-                        }
-
-                        if (results.isEmpty() && !busy) {
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedButton(onClick = { createMode = !createMode }) {
-                                Text(if (createMode) "ZAVŘÍT FORMULÁŘ" else "NAVRHNOUT NOVOU KNIHU")
-                            }
-                            if (createMode) {
-                                Text(
-                                    "Nový katalogový záznam může Booxy zařadit ke schválení.",
-                                    color = Color.DarkGray,
-                                )
-                                OutlinedTextField(
-                                    value = createTitle,
-                                    onValueChange = { createTitle = it },
-                                    label = { Text("Název") },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                )
-                                OutlinedTextField(
-                                    value = createAuthor,
-                                    onValueChange = { createAuthor = it },
-                                    label = { Text("Autor") },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                )
-                                OutlinedTextField(
-                                    value = createIsbn,
-                                    onValueChange = { createIsbn = it },
-                                    label = { Text("ISBN") },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                )
-                                OutlinedTextField(
-                                    value = createDescription,
-                                    onValueChange = { createDescription = it },
-                                    label = { Text("Popis") },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Button(
-                                    onClick = {
-                                        runAction {
-                                            val created = repository.createBook(
-                                                title = createTitle,
-                                                author = createAuthor,
-                                                language = book.language,
-                                                description = createDescription,
-                                                isbn = createIsbn,
-                                                pages = progress.estimatedTotalBookPages,
-                                            )
-                                            if (created != null) {
-                                                selectedBook = created
-                                                results = listOf(created)
-                                                createMode = false
-                                                message = "Kniha byla přidána do katalogu."
-                                            } else {
-                                                message = "Booxy požadavek přijalo, ale nevrátilo ID knihy."
+                                } else {
+                                    Text("PŘIHLÁŠENÍ K CBDB", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                    OutlinedTextField(
+                                        value = username,
+                                        onValueChange = { username = it },
+                                        label = { Text("Přezdívka CBDB") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        colors = eInkTextFieldColors(),
+                                    )
+                                    OutlinedTextField(
+                                        value = password,
+                                        onValueChange = { password = it },
+                                        label = { Text("Heslo") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        trailingIcon = {
+                                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                                Icon(
+                                                    if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                                    contentDescription = "Zobrazit heslo",
+                                                    tint = Color.Black,
+                                                )
                                             }
-                                        }
-                                    },
-                                    enabled = !busy && createTitle.isNotBlank() && createAuthor.isNotBlank(),
-                                ) { Text("ODESLAT NOVOU KNIHU") }
-                            }
-                        }
-                    }
-
-                    items(results, key = { it.id }) { result ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !busy) {
-                                    runAction {
-                                        selectedBook = repository.bookDetails(result.id)
+                                        },
+                                        colors = eInkTextFieldColors(),
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            runAction {
+                                                repository.signIn(username, password)
+                                                password = ""
+                                                hasSavedAccount = true
+                                                showLoginBox = false
+                                                statusMessage = "Přihlášení uloženo."
+                                                selectedBook?.let {
+                                                    val st = repository.fetchUserBookState(it.id)
+                                                    userBookState = st
+                                                    ratingChoice = st.userStars
+                                                }
+                                            }
+                                        },
+                                        enabled = !busy && username.isNotBlank() && password.isNotBlank(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        border = BorderStroke(1.dp, Color.Black),
+                                        shape = RoundedCornerShape(4.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color.Black,
+                                            contentColor = Color.White,
+                                        ),
+                                    ) {
+                                        Text("PŘIHLÁSIT SE", fontWeight = FontWeight.Black, fontSize = 12.sp)
                                     }
                                 }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text(result.title, fontWeight = FontWeight.Bold)
-                            Text(
-                                listOf(result.authors, result.year, result.isbn)
-                                    .filter(String::isNotBlank)
-                                    .joinToString(" · "),
-                                color = Color.DarkGray,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            HorizontalDivider(color = Color.LightGray)
+                            }
+                            HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                        }
+
+                        // Status / Error banner
+                        if (busy || statusMessage != null || errorMessage != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color.White)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .border(1.dp, Color.Black, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (busy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.Black,
+                                    )
+                                }
+                                val msg = statusMessage
+                                Text(
+                                    text = when {
+                                        errorMessage != null -> "CHYBA: $errorMessage"
+                                        msg != null -> msg
+                                        else -> "Načítám z CBDB..."
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.Black,
+                                )
+                            }
+                        }
+
+                        val detail = selectedBook
+                        if (detail != null) {
+                            // Book detail screen styled like BookInfoContent + SettingsGroupContainer
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            ) {
+                                item {
+                                    Text(
+                                        text = detail.title.uppercase(),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Black,
+                                        lineHeight = 20.sp,
+                                        color = Color.Black,
+                                    )
+                                    if (detail.originalTitle.isNotBlank() &&
+                                        !detail.originalTitle.equals(detail.title, ignoreCase = true)
+                                    ) {
+                                        Text(
+                                            text = detail.originalTitle,
+                                            fontSize = 13.sp,
+                                            fontStyle = FontStyle.Italic,
+                                            color = Color.Black,
+                                            modifier = Modifier.padding(top = 2.dp),
+                                        )
+                                    }
+                                    if (detail.authors.isNotBlank()) {
+                                        Text(
+                                            text = detail.authors,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black,
+                                            modifier = Modifier.padding(top = 4.dp),
+                                        )
+                                    }
+                                }
+
+                                item {
+                                    SettingHeader("METADATA")
+                                    SettingsGroupContainer {
+                                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(Modifier.fillMaxWidth()) {
+                                                Box(Modifier.weight(1f)) { MetadataItem("ROK", detail.year) }
+                                                Box(Modifier.weight(1f)) { MetadataItem("STRAN", detail.pages?.toString().orEmpty()) }
+                                            }
+                                            Row(Modifier.fillMaxWidth()) {
+                                                Box(Modifier.weight(1f)) { MetadataItem("ISBN", detail.isbn) }
+                                                Box(Modifier.weight(1f)) {
+                                                    MetadataItem(
+                                                        "HODNOCENÍ CBDB",
+                                                        detail.rating?.let { "${it.roundToInt()} %" }.orEmpty(),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                item {
+                                    SettingHeader("MOJE HODNOCENÍ")
+                                    SettingsGroupContainer {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row {
+                                                (1..5).forEach { stars ->
+                                                    IconButton(
+                                                        onClick = { ratingChoice = stars },
+                                                        modifier = Modifier.size(40.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = if (ratingChoice >= stars) Icons.Default.Star else Icons.Default.StarBorder,
+                                                            contentDescription = "$stars z 5",
+                                                            tint = Color.Black,
+                                                            modifier = Modifier.size(26.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    runAction {
+                                                        repository.rateBook(detail.id, ratingChoice)
+                                                        userBookState = (userBookState ?: BooxyBookUserState())
+                                                            .copy(userStars = ratingChoice)
+                                                        statusMessage = "Hodnocení $ratingChoice/5 uloženo."
+                                                    }
+                                                },
+                                                enabled = !busy && ratingChoice in 1..5,
+                                                border = BorderStroke(1.dp, Color.Black),
+                                                shape = RoundedCornerShape(4.dp),
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                                colors = ButtonDefaults.outlinedButtonColors(
+                                                    containerColor = Color.Black,
+                                                    contentColor = Color.White,
+                                                ),
+                                            ) {
+                                                Text("ULOŽIT", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                item {
+                                    val localPercent = (progress.totalProgression * 100.0)
+                                        .roundToInt()
+                                        .coerceIn(0, 100)
+                                    SettingHeader("POKROK VE ČTENÍ")
+                                    SettingsGroupContainer {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                text = "Čtečka: str. ${progress.estimatedCurrentBookPage}/${progress.estimatedTotalBookPages} ($localPercent %)",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            userBookState?.let { st ->
+                                                val remote = when {
+                                                    st.remotePage != null && st.remoteTotalPages != null ->
+                                                        "CBDB: str. ${st.remotePage}/${st.remoteTotalPages}"
+                                                    st.remotePercent != null ->
+                                                        "CBDB: ${st.remotePercent} %"
+                                                    else -> null
+                                                }
+                                                if (remote != null) {
+                                                    Text(text = remote, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        runAction {
+                                                            repository.syncProgress(
+                                                                bookId = detail.id,
+                                                                percent = localPercent,
+                                                                currentPage = progress.estimatedCurrentBookPage,
+                                                                totalPages = progress.estimatedTotalBookPages,
+                                                                finished = false,
+                                                            )
+                                                            userBookState = repository.fetchUserBookState(detail.id)
+                                                            statusMessage = "Uloženo do Právě čtu ($localPercent %)."
+                                                        }
+                                                    },
+                                                    enabled = !busy,
+                                                    modifier = Modifier.weight(1f),
+                                                    border = BorderStroke(1.dp, Color.Black),
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    colors = ButtonDefaults.outlinedButtonColors(
+                                                        containerColor = Color.White,
+                                                        contentColor = Color.Black,
+                                                    ),
+                                                ) {
+                                                    Text("PRÁVĚ ČTU", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                                }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        runAction {
+                                                            repository.syncProgress(
+                                                                bookId = detail.id,
+                                                                percent = 100,
+                                                                currentPage = null,
+                                                                totalPages = null,
+                                                                finished = true,
+                                                            )
+                                                            userBookState = repository.fetchUserBookState(detail.id)
+                                                            statusMessage = "Kniha označena jako přečtená."
+                                                        }
+                                                    },
+                                                    enabled = !busy,
+                                                    modifier = Modifier.weight(1f),
+                                                    border = BorderStroke(1.dp, Color.Black),
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    colors = ButtonDefaults.outlinedButtonColors(
+                                                        containerColor = Color.Black,
+                                                        contentColor = Color.White,
+                                                    ),
+                                                ) {
+                                                    Text("PŘEČTENO", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (detail.description.isNotBlank()) {
+                                    item {
+                                        val cleanDesc = remember(detail.description) {
+                                            Jsoup.parse(detail.description).text()
+                                        }
+                                        SettingHeader("ANOTACE")
+                                        Text(
+                                            text = cleanDesc,
+                                            fontSize = 13.sp,
+                                            lineHeight = 18.sp,
+                                            color = Color.Black,
+                                        )
+                                    }
+                                }
+
+                                item { Spacer(Modifier.height(16.dp)) }
+                            }
+                        } else {
+                            // Compact search header + dense e-ink list matching ReaderTOC
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    OutlinedTextField(
+                                        value = query,
+                                        onValueChange = { query = it },
+                                        label = { Text("Název knihy") },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        colors = eInkTextFieldColors(),
+                                    )
+                                    IconButton(
+                                        onClick = { performSearch() },
+                                        enabled = !busy && query.isNotBlank(),
+                                        modifier = Modifier
+                                            .size(52.dp)
+                                            .border(1.dp, Color.Black, RoundedCornerShape(4.dp)),
+                                    ) {
+                                        Icon(Icons.Default.Search, contentDescription = "Hledat", tint = Color.Black)
+                                    }
+                                }
+
+                                if (suggestedTitleQueries.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        suggestedTitleQueries.forEach { suggestion ->
+                                            Surface(
+                                                modifier = Modifier.clickable(enabled = !busy) {
+                                                    query = suggestion
+                                                    performSearch()
+                                                },
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = if (query == suggestion) Color.Black else Color.White,
+                                                border = BorderStroke(1.dp, Color.Black),
+                                            ) {
+                                                Text(
+                                                    text = suggestion,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    color = if (query == suggestion) Color.White else Color.Black,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    OutlinedTextField(
+                                        value = authorFilter,
+                                        onValueChange = { authorFilter = it },
+                                        label = { Text("Autor (pro řazení / filtr)") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        colors = eInkTextFieldColors(),
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = onlyAuthorMatches,
+                                            onCheckedChange = { onlyAuthorMatches = it },
+                                            enabled = authorFilter.isNotBlank(),
+                                        )
+                                        Text(
+                                            "Pouze shoda autora",
+                                            modifier = Modifier.clickable(enabled = authorFilter.isNotBlank()) {
+                                                onlyAuthorMatches = !onlyAuthorMatches
+                                            },
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = preferOriginalTitles,
+                                            onCheckedChange = {
+                                                preferOriginalTitles = it
+                                                performSearch()
+                                            },
+                                            enabled = !busy,
+                                        )
+                                        Text(
+                                            "Originální názvy",
+                                            modifier = Modifier.clickable(enabled = !busy) {
+                                                preferOriginalTitles = !preferOriginalTitles
+                                                performSearch()
+                                            },
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                }
+
+                                if (onlyAuthorMatches && authorFilter.isNotBlank() && authorMatchedResults.isEmpty() && results.isNotEmpty()) {
+                                    Text(
+                                        text = "Shoda autora nenalezena; zobrazuji všechny výsledky.",
+                                        fontSize = 11.sp,
+                                        fontStyle = FontStyle.Italic,
+                                    )
+                                }
+
+                                if (BuildConfig.DEBUG && debugTrace.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .border(1.dp, Color.Black, RoundedCornerShape(4.dp))
+                                            .padding(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text("DEBUG TRACE", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                        debugTrace.forEach { entry ->
+                                            Text(
+                                                text = entry,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 9.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (results.isNotEmpty() || executedQueries.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "NALEZENO: ${displayedResults.size} / ${results.size}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                        )
+                                        if (executedQueries.size > 1) {
+                                            Text(
+                                                text = executedQueries.last(),
+                                                fontSize = 11.sp,
+                                                fontStyle = FontStyle.Italic,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = Color.Black, thickness = 1.dp)
+
+                            LazyColumn(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                            ) {
+                                items(displayedResults, key = { it.id }) { item ->
+                                    BooxyResultRow(
+                                        item = item,
+                                        enabled = !busy,
+                                        onClick = { selectResult(item) },
+                                    )
+                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                }
+
+                                if (!busy) {
+                                    item {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val searchUrl = "https://www.cbdb.cz/vyhledavani?text=${Uri.encode(query.trim())}"
+                                                    runCatching {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(searchUrl)))
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                border = BorderStroke(1.dp, Color.Black),
+                                                shape = RoundedCornerShape(4.dp),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Black),
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.OpenInBrowser,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("OTEVŘÍT HLEDÁNÍ NA CBDB.CZ", fontWeight = FontWeight.Black, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -9845,10 +13045,111 @@ fun BooxyBookActionsDialog(
         }
     }
 }
-````
+
+@Composable
+private fun BooxyResultRow(
+    item: BooxyBook,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val isTopMatch = item.isbnMatched || item.strongAuthorMatch
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isTopMatch) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(36.dp)
+                    .background(Color.Black),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = item.title,
+                    modifier = Modifier.weight(1f),
+                    fontWeight = if (isTopMatch) FontWeight.Black else FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color.Black,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.isbnMatched || item.authorMatched) {
+                    Text(
+                        text = when {
+                            item.isbnMatched -> "ISBN"
+                            item.strongAuthorMatch -> "SHODA"
+                            else -> "AUTOR"
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        modifier = Modifier
+                            .background(Color.Black, RoundedCornerShape(2.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+            }
+
+            if (item.originalTitle.isNotBlank() &&
+                !item.originalTitle.equals(item.title, ignoreCase = true)
+            ) {
+                Text(
+                    text = item.originalTitle,
+                    fontSize = 12.sp,
+                    fontStyle = FontStyle.Italic,
+                    color = Color.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            val subLine = listOfNotNull(
+                item.authors.takeIf { it.isNotBlank() },
+                item.year.takeIf { it.isNotBlank() },
+                item.pages?.let { "$it s." },
+            ).joinToString(" · ")
+            if (subLine.isNotBlank()) {
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    fontWeight = if (item.authorMatched) FontWeight.Bold else FontWeight.Normal,
+                    color = Color.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun eInkTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = Color.Black,
+    unfocusedBorderColor = Color.Black,
+    focusedTextColor = Color.Black,
+    unfocusedTextColor = Color.Black,
+    focusedLabelColor = Color.Black,
+    unfocusedLabelColor = Color.Black,
+    cursorColor = Color.Black,
+)
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/EpubWebView.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import android.annotation.SuppressLint
@@ -9904,11 +13205,12 @@ internal fun EpubWebView(
     modifier: Modifier = Modifier,
     book: EpubBook? = null,
     requestPage: Int? = null,
+    pageRequestId: Long = 0L,
     keepTranslationParagraphsTogether: Boolean = true,
     useEdgeZones: Boolean = true,
     edgeZoneWidth: Float = 0.15f,
     longPressDuration: Long = 500L,
-    onPageInfoChanged: (ChapterPageInfo, Boolean) -> Unit,
+    onPageInfoChanged: (ChapterPageInfo, Boolean, Long?) -> Unit,
     onReadingAnchorChanged: (Int, Int, Int, Float?) -> Unit = { _, _, _, _ -> },
     onReaderTap: () -> Unit,
     onSwipePrevious: () -> Unit,
@@ -9953,16 +13255,21 @@ internal fun EpubWebView(
     val latestPositionRequestId by rememberUpdatedState(positionRequestId)
     val latestChapter by rememberUpdatedState(chapter)
     val latestRequestPage by rememberUpdatedState(requestPage)
+    val latestPageRequestId by rememberUpdatedState(pageRequestId)
     val latestKeepTranslationParagraphsTogether by rememberUpdatedState(keepTranslationParagraphsTogether)
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val chapterSignature = "${chapter.chapterIndex}:${chapter.segmentIndex}:${chapter.baseUrl}#${chapter.html.hashCode()}"
     val latestChapterSignature by rememberUpdatedState(chapterSignature)
+    val readerCss = remember(userSettings, chapter.fixedLayout) {
+        EpubEngine.buildReaderCss(userSettings, chapter.fixedLayout)
+    }
 
     val initialRestoreCompleted = remember { mutableStateOf(false) }
     val webViewState = remember { mutableStateOf<WebView?>(null) }
-    val lastHandledRequestPage = remember { mutableStateOf<Int?>(null) }
+    val lastHandledPageRequestId = remember { mutableStateOf<Long?>(null) }
     val lastHandledPositionRequestId = remember { mutableStateOf<Long?>(null) }
+    val appearanceUpdateGeneration = remember(chapterSignature) { mutableIntStateOf(0) }
 
     fun scanVisibleParagraphs(webView: WebView) {
         webView.evaluateJavascript("(function() { if(window.dreaderSelection && window.dreaderSelection.getVisibleParagraphs) { return window.dreaderSelection.getVisibleParagraphs(); } else { return 'no-bridge'; } })()") { rawScan ->
@@ -9979,20 +13286,30 @@ internal fun EpubWebView(
         webView: WebView,
         persistAnchor: Boolean = true,
         fromReflow: Boolean = false,
+        completedPageRequestId: Long? = null,
         onSnapshot: ((ReaderSnapshot) -> Unit)? = null,
     ) {
         if (webView.width == 0) return
         val snapshotChapterSignature = webView.tag as? String ?: return
         val snapshotPositionRequestId = latestPositionRequestId
         val snapshotRequestedPage = latestRequestPage
+        val snapshotPageRequestId = latestPageRequestId
         webView.evaluateJavascript(TranslationBridgeContract.readerSnapshotScript()) { result ->
             if (webView.tag != snapshotChapterSignature || latestChapterSignature != snapshotChapterSignature) return@evaluateJavascript
-            if (!fromReflow && (latestPositionRequestId != snapshotPositionRequestId || latestRequestPage != snapshotRequestedPage)) {
+            if (completedPageRequestId == null && latestPageRequestId != snapshotPageRequestId) {
+                return@evaluateJavascript
+            }
+            if (!fromReflow && latestPositionRequestId != snapshotPositionRequestId) {
+                return@evaluateJavascript
+            }
+            if (!fromReflow && completedPageRequestId == null &&
+                (latestRequestPage != snapshotRequestedPage || latestPageRequestId != snapshotPageRequestId)
+            ) {
                 return@evaluateJavascript
             }
             val snapshot = result?.let(TranslationBridgeContract::parseReaderSnapshot) ?: return@evaluateJavascript
             readerLifecycleDebug { "WV Info: ${snapshot.pageInfo.currentPage}/${snapshot.pageInfo.totalPages} reflow=$fromReflow" }
-            latestOnPageInfoChanged(snapshot.pageInfo, fromReflow)
+            latestOnPageInfoChanged(snapshot.pageInfo, fromReflow, completedPageRequestId)
             if (persistAnchor) {
                 snapshot.readingAnchor?.let { anchor ->
                     latestOnReadingAnchorChanged(
@@ -10060,28 +13377,61 @@ internal fun EpubWebView(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(keepTranslationParagraphsTogether, initialRestoreCompleted.value, webViewState.value) {
+    LaunchedEffect(
+        readerCss,
+        keepTranslationParagraphsTogether,
+        initialRestoreCompleted.value,
+        webViewState.value,
+        requestPage,
+        pageRequestId,
+    ) {
         val webView = webViewState.value
-        if (initialRestoreCompleted.value && webView != null) {
-            webView.evaluateJavascript(
-                "window.dreaderSelection && window.dreaderSelection.setKeepTranslationTogether($keepTranslationParagraphsTogether)",
+        if (!initialRestoreCompleted.value || webView == null || requestPage != null) return@LaunchedEffect
+        val snapshotChapterSignature = webView.tag as? String ?: return@LaunchedEffect
+        val snapshotPageRequestId = latestPageRequestId
+        val generation = ++appearanceUpdateGeneration.intValue
+
+        webView.evaluateJavascript(TranslationBridgeContract.readerSnapshotScript()) { rawSnapshot ->
+            if (generation != appearanceUpdateGeneration.intValue ||
+                webView.tag != snapshotChapterSignature ||
+                latestChapterSignature != snapshotChapterSignature ||
+                latestPageRequestId != snapshotPageRequestId
             ) {
-                updatePageInfo(webView, fromReflow = true)
+                return@evaluateJavascript
+            }
+            val snapshot = rawSnapshot?.let(TranslationBridgeContract::parseReaderSnapshot)
+            val script = TranslationBridgeContract.updateReaderAppearanceScript(
+                css = readerCss,
+                snapshot = snapshot,
+                keepTranslationTogether = keepTranslationParagraphsTogether,
+            )
+            webView.evaluateJavascript(script) { result ->
+                if (generation != appearanceUpdateGeneration.intValue ||
+                    webView.tag != snapshotChapterSignature ||
+                    latestChapterSignature != snapshotChapterSignature
+                ) {
+                    return@evaluateJavascript
+                }
+                if (result?.trim() != "true") {
+                    Log.w("EpubWebView", "Reader appearance update did not complete.")
+                    return@evaluateJavascript
+                }
+                updatePageInfo(webView, persistAnchor = false, fromReflow = true)
             }
         }
     }
 
     fun executeRequestedPage(webView: WebView) {
         val page = latestRequestPage ?: return
-        if (page == lastHandledRequestPage.value) return
-        lastHandledRequestPage.value = page
-        val requestId = latestPositionRequestId
+        val requestId = latestPageRequestId
+        if (requestId == lastHandledPageRequestId.value) return
+        lastHandledPageRequestId.value = requestId
 
         webView.post {
-            if (latestRequestPage != page || latestPositionRequestId != requestId) return@post
-            readerLifecycleDebug { "WV EXEC PAGE REQUEST: page=$page" }
+            if (latestRequestPage != page || latestPageRequestId != requestId) return@post
+            readerLifecycleDebug { "WV EXEC PAGE REQUEST: page=$page requestId=$requestId" }
             webView.evaluateJavascript("if(typeof dreaderGoToPage === 'function') dreaderGoToPage($page);") {
-                if (latestPositionRequestId == requestId) updatePageInfo(webView)
+                updatePageInfo(webView, completedPageRequestId = requestId)
             }
         }
     }
@@ -10158,7 +13508,8 @@ internal fun EpubWebView(
         }
 
         val archive = latestBook?.archive ?: return false
-        val html = runCatching { archive.readEntryText(targetArchivePath!!) }.getOrNull() ?: return false
+        val archivePath = targetArchivePath ?: return false
+        val html = runCatching { archive.readEntryText(archivePath) }.getOrNull() ?: return false
         val doc = Jsoup.parse(html)
         val el = doc.getElementById(anchor)
             ?: doc.select("[name=$anchor]").first()
@@ -10251,9 +13602,8 @@ internal fun EpubWebView(
 
                     @JavascriptInterface
                     fun onInitialLayoutReady(snapshotJson: String) {
-                        val expectedSig = latestChapterSignature
                         post {
-                            if (tag != expectedSig) return@post
+                            if (tag != latestChapterSignature) return@post
                             val snapshot = TranslationBridgeContract.parseReaderSnapshot(snapshotJson)
                             evaluateJavascript(
                                 TranslationBridgeContract.setChapterIdentityScript(
@@ -10265,7 +13615,11 @@ internal fun EpubWebView(
                                 "window.dreaderSelection && window.dreaderSelection.setKeepTranslationTogether($latestKeepTranslationParagraphsTogether, false)",
                             ) {
                                 if (snapshot != null) {
-                                    latestOnPageInfoChanged(snapshot.pageInfo, false)
+                                    latestOnPageInfoChanged(
+                                        snapshot.pageInfo,
+                                        false,
+                                        latestPageRequestId.takeIf { latestRequestPage != null },
+                                    )
                                     snapshot.readingAnchor?.let { anchor ->
                                         latestOnReadingAnchorChanged(
                                             latestChapter.segmentIndex,
@@ -10485,7 +13839,7 @@ internal fun EpubWebView(
                                         val cleanResult = result?.trim()?.removeSurrounding("\"")
                                         if (cleanResult == "true") {
                                             v.performClick()
-                                            evaluateJavascript("document.elementFromPoint($cssX, $cssY).click();", null)
+                                            evaluateJavascript("document.elementFromPoint($cssX, $cssY)?.click();", null)
                                         } else {
                                             val edge = if (latestUseEdgeZones) viewWidth * latestEdgeZoneWidth else 0f
                                             if (edge > 0 && upX < edge) {
@@ -10515,6 +13869,7 @@ internal fun EpubWebView(
                 })
 
                 tag = chapterSignature
+                lastHandledPageRequestId.value = latestPageRequestId
                 lastHandledPositionRequestId.value = latestPositionRequestId
                 loadUrl(chapter.baseUrl)
             }
@@ -10524,7 +13879,7 @@ internal fun EpubWebView(
             if (webView.tag != chapterSignature) {
                 webView.tag = chapterSignature
                 initialRestoreCompleted.value = false
-                lastHandledRequestPage.value = null
+                lastHandledPageRequestId.value = latestPageRequestId
                 lastHandledPositionRequestId.value = latestPositionRequestId
                 webView.visibility = View.INVISIBLE
                 webView.settings.useWideViewPort = chapter.fixedLayout
@@ -10552,10 +13907,10 @@ internal fun EpubWebView(
                         scanVisibleParagraphs(webView)
                     }
                 }
-            } else if (requestPage != null && initialRestoreCompleted.value) {
+            } else if (requestPage != null && pageRequestId != lastHandledPageRequestId.value &&
+                initialRestoreCompleted.value
+            ) {
                 executeRequestedPage(webView)
-            } else if (requestPage == null) {
-                lastHandledRequestPage.value = null
             }
         },
         modifier = modifier.fillMaxSize(),
@@ -10564,10 +13919,10 @@ internal fun EpubWebView(
 
 private fun emptyResponse(code: Int): WebResourceResponse =
     WebResourceResponse("text/plain", "UTF-8", code, "Error", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/EpubWebViewUtils.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import android.webkit.WebView
@@ -10592,10 +13947,10 @@ internal fun restoreWebViewPagingScroll(
         onComplete?.invoke()
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/PdfReaderView.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import android.graphics.Bitmap
@@ -10920,25 +14275,18 @@ internal fun PdfReaderView(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderScreen.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.filled.*
@@ -10947,70 +14295,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.border
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import android.net.Uri
-import java.io.File
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.os.Handler
-import android.os.Looper
 import android.view.View
-import androidx.compose.ui.viewinterop.AndroidView
-import com.drobosoft.DReader.data.UserSettings
-import com.drobosoft.DReader.reader.epub.EpubBook
-import com.drobosoft.DReader.reader.pdf.PdfBook
-import com.drobosoft.DReader.reader.pdf.PdfOutlineEntry
 import com.drobosoft.DReader.ui.settings.PdfSettingsScreen
-import com.drobosoft.DReader.reader.epub.EpubChapter
 import com.drobosoft.DReader.ui.utils.RefreshMode
-import com.drobosoft.DReader.ui.utils.rememberBatteryStatus
 import com.drobosoft.DReader.ui.settings.AppearanceSettingsScreen
 import com.drobosoft.DReader.ui.settings.ControlSettingsScreen
-import com.drobosoft.DReader.ui.settings.EInkSliderThumb
 import com.drobosoft.DReader.ui.settings.EInkSettingsScreen
 import com.drobosoft.DReader.ui.settings.TranslationSettingsScreen
 import com.drobosoft.DReader.ui.settings.SettingsViewModel
 import com.drobosoft.DReader.ui.settings.SettingsSection
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
-import org.json.JSONObject
-import org.json.JSONTokener
-import org.jsoup.Jsoup
-import java.text.SimpleDateFormat
 import java.util.*
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -11023,6 +14326,7 @@ fun ReaderScreen(
     viewModel: ReaderViewModel,
     settingsViewModel: SettingsViewModel,
     onPageKeyProvider: (((Boolean) -> Boolean) -> (() -> Unit)),
+    @Suppress("UNUSED_PARAMETER")
     onOpenBookPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -11048,8 +14352,11 @@ fun ReaderScreen(
 
     DisposableEffect(lifecycleOwner, view) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.requestRefresh(view, RefreshMode.FAST)
+            when (event) {
+                Lifecycle.Event.ON_RESUME ->
+                    viewModel.requestRefresh(view, RefreshMode.FAST)
+                Lifecycle.Event.ON_STOP -> viewModel.flushReadingPosition()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -11150,16 +14457,18 @@ fun ReaderScreen(
                             positionRequestId = s.positionRequestId,
                             book = s.book,
                             requestPage = s.requestPage,
+                            pageRequestId = s.pageRequestId,
                             keepTranslationParagraphsTogether = settings.keepTranslationParagraphsTogether,
                             useEdgeZones = settings.useEdgeZones,
                             edgeZoneWidth = settings.edgeZoneWidth,
                             longPressDuration = settings.longPressDuration,
-                            onPageInfoChanged = { info, fromReflow ->
+                            onPageInfoChanged = { info, fromReflow, completedPageRequestId ->
                                 viewModel.onPageInfoChanged(
                                     chapterIndex = s.currentChapterIndex,
                                     segmentIndex = s.currentSegmentIndex,
                                     info = info,
                                     fromReflow = fromReflow,
+                                    completedPageRequestId = completedPageRequestId,
                                 )
                             },
                             onReadingAnchorChanged = { segmentIndex, paragraphIndex, pageOffset, paragraphProgress ->
@@ -11177,7 +14486,7 @@ fun ReaderScreen(
                             onChapterSelected = { viewModel.onChapterSelected(it) },
                             onTargetSelected = viewModel::onTargetSelected,
                             onVisibleParagraphsScan = { scan, webView, epoch ->
-                                viewModel.onVisibleParagraphsScan(scan, webView, epoch) 
+                                viewModel.onVisibleParagraphsScan(scan, webView, epoch)
                             },
                             onTextSelected = { viewModel.explainTerm(it) },
                             onRetryTranslation = { viewModel.retryTranslation(it) },
@@ -11281,7 +14590,7 @@ fun ReaderScreen(
                 isPdf = isPdf
             )
         }
-        
+
         if (isTOCVisible && (state is ReaderState.Success || state is ReaderState.PdfSuccess)) {
             val bookmarks by viewModel.bookmarks.collectAsState()
             when (val tocState = state) {
@@ -11309,6 +14618,7 @@ fun ReaderScreen(
                         onSearchQueryChanged = viewModel::onSearchQueryChanged,
                         onSearchResultClicked = viewModel::onSearchResultClicked,
                         onChapterSelected = viewModel::onChapterSelected,
+                        onSaveBookTitle = viewModel::renameCurrentBook,
                         onClose = viewModel::closeTOC,
                         listState = tocListState
                     )
@@ -11346,6 +14656,7 @@ fun ReaderScreen(
                             viewModel.onSeekPdfPageSelected(it)
                             viewModel.closeTOC()
                         },
+                        onSaveBookTitle = viewModel::renameCurrentBook,
                         onClose = viewModel::closeTOC,
                         listState = tocListState
                     )
@@ -11353,7 +14664,7 @@ fun ReaderScreen(
                 else -> Unit
             }
         }
-        
+
         if (isPagePickerOpen) {
             when (val s = state) {
                 is ReaderState.Success -> {
@@ -11452,9 +14763,6 @@ fun ReaderScreen(
             null -> Unit
         }
 
-        val termExplanation by viewModel.termExplanation.collectAsState()
-        val isExplaining by viewModel.isExplainingTerm.collectAsState()
-        val explanationError by viewModel.explanationError.collectAsState()
         val selectedText by viewModel.selectedText.collectAsState()
         val speechLanguage = (state as? ReaderState.Success)?.book?.language
 
@@ -11482,1844 +14790,49 @@ fun ReaderScreen(
         }
 
         val fullscreenImageUri by viewModel.fullscreenImageUri.collectAsState()
-        if (fullscreenImageUri != null && state is ReaderState.Success) {
-            val s = state as ReaderState.Success
-            FullscreenImageViewer(
-                imageUrl = fullscreenImageUri!!,
-                baseUrl = s.currentChapter.baseUrl,
-                onClose = { viewModel.closeImageViewer() },
-                book = s.book,
-            )
-        }
-
-        if (activeFootnote != null) {
-            FootnotePopup(
-                footnote = activeFootnote!!,
-                onClose = { viewModel.closeFootnote() }
-            )
-        }
-    }
-}
-
-@Composable
-private fun SelectedTextSpeechButton(
-    text: String,
-    playback: SelectedTextSpeechPlayback
-) {
-    Column(horizontalAlignment = Alignment.End) {
-        IconButton(
-            enabled = text.isNotBlank() && playback.error == null,
-            onClick = { playback.toggle(text) },
-            modifier = Modifier.size(56.dp)
-        ) {
-            if (!playback.isReady && playback.error == null) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = Color.Black,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Icon(
-                    imageVector = if (playback.isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = if (playback.isSpeaking) "Stop speech" else "Speak selected text",
-                    tint = Color.Black
+        fullscreenImageUri?.let { imageUrl ->
+            val successState = state as? ReaderState.Success
+            if (successState != null) {
+                FullscreenImageViewer(
+                    imageUrl = imageUrl,
+                    baseUrl = successState.currentChapter.baseUrl,
+                    onClose = { viewModel.closeImageViewer() },
+                    book = successState.book,
                 )
             }
         }
-        if (playback.error != null) {
-            Text(
-                text = playback.error.orEmpty(),
-                color = Color.Black,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
+
+        activeFootnote?.let { footnote ->
+            FootnotePopup(footnote = footnote, onClose = viewModel::closeFootnote)
         }
     }
 }
-
-@Composable
-private fun rememberSelectedTextSpeechPlayback(language: String?): SelectedTextSpeechPlayback {
-    val context = LocalContext.current.applicationContext
-    val playback = remember { SelectedTextSpeechPlayback() }
-
-    DisposableEffect(context, language, playback) {
-        val engine = playback.initialize(context, language)
-        onDispose { playback.dispose(engine) }
-    }
-
-    return playback
-}
-
-private class SelectedTextSpeechPlayback {
-    var isReady by mutableStateOf(false)
-        private set
-    var isSpeaking by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
-
-    private var engine: TextToSpeech? = null
-    private var pendingText: String? = null
-    private var finalUtteranceId: String? = null
-    private var generation = 0L
-
-    fun initialize(context: android.content.Context, language: String?): TextToSpeech {
-        val activeGeneration = ++generation
-        isReady = false
-        isSpeaking = false
-        error = null
-        pendingText = null
-        val handler = Handler(Looper.getMainLooper())
-        lateinit var createdEngine: TextToSpeech
-        createdEngine = TextToSpeech(context) { status ->
-            handler.post {
-                if (activeGeneration != generation || engine !== createdEngine) return@post
-                if (status != TextToSpeech.SUCCESS) {
-                    error = "Speech is unavailable"
-                    return@post
-                }
-
-                val requestedLocale = speechLocaleForLanguage(language)
-                if (requestedLocale != null) {
-                    val languageStatus = createdEngine.setLanguage(requestedLocale)
-                    if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
-                        error = "No voice available for ${requestedLocale.displayLanguage}"
-                        return@post
-                    }
-                }
-
-                createdEngine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = Unit
-
-                    override fun onDone(utteranceId: String?) {
-                        handler.post {
-                            if (activeGeneration == generation && utteranceId == finalUtteranceId) {
-                                isSpeaking = false
-                            }
-                        }
-                    }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) = reportError(handler, activeGeneration)
-
-                    override fun onError(utteranceId: String?, errorCode: Int) =
-                        reportError(handler, activeGeneration)
-                })
-                isReady = true
-                pendingText?.also {
-                    pendingText = null
-                    start(it)
-                }
-            }
-        }
-        engine = createdEngine
-        return createdEngine
-    }
-
-    fun dispose(createdEngine: TextToSpeech) {
-        generation++
-        createdEngine.stop()
-        createdEngine.shutdown()
-        if (engine === createdEngine) engine = null
-        isReady = false
-        isSpeaking = false
-        pendingText = null
-    }
-
-    fun toggle(text: String) {
-        if (isSpeaking) {
-            engine?.stop()
-            isSpeaking = false
-            pendingText = null
-        } else if (isReady) {
-            start(text)
-        } else if (error == null) {
-            pendingText = text
-        }
-    }
-
-    private fun start(text: String) {
-        val activeEngine = engine ?: return
-        val chunks = splitTextForSpeech(text, TextToSpeech.getMaxSpeechInputLength())
-        if (chunks.isEmpty()) return
-
-        error = null
-        activeEngine.stop()
-        val utteranceIds = chunks.indices.map { "selected-text-${System.nanoTime()}-$it" }
-        finalUtteranceId = utteranceIds.last()
-        chunks.forEachIndexed { index, chunk ->
-            val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            if (activeEngine.speak(chunk, queueMode, null, utteranceIds[index]) == TextToSpeech.ERROR) {
-                activeEngine.stop()
-                isSpeaking = false
-                error = "Speech playback failed"
-                return
-            }
-        }
-        isSpeaking = true
-    }
-
-    private fun reportError(handler: Handler, activeGeneration: Long) {
-        handler.post {
-            if (activeGeneration == generation) {
-                isSpeaking = false
-                error = "Speech playback failed"
-            }
-        }
-    }
-}
-
-internal fun speechLocaleForLanguage(language: String?): Locale? {
-    val normalized = language?.trim().orEmpty()
-    if (normalized.isBlank() || normalized.equals("auto", ignoreCase = true)) return null
-
-    val languageCode = when (normalized.lowercase(Locale.ROOT)) {
-        "czech", "čeština", "ces", "cz" -> "cs"
-        "slovak", "slovenčina", "slovakian", "slk" -> "sk"
-        "english", "eng" -> "en"
-        "german", "deutsch", "ger" -> "de"
-        "french", "français", "fre" -> "fr"
-        "spanish", "español", "spa" -> "es"
-        "italian", "italiano", "ita" -> "it"
-        "polish", "polski", "pol" -> "pl"
-        "russian", "русский", "rus" -> "ru"
-        "japanese", "日本語", "jpn" -> "ja"
-        "chinese", "中文", "chi", "zho" -> "zh"
-        else -> normalized
-    }
-    val locale = Locale.forLanguageTag(languageCode)
-    return locale.takeIf { it.language.length in 2..3 && it.language != "und" }
-}
-
-internal fun splitTextForSpeech(text: String, maxInputLength: Int): List<String> {
-    val limit = maxInputLength.coerceAtLeast(1)
-    val remainingText = text.trim()
-    if (remainingText.isEmpty()) return emptyList()
-    if (remainingText.length <= limit) return listOf(remainingText)
-
-    val chunks = mutableListOf<String>()
-    var start = 0
-    while (start < remainingText.length) {
-        var end = (start + limit).coerceAtMost(remainingText.length)
-        if (end < remainingText.length) {
-            val boundary = remainingText.lastIndexOf(' ', end - 1).takeIf { it >= start }
-            if (boundary != null) end = boundary
-        }
-        if (end == start) end = (start + limit).coerceAtMost(remainingText.length)
-        chunks += remainingText.substring(start, end).trim()
-        start = end
-        while (start < remainingText.length && remainingText[start].isWhitespace()) start++
-    }
-    return chunks.filter(String::isNotEmpty)
-}
-
-@Composable
-fun FootnotePopup(
-    footnote: FootnoteData,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClose
-            )
-            .background(Color.Black.copy(alpha = 0.5f))
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxHeight(0.5f)
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .clickable(enabled = false) {},
-            color = Color.White,
-            contentColor = Color.Black,
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            border = BorderStroke(2.dp, Color.Black),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.Start
-            ) {
-                Text(
-                    text = footnote.title.ifBlank { "FOOTNOTE" }.uppercase(),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.Black
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black, thickness = 1.dp)
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    item {
-                        Text(
-                            text = footnote.content,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 22.sp,
-                            color = Color.Black
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun FullscreenImageViewer(
-    imageUrl: String,
-    baseUrl: String,
-    onClose: () -> Unit,
-    book: EpubBook? = null,
-) {
-    var scale by remember { mutableStateOf(1f) }
-    var offsetX by remember { mutableStateOf(0f) }
-    var offsetY by remember { mutableStateOf(0f) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTransformGestures(
-                    onGesture = { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 5f)
-                        if (scale == 1f) {
-                            offsetX = 0f
-                            offsetY = 0f
-                        } else {
-                            offsetX += pan.x
-                            offsetY += pan.y
-                        }
-                    }
-                )
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    onClose()
-                }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        val context = LocalContext.current
-        val localBytes = remember(imageUrl, book) {
-            if (imageUrl.startsWith("https://epub.local/", ignoreCase = true)) {
-                val path = Uri.parse(imageUrl).encodedPath?.removePrefix("/").orEmpty()
-                val decoded = Uri.decode(path)
-                book?.archive?.readAssetOrNull(decoded)?.bytes
-            } else {
-                null
-            }
-        }
-        val resolvedModel: Any = localBytes ?: if (imageUrl.startsWith("http") || imageUrl.startsWith("file") || imageUrl.startsWith("content")) {
-            imageUrl
-        } else {
-            baseUrl + imageUrl
-        }
-
-        AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(resolvedModel)
-                .crossfade(true)
-                .build(),
-            contentDescription = "Fullscreen Image",
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(
-                    scaleX = scale,
-                    scaleY = scale,
-                    translationX = offsetX,
-                    translationY = offsetY
-                ),
-            contentScale = ContentScale.Fit
-        )
-    }
-}
-
-@Composable
-fun TermExplanationPopup(
-    explanation: TermExplanation?,
-    isLoading: Boolean,
-    errorMessage: String? = null,
-    selectedText: String = explanation?.term.orEmpty(),
-    speechLanguage: String? = null,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val speechPlayback = rememberSelectedTextSpeechPlayback(speechLanguage)
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClose
-            )
-            .background(Color.Black.copy(alpha = 0.5f))
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxHeight(0.5f) // Reduced to 50%
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .clickable(enabled = false) {},
-            color = Color.White,
-            contentColor = Color.Black,
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            border = BorderStroke(2.dp, Color.Black),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.Start
-            ) {
-                if (isLoading || errorMessage?.contains("Retrying") == true) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = if (errorMessage?.contains("Retrying") == true) errorMessage.uppercase() else "EXPLAINING...",
-                                fontWeight = FontWeight.Black,
-                                color = Color.Black,
-                                fontSize = 16.sp,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                } else if (errorMessage != null) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color.Black, modifier = Modifier.size(40.dp))
-                            Text(
-                                text = errorMessage.uppercase(), 
-                                color = Color.Black, 
-                                textAlign = TextAlign.Center, 
-                                fontWeight = FontWeight.Black,
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp
-                            )
-                            SelectedTextSpeechButton(
-                                text = selectedText,
-                                playback = speechPlayback
-                            )
-                        }
-                    }
-                } else if (explanation != null) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = explanation.term,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.Black
-                                    )
-                                    if (explanation.pronunciationIpa.isNotBlank()) {
-                                        Text(
-                                            text = "IPA  ${explanation.pronunciationIpa}",
-                                            fontSize = 14.sp,
-                                            fontStyle = FontStyle.Italic,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color.Black
-                                        )
-                                    }
-                                }
-                                SelectedTextSpeechButton(
-                                    text = selectedText,
-                                    playback = speechPlayback
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Text(
-                                text = explanation.translation,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Black
-                            )
-
-                            if (explanation.lemma.isNotBlank() ||
-                                explanation.grammar.isNotBlank() ||
-                                explanation.explanation.isNotBlank() ||
-                                explanation.wordBreakdown.isNotEmpty() ||
-                                explanation.examples.isNotEmpty() ||
-                                explanation.alternatives.isNotEmpty()
-                            ) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                            if (explanation.alternatives.isNotEmpty()) {
-                                Text(
-                                    text = explanation.alternatives.joinToString(", "),
-                                    fontSize = 13.sp,
-                                    fontStyle = FontStyle.Italic,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            HorizontalDivider(color = Color.Black, thickness = 1.dp)
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                if (explanation.wordBreakdown.isNotEmpty()) {
-                                    Text(text = "BREAKDOWN:", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                                    explanation.wordBreakdown.forEach { item ->
-                                        Text(
-                                            text = "• ${item.word}: ${item.translation}",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            modifier = Modifier.padding(start = 8.dp),
-                                            color = Color.Black
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                }
-
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    if (explanation.lemma.isNotEmpty()) {
-                                        Text(text = "BASE: ${explanation.lemma} ", fontSize = 12.sp, fontWeight = FontWeight.Black)
-                                    }
-                                    if (explanation.grammar.isNotEmpty()) {
-                                        Text(text = "(${explanation.grammar})", fontSize = 12.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                
-                                if (explanation.explanation.isNotEmpty()) {
-                                    Text(
-                                        text = explanation.explanation, 
-                                        fontSize = 14.sp, 
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color.Black
-                                    )
-                                }
-
-                                if (explanation.examples.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(text = "EXAMPLES:", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                                    explanation.examples.forEach { example ->
-                                        Column(modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
-                                            Text(
-                                                text = "• ${example.original}", 
-                                                fontSize = 14.sp, 
-                                                fontStyle = FontStyle.Italic, 
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black
-                                            )
-                                            Text(
-                                                text = "  ${example.translated}", 
-                                                fontSize = 14.sp, 
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color.Black
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(20.dp))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ReaderBottomBar(
-    @Suppress("UNUSED_PARAMETER") bookTitle: String,
-    chapterTitle: String,
-    currentChapter: Int,
-    totalChapters: Int,
-    currentPage: Int,
-    totalPages: Int,
-    estimatedCurrentBookPage: Int,
-    estimatedTotalBookPages: Int,
-    progressPercent: Int
-) {
-    val batteryStatus = rememberBatteryStatus()
-    var currentTime by remember { mutableStateOf(
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-    ) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            val now = System.currentTimeMillis()
-            val nextMinute = now + (60_000L - (now % 60_000L))
-            delay((nextMinute - now).coerceAtLeast(1L))
-            currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        }
-    }
-
-    Surface(
-        color = Color.White,
-        contentColor = Color.Black,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(26.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(currentTime, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.Black)
-            Spacer(modifier = Modifier.width(6.dp))
-
-            // Battery status: Charging indicator + Icon + Percentage
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy((-1).dp)
-                ) {
-                    if (batteryStatus.isCharging) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = "Charging",
-                            tint = Color.Black,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    BatteryIcon(level = batteryStatus.level, modifier = Modifier.size(18.dp, 10.dp))
-                }
-                Text(
-                    text = "${batteryStatus.level}%",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.Black
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            val hasChapterInfo = totalChapters > 1 && totalPages > 1 && chapterTitle.isNotBlank()
-            val middleText = if (hasChapterInfo) "$chapterTitle ($currentPage/$totalPages)" else if (chapterTitle.isNotBlank()) chapterTitle else ""
-            Text(
-                text = middleText,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Page $estimatedCurrentBookPage/$estimatedTotalBookPages | $progressPercent%", fontSize = 11.sp, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
-fun BatteryIcon(
-    level: Int,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = 1.dp.toPx()
-        val capWidth = 2.dp.toPx()
-        val capHeight = 6.dp.toPx()
-        val cornerRadius = 1.dp.toPx()
-
-        drawRoundRect(
-            color = Color.Black,
-            style = Stroke(width = strokeWidth),
-            cornerRadius = CornerRadius(cornerRadius),
-            size = Size(size.width - capWidth, size.height)
-        )
-
-        drawRect(
-            color = Color.Black,
-            topLeft = Offset(size.width - capWidth, (size.height - capHeight) / 2),
-            size = Size(capWidth, capHeight)
-        )
-
-        val fillPadding = 1.5.dp.toPx()
-        val maxFillWidth = size.width - capWidth - (fillPadding * 2)
-        val fillWidth = maxFillWidth * (level.coerceIn(0, 100) / 100f)
-        if (fillWidth > 0) {
-            drawRect(
-                color = Color.Black,
-                topLeft = Offset(fillPadding, fillPadding),
-                size = Size(fillWidth, size.height - (fillPadding * 2))
-            )
-        }
-    }
-}
-
-@Composable
-fun ReaderMenu(
-    onClose: () -> Unit,
-    onOpenTranslationSettings: () -> Unit,
-    onOpenPagePicker: () -> Unit,
-    onOpenTOC: () -> Unit,
-    onOpenAppearanceSettings: () -> Unit,
-    isAutoTranslation: Boolean,
-    isManualTranslation: Boolean,
-    isPdf: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClose
-            )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 26.dp)
-                .background(Color.White)
-                .drawWithContent {
-                    drawContent()
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(0f, size.height),
-                        end = Offset(size.width, size.height),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                )
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
-            ReaderMenuIcon(Icons.Default.LinearScale, "Navigation") { onClose(); onOpenPagePicker() }
-            
-            // Custom "Aa" Icon for Appearance
-            Box(
-                modifier = Modifier
-                    .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onClose(); onOpenAppearanceSettings() }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("A", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.Black)
-                    Text("a", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black, modifier = Modifier.padding(bottom = 1.dp))
-                }
-            }
-
-            val translationBadge = when {
-                isPdf -> null
-                isAutoTranslation -> "A"
-                isManualTranslation -> "M"
-                else -> null
-            }
-            val isTranslationDisabled = isPdf || (!isAutoTranslation && !isManualTranslation)
-
-            ReaderMenuIcon(
-                icon = Icons.Default.Translate,
-                description = "Translation",
-                isCrossedOut = isTranslationDisabled,
-                badgeText = translationBadge,
-                iconSize = 21.dp
-            ) { onClose(); onOpenTranslationSettings() }
-        }
-    }
-}
-
-@Composable
-fun ReaderTOC(
-    book: EpubBook? = null,
-    chapters: List<EpubChapter> = emptyList(),
-    pdfBook: PdfBook? = null,
-    pdfOutlines: List<PdfOutlineEntry> = emptyList(),
-    currentChapterIndex: Int,
-    progress: BookProgress,
-    bookmarks: List<Bookmark>,
-    getEstimatedPage: (Bookmark) -> Int = { it.estimatedPage },
-    isBookmarked: Boolean,
-    onToggleBookmark: () -> Unit,
-    onBookmarkClicked: (Bookmark) -> Unit,
-    onDeleteBookmark: (Bookmark) -> Unit,
-    searchQuery: String,
-    searchResults: List<BookSearchResult>,
-    isSearching: Boolean,
-    onSearchQueryChanged: (String) -> Unit,
-    onSearchResultClicked: (BookSearchResult) -> Unit,
-    onChapterSelected: (Int) -> Unit,
-    onPdfPageSelected: (Int) -> Unit = {},
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    listState: LazyListState? = null
-) {
-    val isPdf = pdfBook != null
-    val activeListState = listState ?: rememberLazyListState()
-    var showingBookInfo by remember { mutableStateOf(false) }
-    var showingSearch by remember { mutableStateOf(false) }
-    var activeTab by remember { mutableIntStateOf(0) } // 0: TOC, 1: Bookmarks
-    var bookmarkWithDeleteIcon by remember { mutableStateOf<Bookmark?>(null) }
-
-    val namedChapters = remember(chapters) {
-        chapters.mapIndexed { index, chapter -> index to chapter }
-            .filter { it.second.hasExplicitTitle || it.first == 0 }
-    }
-
-    val highlightedOriginalIndex = remember(currentChapterIndex, namedChapters) {
-        namedChapters.lastOrNull { it.first <= currentChapterIndex }?.first ?: 0
-    }
-
-    val highlightedPdfOutlineIndex = remember(currentChapterIndex, pdfOutlines) {
-        pdfOutlines.indexOfLast { entry ->
-            entry.targetPageIndex?.let { it <= currentChapterIndex } == true
-        }.takeIf { it >= 0 }
-            ?: pdfOutlines.indexOfFirst { it.targetPageIndex != null }.takeIf { it >= 0 }
-            ?: pdfOutlines.indices.firstOrNull()
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
-            .background(Color.Black.copy(alpha = 0.5f))
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(0.9f)
-                .align(Alignment.CenterStart)
-                .clickable(enabled = false) {},
-            color = Color.White,
-            contentColor = Color.Black,
-            border = BorderStroke(1.dp, Color.Black)
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (showingBookInfo || showingSearch) {
-                        IconButton(onClick = { showingBookInfo = false; showingSearch = false }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
-                        }
-                        Text(
-                            text = if (showingBookInfo) "BOOK DETAILS" else "SEARCH",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            color = Color.Black
-                        )
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Black, modifier = Modifier.border(1.5.dp, Color.Black, CircleShape).padding(2.dp).size(16.dp))
-                        }
-                    } else {
-                        val coverFile = book?.coverPath?.let { File(book.extractedRoot, it) }
-                        if (coverFile?.exists() == true) {
-                            AsyncImage(
-                                model = coverFile,
-                                contentDescription = null,
-                                modifier = Modifier.size(40.dp, 60.dp).border(1.dp, Color.Black),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Box(
-                                Modifier.size(40.dp, 60.dp).background(Color.LightGray).border(1.dp, Color.Black),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = "PDF", tint = Color.Black)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = (book?.title ?: pdfBook?.title.orEmpty()).uppercase(),
-                                fontWeight = FontWeight.Black,
-                                fontSize = 14.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                color = Color.Black
-                            )
-                            Text(
-                                text = book?.author ?: "PDF DOCUMENT",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Row {
-                            if (!isPdf) {
-                                IconButton(onClick = { showingSearch = true }) {
-                                    Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.Black)
-                                }
-                            }
-                            IconButton(onClick = { showingBookInfo = true }) {
-                                Icon(Icons.Default.Info, contentDescription = "Book Info", tint = Color.Black)
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = Color.Black, thickness = 1.dp)
-
-                Box(modifier = Modifier.weight(1f)) {
-                    if (showingBookInfo) {
-                        if (book != null) {
-                            BookInfoContent(book, progress, activeListState)
-                        } else {
-                            pdfBook?.let { PdfInfoContent(it, activeListState) }
-                        }
-                    } else if (showingSearch) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = onSearchQueryChanged,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                                placeholder = { Text("Search in book...") },
-                                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.Black) },
-                                trailingIcon = {
-                                    if (isSearching) {
-                                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = Color.Black)
-                                    } else if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { onSearchQueryChanged("") }) {
-                                            Icon(Icons.Default.Clear, null, tint = Color.Black)
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(8.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.Black,
-                                    unfocusedBorderColor = Color.Black,
-                                    focusedTextColor = Color.Black,
-                                    unfocusedTextColor = Color.Black,
-                                    cursorColor = Color.Black
-                                )
-                            )
-                            
-                            if (searchResults.isEmpty() && searchQuery.length >= 2 && !isSearching) {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("No results found", fontWeight = FontWeight.Bold)
-                                }
-                            }
-
-                            LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
-                                itemsIndexed(searchResults) { _, result ->
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onSearchResultClicked(result) }
-                                            .padding(16.dp)
-                                    ) {
-                                        Text(
-                                            text = result.chapterTitle.uppercase(),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = Color.Black
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        
-                                        // Context with highlighting
-                                        val context = result.context
-                                        val match = result.queryMatch
-                                        val matchIndex = context.indexOf(match, ignoreCase = true)
-                                        
-                                        Row(modifier = Modifier.fillMaxWidth()) {
-                                            Text(
-                                                text = buildAnnotatedString {
-                                                    if (matchIndex != -1) {
-                                                        append(context.substring(0, matchIndex))
-                                                        withStyle(style = SpanStyle(fontWeight = FontWeight.Black, background = Color.Black, color = Color.White)) {
-                                                            append(context.substring(matchIndex, matchIndex + match.length))
-                                                        }
-                                                        append(context.substring(matchIndex + match.length))
-                                                    } else {
-                                                        append(context)
-                                                    }
-                                                },
-                                                fontSize = 14.sp,
-                                                maxLines = 3,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                                color = Color.Black
-                                            )
-                                            
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            
-                                            Text(
-                                                text = "p. ${result.estimatedPage}",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black
-                                            )
-                                        }
-                                    }
-                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                                }
-                            }
-                        }
-                    } else if (activeTab == 0 && !isPdf) {
-                        LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
-                            itemsIndexed(namedChapters) { _, (originalIndex, chapter) ->
-                                val isCurrent = originalIndex == highlightedOriginalIndex
-                                val startPage = if (progress.estimatedTotalBookPages > 1) {
-                                    (progress.chapterMarkers.getOrNull(originalIndex) ?: 0f) * (progress.estimatedTotalBookPages - 1)
-                                } else 0f
-                                val displayPage = startPage.roundToInt() + 1
-
-                                Column {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onChapterSelected(originalIndex) }
-                                            .padding(
-                                                start = (16 + chapter.depth.coerceAtMost(4) * 14).dp,
-                                                end = 16.dp,
-                                                top = 14.dp,
-                                                bottom = 14.dp,
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = chapter.title,
-                                            modifier = Modifier.weight(1f),
-                                            fontSize = 15.sp,
-                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
-                                            color = Color.Black
-                                        )
-                                        Text("$displayPage", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                    }
-
-                                    if (isCurrent) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(Color.Black)
-                                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Default.MenuBook, null, Modifier.size(18.dp), tint = Color.White)
-                                            Spacer(Modifier.width(12.dp))
-                                            Text("CURRENT POSITION", fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), color = Color.White)
-                                            Text("${progress.estimatedCurrentBookPage}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                        }
-                                    }
-                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                                }
-                            }
-                        }
-                    } else if (activeTab == 0 && isPdf && pdfOutlines.isNotEmpty()) {
-                        LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
-                            itemsIndexed(pdfOutlines) { index, entry ->
-                                val pageNumber = entry.targetPageIndex?.plus(1)
-                                val isCurrent = index == highlightedPdfOutlineIndex
-                                Column {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable(enabled = pageNumber != null) {
-                                                pageNumber?.let { onPdfPageSelected(it) }
-                                            }
-                                            .padding(
-                                                start = (16 + entry.level.coerceAtMost(5) * 16).dp,
-                                                end = 16.dp,
-                                                top = 14.dp,
-                                                bottom = 14.dp
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = entry.title,
-                                            modifier = Modifier.weight(1f),
-                                            fontSize = 15.sp,
-                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
-                                            color = Color.Black
-                                        )
-                                        pageNumber?.let {
-                                            Text("$it", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                        }
-                                    }
-                                    if (isCurrent) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(Color.Black)
-                                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Default.MenuBook, null, Modifier.size(18.dp), tint = Color.White)
-                                            Spacer(Modifier.width(12.dp))
-                                            Text("CURRENT POSITION", fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), color = Color.White)
-                                            Text("${currentChapterIndex + 1}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                        }
-                                    }
-                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                                }
-                            }
-                        }
-                    } else if (activeTab == 0) {
-                        LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
-                            items(pdfBook?.totalPages?.coerceAtLeast(0) ?: 0) { pageIndex ->
-                                val pageNumber = pageIndex + 1
-                                val isCurrent = pageIndex == currentChapterIndex
-                                Column {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onPdfPageSelected(pageNumber) }
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Page $pageNumber",
-                                            modifier = Modifier.weight(1f),
-                                            fontSize = 15.sp,
-                                            fontWeight = if (isCurrent) FontWeight.Black else FontWeight.Bold,
-                                            color = Color.Black
-                                        )
-                                        Text("$pageNumber", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                    }
-                                    if (isCurrent) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(Color.Black)
-                                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Default.MenuBook, null, Modifier.size(18.dp), tint = Color.White)
-                                            Spacer(Modifier.width(12.dp))
-                                            Text("CURRENT POSITION", fontSize = 14.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f), color = Color.White)
-                                            Text("$pageNumber", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                        }
-                                    }
-                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                                }
-                            }
-                        }
-                    } else {
-                        // Bookmarks Tab
-                        if (bookmarks.isEmpty()) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("NO BOOKMARKS YET", fontWeight = FontWeight.Black, color = Color.Black)
-                            }
-                        } else {
-                            LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize()) {
-                                itemsIndexed(bookmarks) { _, bookmark ->
-                                    val isShowingDelete = bookmarkWithDeleteIcon == bookmark
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .pointerInput(bookmark) {
-                                                detectTapGestures(
-                                                    onTap = { onBookmarkClicked(bookmark) },
-                                                    onLongPress = { bookmarkWithDeleteIcon = bookmark }
-                                                )
-                                            }
-                                            .padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = bookmark.chapterTitle.uppercase(),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = Color.Black,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (bookmark.snippet.isNotBlank()) {
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Text(
-                                                    text = "\"${bookmark.snippet}\"",
-                                                    fontSize = 12.sp,
-                                                    fontStyle = FontStyle.Italic,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Color.Black,
-                                                    maxLines = 3,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.width(12.dp))
-
-                                        val dynamicPage = getEstimatedPage(bookmark)
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                text = "p. $dynamicPage",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = Color.Black
-                                            )
-                                            Text(
-                                                text = "${(bookmark.scrollFraction * 100).roundToInt()}%",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black
-                                            )
-                                        }
-                                        
-                                        if (isShowingDelete) {
-                                            Spacer(Modifier.width(16.dp))
-                                            IconButton(
-                                                onClick = { 
-                                                    onDeleteBookmark(bookmark)
-                                                    bookmarkWithDeleteIcon = null
-                                                },
-                                                modifier = Modifier.size(32.dp).border(1.dp, Color.Black, CircleShape)
-                                            ) {
-                                                Icon(Icons.Default.Delete, "Delete", tint = Color.Black, modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                    }
-                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Bottom Tab Bar
-                HorizontalDivider(color = Color.Black, thickness = 1.dp)
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { activeTab = 0; showingBookInfo = false; showingSearch = false; bookmarkWithDeleteIcon = null },
-                        modifier = Modifier.weight(2f).fillMaxHeight()
-                            .drawWithContent {
-                                drawContent()
-                                if (activeTab == 0) {
-                                    drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), 4.dp.toPx())
-                                }
-                            }
-                    ) {
-                        Icon(Icons.AutoMirrored.Default.List, "Contents", tint = Color.Black)
-                    }
-                    IconButton(
-                        onClick = { activeTab = 1; showingBookInfo = false; showingSearch = false; bookmarkWithDeleteIcon = null },
-                        modifier = Modifier.weight(2f).fillMaxHeight()
-                            .drawWithContent {
-                                drawContent()
-                                if (activeTab == 1) {
-                                    drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), 4.dp.toPx())
-                                }
-                            }
-                    ) {
-                        Icon(Icons.Default.Bookmark, "Bookmarks", tint = Color.Black)
-                    }
-
-                    // Vertical Divider
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 12.dp)
-                            .background(Color.Black.copy(alpha = 0.3f))
-                    )
-
-                    IconButton(
-                        onClick = onToggleBookmark,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    ) {
-                        Icon(
-                            imageVector = if (isBookmarked) Icons.Default.BookmarkAdd else Icons.Outlined.BookmarkAdd,
-                            contentDescription = "Toggle Bookmark",
-                            tint = Color.Black
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun BookInfoContent(book: EpubBook, progress: BookProgress, listState: LazyListState? = null) {
-    val activeListState = listState ?: rememberLazyListState()
-    var isBooxyMenuExpanded by remember { mutableStateOf(false) }
-    var isBooxyDialogOpen by remember { mutableStateOf(false) }
-    LazyColumn(state = activeListState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                // Cover
-                val coverFile = book.coverPath?.let { File(book.extractedRoot, it) }
-                if (coverFile?.exists() == true) {
-                    AsyncImage(
-                        model = coverFile,
-                        contentDescription = "Cover",
-                        modifier = Modifier
-                            .width(100.dp)
-                            .height(150.dp)
-                            .border(1.dp, Color.Black),
-                        contentScale = ContentScale.FillBounds
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .width(100.dp)
-                            .height(150.dp)
-                            .background(Color.White)
-                            .border(1.dp, Color.Black),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("NO COVER", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.Black)
-                    }
-
-                }
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = book.title.uppercase(),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        lineHeight = 20.sp,
-                        color = Color.Black
-                    )
-                    Text(
-                        text = book.author,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                    
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Box {
-                        IconButton(onClick = { isBooxyMenuExpanded = true }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Book services", tint = Color.Black)
-                        }
-                        DropdownMenu(
-                            expanded = isBooxyMenuExpanded,
-                            onDismissRequest = { isBooxyMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("CBDB / Booxy") },
-                                onClick = {
-                                    isBooxyMenuExpanded = false
-                                    isBooxyDialogOpen = true
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Metadata Section
-            InfoSectionHeader("METADATA")
-            
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Row(Modifier.fillMaxWidth()) {
-                    Box(Modifier.weight(1f)) { MetadataItem("PUBLISHER", book.publisher) }
-                    Box(Modifier.weight(1f)) { MetadataItem("PUBLISHED", book.date) }
-                }
-                
-                val lastModified = book.archiveFile?.lastModified() ?: 0L
-                val df = SimpleDateFormat("MMMM d, yyyy", Locale.US)
-                val updatedStr = if (lastModified > 0) df.format(Date(lastModified)) else "UNKNOWN"
-
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Box(Modifier.weight(1f)) { MetadataItem("UPDATED", updatedStr) }
-                    Box(Modifier.weight(1f)) { MetadataItem("ADDED", updatedStr) }
-                }
-
-                val languageName = try {
-                    if (book.language.isNotBlank()) {
-                        Locale(book.language).getDisplayLanguage(Locale.US).uppercase()
-                    } else "UNKNOWN"
-                } catch (e: Exception) {
-                    book.language.uppercase()
-                }
-
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Box(Modifier.weight(1f)) { MetadataItem("LANGUAGE", languageName) }
-                    Box(Modifier.weight(1f)) { MetadataItem("FORMAT", "EPUB") }
-                }
-
-                val fileSize = book.archiveFile?.length()?.let { 
-                    if (it > 1024 * 1024) "${it / (1024 * 1024)} MB" 
-                    else "${it / 1024} KB" 
-                } ?: "UNKNOWN"
-
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Box(Modifier.weight(1f)) { MetadataItem("FILE SIZE", fileSize) }
-                    Box(Modifier.weight(1f)) { MetadataItem("PAGES", progress.estimatedTotalBookPages.toString()) }
-                }
-
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                    Box(Modifier.weight(1f)) { MetadataItem("IDENTIFIER", book.identifier ?: "UNKNOWN") }
-                    Box(Modifier.weight(1f)) { MetadataItem("SUBJECTS", if (book.tags.isEmpty()) "UNKNOWN" else book.tags.take(3).joinToString(", ").uppercase()) }
-                }
-
-                if (book.tags.size > 3) {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Box(Modifier.weight(1f)) { MetadataItem("TAGS", book.tags.drop(3).joinToString(", ").uppercase()) }
-                    }
-                } else if (book.tags.isEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                         Box(Modifier.weight(1f)) { MetadataItem("TAGS", "UNKNOWN") }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            if (!book.series.isNullOrBlank()) {
-                InfoSectionHeader("SERIES")
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Box(Modifier.weight(1f)) { MetadataItem("SERIES", book.series.uppercase()) }
-                    Box(Modifier.weight(1f)) { MetadataItem("INDEX", book.seriesIndex ?: "") }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-
-            InfoSectionHeader("DESCRIPTION")
-            Spacer(modifier = Modifier.height(8.dp))
-            if (book.description.isNotBlank()) {
-                val cleanDesc = Jsoup.parse(book.description).text()
-                Text(
-                    text = cleanDesc,
-                    fontSize = 14.sp,
-                    color = Color.Black,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Start,
-                    lineHeight = 18.sp
-                )
-            } else {
-                Text("NO DESCRIPTION AVAILABLE", fontSize = 13.sp, color = Color.Black, fontWeight = FontWeight.Bold)
-            }
-            
-            Spacer(modifier = Modifier.height(48.dp))
-        }
-    }
-    if (isBooxyDialogOpen) {
-        BooxyBookActionsDialog(
-            book = book,
-            progress = progress,
-            onDismiss = { isBooxyDialogOpen = false },
-        )
-    }
-}
-
-@Composable
-private fun PdfInfoContent(book: PdfBook, listState: LazyListState) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
-    ) {
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier
-                        .width(100.dp)
-                        .height(150.dp)
-                        .background(Color.White)
-                        .border(1.dp, Color.Black),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.PictureAsPdf,
-                        contentDescription = "PDF",
-                        modifier = Modifier.size(48.dp),
-                        tint = Color.Black
-                    )
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = book.title.uppercase(),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.Black
-                    )
-                    Text(
-                        text = "PDF DOCUMENT",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-            InfoSectionHeader("DOCUMENT")
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Row(Modifier.fillMaxWidth()) {
-                    Box(Modifier.weight(1f)) { MetadataItem("FORMAT", "PDF") }
-                    Box(Modifier.weight(1f)) { MetadataItem("PAGES", book.totalPages.toString()) }
-                }
-            }
-            Spacer(modifier = Modifier.height(48.dp))
-        }
-    }
-}
-
-@Composable
-fun InfoSectionHeader(title: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = title,
-            fontWeight = FontWeight.Black,
-            fontSize = 14.sp,
-            color = Color.Black
-        )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowUp,
-            contentDescription = null,
-            tint = Color.Black,
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
-
-@Composable
-fun MetadataItem(label: String, value: String) {
-    Column(modifier = Modifier.padding(vertical = 2.dp)) {
-        Text(
-            text = label,
-            fontWeight = FontWeight.Black,
-            fontSize = 12.sp,
-            color = Color.Black
-        )
-        Text(
-            text = value.ifBlank { "UNKNOWN" },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color.Black,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-private enum class ReaderPositionUnit {
-    Chapter,
-    Page
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReaderPagePicker(
-    currentNavigationPosition: Int,
-    totalNavigationPositions: Int,
-    navigationUnit: ReaderPositionUnit,
-    progress: BookProgress,
-    onPreviousPosition: () -> Unit,
-    onNextPosition: () -> Unit,
-    onSeekFraction: (Float) -> Unit,
-    isPositionPending: Boolean,
-    canGoBack: Boolean,
-    onGoBack: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var sliderValue by remember {
-        mutableFloatStateOf(progress.totalProgression.toFloat())
-    }
-    var isDragging by remember { mutableStateOf(false) }
-    var isWaitingForSeek by remember { mutableStateOf(false) }
-
-    LaunchedEffect(progress.totalProgression, isDragging, isWaitingForSeek, isPositionPending) {
-        if (!isDragging) {
-            if (isWaitingForSeek) {
-                if (!isPositionPending) {
-                    isWaitingForSeek = false
-                    sliderValue = progress.totalProgression.toFloat().coerceIn(0f, 1f)
-                }
-            } else {
-                sliderValue = progress.totalProgression.toFloat().coerceIn(0f, 1f)
-            }
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClose
-            )
-            .background(Color.Black.copy(alpha = 0.5f))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
-                .background(Color.White)
-                .drawWithContent {
-                    drawContent()
-                    drawLine(color = Color.Black, start = Offset(0f, 0f), end = Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
-                }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
-                .padding(vertical = 16.dp, horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("BOOK POSITION", fontWeight = FontWeight.Black, color = Color.Black)
-
-            val previewChapter = remember(
-                sliderValue,
-                progress.chapterMarkers
-            ) {
-                if (progress.chapterMarkers.isEmpty()) {
-                    currentNavigationPosition
-                } else {
-                    progress.chapterMarkers
-                        .indexOfLast { it <= sliderValue }
-                        .coerceAtLeast(0) + 1
-                }
-            }
-
-            val previewPage = remember(sliderValue, progress.estimatedTotalBookPages) {
-                if (progress.estimatedTotalBookPages <= 1) return@remember 1
-                (sliderValue.toDouble() * (progress.estimatedTotalBookPages - 1)).roundToInt() + 1
-            }
-
-            val percent = (sliderValue * 100f)
-                .roundToInt()
-                .coerceIn(0, 100)
-
-            val positionText = when (navigationUnit) {
-                ReaderPositionUnit.Chapter ->
-                    "Chapter $previewChapter/$totalNavigationPositions · Pg ≈$previewPage/${progress.estimatedTotalBookPages} · $percent %"
-                ReaderPositionUnit.Page ->
-                    "Page $previewPage/${progress.estimatedTotalBookPages} · $percent %"
-            }
-
-            Text(
-                positionText,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Slider(
-                value = sliderValue,
-                onValueChange = {
-                    isDragging = true
-                    sliderValue = it.coerceIn(0f, 1f)
-                },
-                onValueChangeFinished = {
-                    val target = sliderValue.coerceIn(0f, 1f)
-                    isWaitingForSeek = true
-                    onSeekFraction(target)
-                    isDragging = false
-                },
-                valueRange = 0f..1f,
-                thumb = { EInkSliderThumb() },
-                track = { sliderState ->
-                    Canvas(Modifier.fillMaxWidth().height(28.dp)) {
-                        val centerY = size.height / 2f
-                        val fraction = sliderState.value.coerceIn(0f, 1f)
-                        drawLine(
-                            color = Color.Black,
-                            start = Offset(0f, centerY),
-                            end = Offset(size.width, centerY),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        if (fraction > 0f) {
-                            drawLine(
-                                color = Color.Black,
-                                start = Offset(0f, centerY),
-                                end = Offset(size.width * fraction, centerY),
-                                strokeWidth = 5.dp.toPx()
-                            )
-                        }
-                        progress.chapterMarkers.forEach { markerPos ->
-                            val x = markerPos.coerceIn(0f, 1f) * size.width
-                            drawLine(color = Color.White, start = Offset(x, centerY - 5.dp.toPx()), end = Offset(x, centerY + 5.dp.toPx()), strokeWidth = 2.dp.toPx())
-                        }
-                    }
-                }
-            )
-
-            if (totalNavigationPositions > 1 || canGoBack) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (totalNavigationPositions > 1) {
-                        IconButton(
-                            onClick = onPreviousPosition,
-                            enabled = currentNavigationPosition > 1,
-                            modifier = Modifier.align(Alignment.CenterStart)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowBack,
-                                "Previous ${navigationUnit.name.lowercase()}",
-                                tint = if (currentNavigationPosition > 1) Color.Black else Color.Gray
-                            )
-                        }
-                    }
-                    if (canGoBack) {
-                        IconButton(onClick = onGoBack) {
-                            Icon(
-                                Icons.Default.History,
-                                "Return to previous position",
-                                tint = Color.Black
-                            )
-                        }
-                    }
-                    if (totalNavigationPositions > 1) {
-                        IconButton(
-                            onClick = onNextPosition,
-                            enabled = currentNavigationPosition < totalNavigationPositions,
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowForward,
-                                "Next ${navigationUnit.name.lowercase()}",
-                                tint = if (currentNavigationPosition < totalNavigationPositions) Color.Black else Color.Gray
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReaderMenuIcon(
-    icon: ImageVector,
-    description: String,
-    isCrossedOut: Boolean = false,
-    badgeText: String? = null,
-    iconSize: Dp = 24.dp,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(imageVector = icon, contentDescription = description, tint = Color.Black, modifier = Modifier.size(iconSize))
-            if (isCrossedOut) {
-                Canvas(modifier = Modifier.size(iconSize)) {
-                    drawLine(color = Color.Black, start = Offset(0f, 0f), end = Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
-                }
-            }
-            if (!badgeText.isNullOrEmpty() && !isCrossedOut) {
-                Text(
-                    text = badgeText,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 6.dp, y = (-2).dp)
-                        .background(Color.Transparent)
-                        .padding(horizontal = 1.dp)
-                )
-            }
-        }
-    }
-}
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/ReaderViewModel.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import android.view.View
 import android.webkit.WebView
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.drobosoft.DReader.data.ReaderRepository
 import com.drobosoft.DReader.data.BookTranslationSettings
+import com.drobosoft.DReader.data.OnyxMetadataSync
+import com.drobosoft.DReader.data.ReaderRepository
 import com.drobosoft.DReader.data.UserPreferencesRepository
 import com.drobosoft.DReader.data.UserSettings
-import com.drobosoft.DReader.data.resolveBookTranslationSettings
-import com.drobosoft.DReader.data.OnyxMetadataSync
-import com.drobosoft.DReader.data.OnyxPagePosition
 import com.drobosoft.DReader.data.api.OpenAiCompatibleClient
-import com.drobosoft.DReader.data.api.formatCleanErrorMessage
 import com.drobosoft.DReader.data.db.TranslationDatabase
-import android.content.Context
-import android.graphics.Bitmap
-import com.drobosoft.DReader.reader.pdf.PdfBook
-import com.drobosoft.DReader.reader.pdf.PdfEngine
-import com.drobosoft.DReader.reader.pdf.PdfInternalLink
-import com.drobosoft.DReader.reader.pdf.PdfOutlineEntry
 import com.drobosoft.DReader.reader.pdf.PdfSettings
 import com.drobosoft.DReader.reader.epub.ChapterPageInfo
 import com.drobosoft.DReader.reader.epub.EpubBook
 import com.drobosoft.DReader.reader.epub.EpubEngine
 import com.drobosoft.DReader.reader.epub.EpubTarget
 import com.drobosoft.DReader.reader.epub.RenderedChapter
+import com.drobosoft.DReader.data.resolveBookTranslationSettings
 import com.drobosoft.DReader.ui.utils.EInkManager
 import com.drobosoft.DReader.ui.utils.RefreshMode
 import com.drobosoft.DReader.ui.utils.readerLifecycleDebug
@@ -13329,96 +14842,16 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import org.jsoup.Jsoup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import com.drobosoft.DReader.data.api.CustomAiTranslationProvider
-import com.drobosoft.DReader.data.api.GoogleTranslateProvider
-import com.drobosoft.DReader.data.api.MockTranslateProvider
-import com.drobosoft.DReader.data.api.TranslationProvider
-import com.drobosoft.DReader.data.api.WiktionaryProvider
-import com.drobosoft.DReader.data.api.ProviderFailure
-import com.drobosoft.DReader.data.api.TranslationFailure
-import com.drobosoft.DReader.data.api.retryRateLimitedWithFallback
-import com.drobosoft.DReader.data.api.retryInvalidAiResponseOnce
-import com.drobosoft.DReader.data.api.TranslationTextCleaner
-import com.drobosoft.DReader.data.db.CachedTranslation
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import org.json.JSONArray
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.io.File
-import java.util.Collections
+import java.io.IOException
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.roundToInt
-
-private const val MAX_READING_HISTORY_SIZE = 50
-
-data class BookProgress(
-    val currentChapterPage: Int,
-    val totalChapterPages: Int,
-    val totalProgression: Double,
-    val chapterMarkers: List<Float>,
-    val chapterWeights: List<Double>,
-    val estimatedCurrentBookPage: Int,
-    val estimatedTotalBookPages: Int
-)
-
-private data class ReadingHistoryEntry(
-    val chapterIndex: Int,
-    val scrollFraction: Float,
-    val paragraphIndex: Int? = null,
-    val paragraphPageOffset: Int = 0,
-    val paragraphProgress: Float? = null,
-    val pdfPage: Int? = null,
-    val segmentIndex: Int = 0,
-)
-
-internal fun failedTranslationIdsForRetry(clickedDomId: String, failedDomIds: Set<String>): List<String> =
-    if (clickedDomId in failedDomIds) failedDomIds.toList() else listOf(clickedDomId)
-
-sealed class ReaderState {
-    object Idle : ReaderState()
-    object Loading : ReaderState()
-    data class Success(
-        val book: EpubBook,
-        val currentChapterIndex: Int,
-        val currentSegmentIndex: Int = 0,
-        val currentChapter: RenderedChapter,
-        val initialScrollFraction: Float,
-        val pageInfo: ChapterPageInfo = ChapterPageInfo(1, 1),
-        val requestPage: Int? = null,
-        val initialParagraphIndex: Int? = null,
-        val initialParagraphPageOffset: Int = 0,
-        val initialParagraphProgress: Float? = null,
-        val positionRequestId: Long = 0L,
-        val bookProgress: BookProgress =
-            BookProgress(
-                currentChapterPage = 1,
-                totalChapterPages = 1,
-                totalProgression = 0.0,
-                chapterMarkers = emptyList(),
-                chapterWeights = emptyList(),
-                estimatedCurrentBookPage = 1,
-                estimatedTotalBookPages = 1
-            ),
-        val isPaginationStable: Boolean = false
-    ) : ReaderState()
-    data class PdfSuccess(
-        val pdfBook: PdfBook,
-        val currentPage: Int,
-        val totalPages: Int,
-        val pdfSettings: PdfSettings,
-        val currentBitmap: Bitmap? = null,
-        val outline: List<PdfOutlineEntry> = emptyList(),
-        val internalLinks: List<PdfInternalLink> = emptyList(),
-        val isRendering: Boolean = false,
-        val renderError: String? = null,
-    ) : ReaderState()
-    data class Error(val message: String) : ReaderState()
-}
 
 @OptIn(FlowPreview::class)
 class ReaderViewModel(
@@ -13430,12 +14863,22 @@ class ReaderViewModel(
 ) : ViewModel() {
 
     private val onyxMetadataSync = OnyxMetadataSync(readerRepository.context)
-
+    private val historyTracker = ReadingHistoryTracker()
+    private val pdfController = PdfReaderController(
+        scope = viewModelScope,
+        readerRepository = readerRepository,
+        userPrefs = userPrefs,
+        onyxMetadataSync = onyxMetadataSync,
+        currentState = { _state.value },
+        updateState = { _state.value = it },
+        isActiveSession = { openGeneration, uri ->
+            openGeneration == bookOpenGeneration && currentBookUri == uri
+        },
+        onBookmarksLoaded = { _bookmarks.value = it },
+    )
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Idle)
     val state: StateFlow<ReaderState> = _state.asStateFlow()
-    private val _canGoBackToPreviousPosition = MutableStateFlow(false)
-    val canGoBackToPreviousPosition: StateFlow<Boolean> = _canGoBackToPreviousPosition.asStateFlow()
-    private val readingHistory = ArrayDeque<ReadingHistoryEntry>()
+    val canGoBackToPreviousPosition: StateFlow<Boolean> = historyTracker.canGoBack
 
     val settings: StateFlow<UserSettings> = userPrefs.userSettings
         .stateIn(
@@ -13444,40 +14887,50 @@ class ReaderViewModel(
             initialValue = UserSettings()
         )
 
-    val translationDiagnostics = MutableStateFlow(TranslationDiagnostics())
     val rescanRequest = MutableSharedFlow<Unit>()
     val clearTranslationsRequest = MutableSharedFlow<Unit>()
     val resetParagraphRequest = MutableSharedFlow<String>()
-    
-    private val inFlightDomIds = Collections.synchronizedSet(mutableSetOf<String>())
-    private val failedTranslationDomIds = Collections.synchronizedSet(mutableSetOf<String>())
-    private val aiRequestMutex = Mutex()
-    private var lastAiRequestStartedAtMs = 0L
-    private var currentEpoch: String? = null
     private var lastChapterLoadTime: Long = 0
     @Volatile private var bookOpenGeneration = 0L
     private var chapterLoadGeneration = 0L
     private val chapterPageCounts = mutableMapOf<Int, Int>()
+    private var chapterPageCountsSnapshot: Map<Int, Int> = emptyMap()
     private var pendingScrollFraction: Float? = null
     private var estimatedCharsPerPage: Double? = null
+    private var ignoreNextReflowAnchorUpdate = false
     private var pendingPageRequest: Int? = null
+    private var nextPageRequestId = 0L
+    private var pendingPageRequestId: Long? = null
     private var currentReadingAnchorIndex: Int? = null
     private var currentReadingAnchorPageOffset: Int = 0
     private var currentReadingAnchorProgress: Float? = null
-    @Volatile private var bookSearchGeneration = 0L
-    private var bookSearchJob: Job? = null
+    private var positionSaveJob: Job? = null
 
-    private val _termExplanation = MutableStateFlow<TermExplanation?>(null)
-    val termExplanation: StateFlow<TermExplanation?> = _termExplanation.asStateFlow()
+    private val translationCoordinator = ReaderTranslationCoordinator(
+        context = readerRepository.context,
+        scope = viewModelScope,
+        database = database,
+        aiClient = aiClient,
+        currentSettings = { settings.value },
+        currentBookLanguage = { currentBook?.language },
+        currentChapterTitle = {
+            (_state.value as? ReaderState.Success)?.currentChapter?.title.orEmpty()
+        },
+        rescanRequest = rescanRequest,
+        clearTranslationsRequest = clearTranslationsRequest,
+        resetParagraphRequest = resetParagraphRequest,
+    )
 
-    private val _isExplainingTerm = MutableStateFlow(false)
-    val isExplainingTerm: StateFlow<Boolean> = _isExplainingTerm.asStateFlow()
-
-    private val _explanationError = MutableStateFlow<String?>(null)
-    val explanationError: StateFlow<String?> = _explanationError.asStateFlow()
-
-    private val _selectedText = MutableStateFlow("")
-    val selectedText: StateFlow<String> = _selectedText.asStateFlow()
+    val translationDiagnostics: StateFlow<TranslationDiagnostics> =
+        translationCoordinator.translationDiagnostics
+    val termExplanation: StateFlow<TermExplanation?> =
+        translationCoordinator.termExplanation
+    val isExplainingTerm: StateFlow<Boolean> =
+        translationCoordinator.isExplainingTerm
+    val explanationError: StateFlow<String?> =
+        translationCoordinator.explanationError
+    val selectedText: StateFlow<String> =
+        translationCoordinator.selectedText
 
     fun toggleTranslations() {
         updateSettings {
@@ -13496,11 +14949,10 @@ class ReaderViewModel(
     init {
         viewModelScope.launch {
             clearTranslationsRequest.collect {
-                inFlightDomIds.clear()
-                failedTranslationDomIds.clear()
+                translationCoordinator.clearTrackedParagraphs()
             }
         }
-        
+
         viewModelScope.launch {
             settings
                 .filter { it.isLoaded }
@@ -13521,10 +14973,10 @@ class ReaderViewModel(
                     if (!enabled) clearTranslationsRequest.emit(Unit) else rescanRequest.emit(Unit)
                 }
         }
-        
+
         viewModelScope.launch {
             settings
-                .map { 
+                .map {
                     listOf(
                         it.fontSize, it.minFontSize, it.fontWeight, it.lineSpacing,
                         it.margin, it.leftMargin, it.rightMargin, it.topMargin, it.bottomMargin,
@@ -13536,9 +14988,11 @@ class ReaderViewModel(
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(400)
-                .collectLatest { 
+                .collectLatest {
                     val s = _state.value as? ReaderState.Success ?: return@collectLatest
                     estimatedCharsPerPage = null
+                    chapterPageCounts.clear()
+                    chapterPageCountsSnapshot = emptyMap()
                     loadChapter(
                         index = s.currentChapterIndex,
                         segmentIndex = s.currentSegmentIndex,
@@ -13551,8 +15005,7 @@ class ReaderViewModel(
     }
 
     fun progressToFraction(info: ChapterPageInfo): Float {
-        if (info.totalPages <= 1) return 0f
-        return (info.currentPage - 1).toFloat() / (info.totalPages - 1).toFloat().coerceAtLeast(1f)
+        return BookProgressCalculator.progressToFraction(info)
     }
 
     private val _isMenuOpen = MutableStateFlow(false)
@@ -13566,7 +15019,7 @@ class ReaderViewModel(
 
     private val _settingsSection = MutableStateFlow<SettingsSection?>(null)
     val settingsSection: StateFlow<SettingsSection?> = _settingsSection.asStateFlow()
-    
+
     fun openSettingsSection(section: SettingsSection) {
         val availableSections = if (_state.value is ReaderState.PdfSuccess) {
             SettingsSection.PdfSections
@@ -13581,14 +15034,10 @@ class ReaderViewModel(
     fun openTranslationSettings() = openSettingsSection(SettingsSection.Translation)
     fun closeTranslationSettings() = closeSettings()
 
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    private val _searchResults = MutableStateFlow<List<BookSearchResult>>(emptyList())
-    val searchResults: StateFlow<List<BookSearchResult>> = _searchResults.asStateFlow()
-
-    private val _isSearching = MutableStateFlow(false)
-    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+    private val searchEngine = EpubSearchEngine(viewModelScope)
+    val searchQuery: StateFlow<String> = searchEngine.searchQuery
+    val searchResults: StateFlow<List<BookSearchResult>> = searchEngine.searchResults
+    val isSearching: StateFlow<Boolean> = searchEngine.isSearching
 
     private val _activeFootnote = MutableStateFlow<FootnoteData?>(null)
     val activeFootnote: StateFlow<FootnoteData?> = _activeFootnote.asStateFlow()
@@ -13624,157 +15073,19 @@ class ReaderViewModel(
     private var currentSegmentIndex: Int = 0
     private var currentPageInfo = ChapterPageInfo(1, 1)
 
-    @Volatile private var currentPdfEngine: PdfEngine? = null
-    private var pdfRenderJob: Job? = null
-    private var pdfSettingsUpdateJob: Job? = null
-    @Volatile private var pdfRenderGeneration = 0L
-    private var pdfTargetWidth = 1000
-    private var pdfTargetHeight = 1400
-    private var lastPdfRenderKey: PdfRenderKey? = null
-
-    private data class PdfRenderKey(
-        val uri: String,
-        val pageIndex: Int,
-        val width: Int,
-        val height: Int,
-        val settings: PdfSettings
-    )
-
     override fun onCleared() {
+        pdfController.close()
+        translationCoordinator.close()
         currentBook?.archive?.close()
         super.onCleared()
-        val engine = currentPdfEngine
-        currentPdfEngine = null
-        val activeRender = pdfRenderJob
-        activeRender?.cancel()
-        pdfSettingsUpdateJob?.cancel()
-        if (activeRender?.isActive == true) {
-            activeRender.invokeOnCompletion { engine?.close() }
-        } else {
-            engine?.close()
-        }
-    }
-
-    private fun isPdfUri(context: Context, uri: Uri): Boolean {
-        val uriStr = uri.toString().lowercase()
-        if (uriStr.endsWith(".pdf") || uriStr.contains(".pdf?")) return true
-        val mime = try { context.contentResolver.getType(uri) } catch (_: Exception) { null }
-        return mime != null && mime.equals("application/pdf", ignoreCase = true)
-    }
-
-    private fun openPdfBook(
-        uri: Uri,
-        uriString: String,
-        openGeneration: Long,
-        previousEngine: PdfEngine?,
-        previousRenderJob: Job?
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            var openedEngine: PdfEngine? = null
-            try {
-                previousRenderJob?.join()
-                previousEngine?.close()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val engine = PdfEngine.open(readerRepository.context, uri)
-                openedEngine = engine
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
-                    return@launch
-                }
-                val pdfOutline = engine.readOutline()
-
-                val (storagePath, fileName) = getRealBookPathAndFileName(null, uriString)
-                val pdfBook = PdfBook(uriString, fileName, engine.pageCount)
-
-                val globalSettings = settings.value
-                val savedPdfSettings = userPrefs.getPdfSettings(uriString).first()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val pdfSettings = savedPdfSettings ?: PdfSettings(
-                    autoCrop = globalSettings.pdfAutoCrop,
-                    manualCropTopPct = globalSettings.pdfCropTopPct,
-                    manualCropBottomPct = globalSettings.pdfCropBottomPct,
-                    manualCropLeftPct = globalSettings.pdfCropLeftPct,
-                    manualCropRightPct = globalSettings.pdfCropRightPct
-                )
-
-                val persistentUriString = if (uriString.startsWith("content://") && storagePath.isNotBlank() && File(storagePath).isFile) {
-                    Uri.fromFile(File(storagePath)).toString()
-                } else {
-                    uriString
-                }
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                userPrefs.saveLastBookUri(persistentUriString)
-
-                val savedPos = userPrefs.getReadingPosition(uriString).first()
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val savedPage = (savedPos?.chapterIndex ?: userPrefs.getLastChapter(uriString).first() ?: 0) + 1
-                val currentPage = savedPage.coerceIn(1, engine.pageCount)
-                val savedBookmarks = userPrefs.getBookmarks(uriString).first()?.let { json ->
-                    val array = JSONArray(json)
-                    List(array.length()) { index -> Bookmark.fromJSON(array.getJSONObject(index)) }
-                }.orEmpty()
-
-                val accepted = withContext(Dispatchers.Main.immediate) {
-                    if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
-                        false
-                    } else {
-                        currentPdfEngine = engine
-                        _bookmarks.value = savedBookmarks
-                        _state.value = ReaderState.PdfSuccess(
-                            pdfBook = pdfBook,
-                            currentPage = currentPage,
-                            totalPages = engine.pageCount,
-                            pdfSettings = pdfSettings,
-                            outline = pdfOutline,
-                            currentBitmap = null
-                        )
-                        true
-                    }
-                }
-                if (!accepted) {
-                    return@launch
-                }
-                openedEngine = null
-
-                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                onyxMetadataSync.sync(
-                    bookPath = storagePath.ifBlank { uriString },
-                    currentPage = currentPage,
-                    totalPages = engine.pageCount,
-                    fileName = fileName,
-                    bookTitle = fileName
-                )
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (openGeneration == bookOpenGeneration && currentBookUri == uriString) {
-                    Log.e("ReaderLifecycle", "Failed to open PDF: ${e.message}", e)
-                    withContext(Dispatchers.Main.immediate) {
-                        if (openGeneration == bookOpenGeneration && currentBookUri == uriString) {
-                            _state.value = ReaderState.Error("Failed to open PDF: ${e.message}")
-                        }
-                    }
-                }
-            } finally {
-                openedEngine?.close()
-            }
-        }
     }
 
     fun renderPdfPage(width: Int, height: Int) {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
-        if (width <= 0 || height <= 0) return
-        pdfTargetWidth = width
-        pdfTargetHeight = height
-        if (pdfSettingsUpdateJob?.isActive == true) return
-        val key = PdfRenderKey(s.pdfBook.uriString, s.currentPage - 1, width, height, s.pdfSettings)
-        if (lastPdfRenderKey == key && (s.currentBitmap != null || s.isRendering)) return
-        requestPdfRender(s.currentPage, width, height, s.pdfSettings)
+        pdfController.renderPdfPage(width, height)
     }
 
     fun onPdfPageSelected(pageIndex: Int) {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
-        val targetPage = pageIndex.coerceIn(1, s.totalPages)
-        if (targetPage == s.currentPage && s.currentBitmap != null) return
-        requestPdfRender(targetPage, pdfTargetWidth, pdfTargetHeight, s.pdfSettings)
+        pdfController.onPdfPageSelected(pageIndex)
     }
 
     fun onSeekPdfPageSelected(pageIndex: Int) {
@@ -13786,108 +15097,12 @@ class ReaderViewModel(
     }
 
     fun updatePdfSettings(update: (PdfSettings) -> PdfSettings) {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
-        val newSettings = update(s.pdfSettings)
-        if (newSettings == s.pdfSettings) return
-        _state.value = s.copy(pdfSettings = newSettings, isRendering = true, renderError = null)
-        pdfSettingsUpdateJob?.cancel()
-        pdfSettingsUpdateJob = viewModelScope.launch {
-            delay(250)
-            val current = _state.value as? ReaderState.PdfSuccess ?: return@launch
-            if (current.pdfBook.uriString != s.pdfBook.uriString || current.pdfSettings != newSettings) return@launch
-            userPrefs.savePdfSettings(current.pdfBook.uriString, newSettings)
-            requestPdfRender(current.currentPage, pdfTargetWidth, pdfTargetHeight, newSettings)
-        }
-    }
-
-    private fun requestPdfRender(
-        targetPage: Int,
-        width: Int,
-        height: Int,
-        pdfSettings: PdfSettings
-    ) {
-        val current = _state.value as? ReaderState.PdfSuccess ?: return
-        val engine = currentPdfEngine ?: return
-        val safePage = targetPage.coerceIn(1, current.totalPages)
-        val key = PdfRenderKey(current.pdfBook.uriString, safePage - 1, width, height, pdfSettings)
-        if (lastPdfRenderKey == key && (current.currentBitmap != null || current.isRendering)) return
-
-        val renderId = ++pdfRenderGeneration
-        pdfRenderJob?.cancel()
-        lastPdfRenderKey = key
-        _state.value = current.copy(
-            currentPage = safePage,
-            pdfSettings = pdfSettings,
-            currentBitmap = if (safePage == current.currentPage) current.currentBitmap else null,
-            internalLinks = if (safePage == current.currentPage && current.currentBitmap != null) {
-                current.internalLinks
-            } else {
-                emptyList()
-            },
-            isRendering = true,
-            renderError = null
-        )
-
-        pdfRenderJob = viewModelScope.launch(Dispatchers.IO) {
-            val renderedPage = engine.renderPage(safePage - 1, width, height, pdfSettings)
-            val bitmap = renderedPage?.bitmap
-            var bitmapTransferredToState = false
-            try {
-                val acceptedTotalPages = withContext(Dispatchers.Main.immediate) {
-                    val activeState = _state.value as? ReaderState.PdfSuccess
-                        ?: return@withContext null
-                    if (renderId != pdfRenderGeneration ||
-                        currentPdfEngine !== engine ||
-                        activeState.pdfBook.uriString != key.uri
-                    ) return@withContext null
-
-                    if (bitmap == null) {
-                        _state.value = activeState.copy(
-                            isRendering = false,
-                            renderError = "Failed to render PDF page $safePage"
-                        )
-                    } else {
-                        _state.value = activeState.copy(
-                            currentPage = safePage,
-                            currentBitmap = bitmap,
-                            internalLinks = renderedPage.internalLinks,
-                            isRendering = false,
-                            renderError = null
-                        )
-                        bitmapTransferredToState = true
-                    }
-                    activeState.totalPages
-                }
-                if (acceptedTotalPages == null || bitmap == null) return@launch
-                userPrefs.saveReadingPosition(key.uri, safePage - 1, 0)
-
-                if (renderId != pdfRenderGeneration || currentBookUri != key.uri) return@launch
-                val (storagePath, fileName) = getRealBookPathAndFileName(null, key.uri)
-                if (renderId != pdfRenderGeneration || currentBookUri != key.uri) return@launch
-                onyxMetadataSync.sync(
-                    bookPath = storagePath.ifBlank { key.uri },
-                    currentPage = safePage,
-                    totalPages = acceptedTotalPages,
-                    fileName = fileName,
-                    bookTitle = fileName
-                )
-            } finally {
-                if (!bitmapTransferredToState) bitmap?.recycle()
-            }
-        }
+        pdfController.updatePdfSettings(update)
     }
 
     fun resetPdfSettingsToGlobal() {
-        val s = _state.value as? ReaderState.PdfSuccess ?: return
         val global = settings.value
-        val defaultSettings = PdfSettings(
-            autoCrop = global.pdfAutoCrop,
-            manualCropTopPct = global.pdfCropTopPct,
-            manualCropBottomPct = global.pdfCropBottomPct,
-            manualCropLeftPct = global.pdfCropLeftPct,
-            manualCropRightPct = global.pdfCropRightPct
-        )
-        updatePdfSettings { defaultSettings }
+        pdfController.resetPdfSettingsToGlobal(global)
     }
 
     fun openPdfSettings() {
@@ -13900,6 +15115,42 @@ class ReaderViewModel(
         if (_settingsSection.value == SettingsSection.Pdf) closeSettings()
     }
 
+    suspend fun renameCurrentBook(title: String): Result<Unit> {
+        val normalizedTitle = title.trim()
+        if (normalizedTitle.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Book title cannot be blank."))
+        }
+        val uri = currentBookUri
+            ?: return Result.failure(IllegalStateException("No book is currently open."))
+        when (_state.value) {
+            is ReaderState.Success, is ReaderState.PdfSuccess -> Unit
+            else -> return Result.failure(IllegalStateException("The current book is not ready to be renamed."))
+        }
+
+        try {
+            userPrefs.saveBookTitleOverride(uri, normalizedTitle)
+        } catch (e: IOException) {
+            Log.e("ReaderViewModel", "Failed to save book title override", e)
+            return Result.failure(e)
+        }
+
+        if (currentBookUri == uri) {
+            when (val current = _state.value) {
+                is ReaderState.Success -> {
+                    val updatedBook = current.book.copy(title = normalizedTitle)
+                        .also { it.archive = current.book.archive }
+                    currentBook = updatedBook
+                    _state.value = current.copy(book = updatedBook)
+                }
+                is ReaderState.PdfSuccess -> {
+                    _state.value = current.copy(pdfBook = current.pdfBook.copy(title = normalizedTitle))
+                }
+                else -> Unit
+            }
+        }
+        return Result.success(Unit)
+    }
+
     fun openBook(uri: Uri) {
         cancelBookSearch()
         _state.value = ReaderState.Loading
@@ -13907,37 +15158,28 @@ class ReaderViewModel(
         _isPagePickerOpen.value = false
         _isTOCVisible.value = false
         _activeFootnote.value = null
-        _termExplanation.value = null
-        _isExplainingTerm.value = false
-        _explanationError.value = null
+        translationCoordinator.closeTermExplanation()
+        translationCoordinator.clearTrackedParagraphs()
         _selection.value = null
         _fullscreenImageUri.value = null
-        _searchQuery.value = ""
-        _searchResults.value = emptyList()
+        searchEngine.clear()
         _bookmarks.value = emptyList()
-        readingHistory.clear()
-        _canGoBackToPreviousPosition.value = false
+        historyTracker.clear()
         _settingsSection.value = null
         val openGeneration = ++bookOpenGeneration
         chapterLoadGeneration++
-        val previousPdfEngine = currentPdfEngine
-        val previousPdfRenderJob = pdfRenderJob
-        previousPdfRenderJob?.cancel()
-        pdfRenderJob = null
-        pdfSettingsUpdateJob?.cancel()
-        currentPdfEngine = null
-        pdfRenderGeneration++
-        lastPdfRenderKey = null
-        pdfTargetWidth = 1000
-        pdfTargetHeight = 1400
+        val (previousPdfEngine, previousPdfRenderJob) = pdfController.resetAndDetach()
         val uriString = uri.toString()
         currentBookUri = uriString
         currentBook?.archive?.close()
         currentBook = null
         estimatedCharsPerPage = null
         chapterPageCounts.clear()
+        chapterPageCountsSnapshot = emptyMap()
+        ignoreNextReflowAnchorUpdate = false
         currentPageInfo = ChapterPageInfo(1, 1)
         pendingPageRequest = null
+        pendingPageRequestId = null
         pendingScrollFraction = null
         currentChapterIndex = 0
         currentSegmentIndex = 0
@@ -13945,8 +15187,15 @@ class ReaderViewModel(
         currentReadingAnchorPageOffset = 0
         currentReadingAnchorProgress = null
 
-        if (isPdfUri(readerRepository.context, uri)) {
-            openPdfBook(uri, uriString, openGeneration, previousPdfEngine, previousPdfRenderJob)
+        if (readerRepository.isPdfUri(uri)) {
+            pdfController.openPdfBook(
+                uri,
+                uriString,
+                openGeneration,
+                settings.value,
+                previousPdfEngine,
+                previousPdfRenderJob,
+            )
             return
         }
         currentBookUri = uriString
@@ -13958,21 +15207,22 @@ class ReaderViewModel(
                 previousPdfRenderJob?.join()
                 previousPdfEngine?.close()
                 if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val book = EpubEngine.parse(readerRepository.context, uri, uri.lastPathSegment ?: "Unknown")
+                val parsedBook = EpubEngine.parse(readerRepository.context, uri, uri.lastPathSegment ?: "Unknown")
                 if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
-                    book.archive?.close()
+                    parsedBook.archive?.close()
                     return@launch
                 }
+                val savedTitle = userPrefs.getBookTitleOverride(uriString).first()
+                if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
+                    parsedBook.archive?.close()
+                    return@launch
+                }
+                val book = savedTitle?.let { title ->
+                    parsedBook.copy(title = title).also { it.archive = parsedBook.archive }
+                } ?: parsedBook
 
                 val savedTranslationSettings = userPrefs.getBookTranslationSettings(uriString).first()
-                val wasPreviouslyOpened = userPrefs.getLastChapter(uriString).first() != null ||
-                        userPrefs.getLastBookUri().first() == uriString
-                val globalSettings = settings.first { it.isLoaded }
-                val bookTranslationSettings = resolveBookTranslationSettings(
-                    savedSettings = savedTranslationSettings,
-                    wasPreviouslyOpened = wasPreviouslyOpened,
-                    globalSettings = globalSettings
-                )
+                val bookTranslationSettings = resolveBookTranslationSettings(savedTranslationSettings)
                 userPrefs.updateSettings {
                     it.copy(
                         showTranslations = bookTranslationSettings.showTranslations,
@@ -14022,7 +15272,7 @@ class ReaderViewModel(
 
                 // One-time check and populate missing book metadata in BOOX database
                 viewModelScope.launch(Dispatchers.IO) {
-                    val (storagePath, _) = getRealBookPathAndFileName(book, uriString)
+                    val (storagePath, _) = readerRepository.resolveBookPathAndFileName(book, uriString)
                     if (storagePath.isNotBlank()) {
                         onyxMetadataSync.ensureMetadataPopulated(
                             bookPath = storagePath,
@@ -14043,28 +15293,8 @@ class ReaderViewModel(
         }
     }
 
-    private fun normalizeLanguageCode(lang: String): String {
-        val clean = lang.trim().lowercase()
-        return when {
-            clean.startsWith("cs") || clean.startsWith("cz") || clean.contains("czech") || clean.contains("čeština") || clean == "ces" -> "cs"
-            clean.startsWith("sk") || clean.contains("slovak") || clean.contains("slovenčina") || clean == "slk" -> "sk"
-            clean.startsWith("en") || clean.contains("english") || clean == "eng" -> "en"
-            clean.startsWith("de") || clean.contains("german") || clean.contains("deutsch") || clean == "ger" -> "de"
-            clean.startsWith("es") || clean.contains("spanish") || clean.contains("español") || clean == "spa" -> "es"
-            clean.startsWith("fr") || clean.contains("french") || clean.contains("français") || clean == "fra" -> "fr"
-            clean.startsWith("it") || clean.contains("italian") || clean.contains("italiano") || clean == "ita" -> "it"
-            clean.startsWith("pl") || clean.contains("polish") || clean.contains("polski") || clean == "pol" -> "pl"
-            clean.startsWith("ru") || clean.contains("russian") || clean.contains("русский") || clean == "rus" -> "ru"
-            clean.length >= 2 -> clean.take(2)
-            else -> clean
-        }
-    }
-
     private fun isSameLanguage(bookLanguage: String, targetLanguage: String): Boolean {
-        if (bookLanguage.isBlank() || targetLanguage.isBlank()) return false
-        val code1 = normalizeLanguageCode(bookLanguage)
-        val code2 = normalizeLanguageCode(targetLanguage)
-        return code1 == code2
+        return com.drobosoft.DReader.ui.reader.isSameLanguage(bookLanguage, targetLanguage)
     }
 
     private suspend fun loadChapter(
@@ -14087,7 +15317,9 @@ class ReaderViewModel(
 
         val isNewSegment = safeIndex != currentChapterIndex || safeSeg != currentSegmentIndex
         currentChapterIndex = safeIndex
+        chapterPageCountsSnapshot = chapterPageCounts.toMap()
         currentSegmentIndex = safeSeg
+        ignoreNextReflowAnchorUpdate = false
         (_state.value as? ReaderState.Success)?.let { current ->
             _state.value = current.copy(isPaginationStable = false)
         }
@@ -14100,10 +15332,12 @@ class ReaderViewModel(
 
         val knownTotalPages = if (safeSeg == 0) chapterPageCounts[safeIndex] else null
         pendingPageRequest = null
+        pendingPageRequestId = null
 
         if (requestPage != null) {
             pendingScrollFraction = null
             pendingPageRequest = requestPage
+            pendingPageRequestId = ++nextPageRequestId
             if (isNewSegment) currentPageInfo = ChapterPageInfo(requestPage, knownTotalPages ?: requestPage)
         } else if (scrollToLastPage) {
             pendingScrollFraction = 1f
@@ -14116,6 +15350,7 @@ class ReaderViewModel(
             pendingScrollFraction = null
             currentPageInfo = ChapterPageInfo(1, knownTotalPages ?: 1)
         }
+        val pageRequestId = pendingPageRequestId ?: 0L
 
         val initialNavJson = when {
             initialParagraphIndex != null -> JSONObject().apply {
@@ -14146,6 +15381,7 @@ class ReaderViewModel(
                 initialScrollFraction = scrollFraction,
                 pageInfo = currentPageInfo,
                 requestPage = requestPage,
+                pageRequestId = pageRequestId,
                 initialParagraphIndex = initialParagraphIndex,
                 initialParagraphPageOffset = currentReadingAnchorPageOffset,
                 initialParagraphProgress = currentReadingAnchorProgress,
@@ -14174,118 +15410,45 @@ class ReaderViewModel(
         segmentIndex: Int,
         info: ChapterPageInfo
     ): BookProgress {
-        val chapters = book.chapters
-
-        if (chapters.isEmpty()) {
-            return BookProgress(
-                currentChapterPage = 1,
-                totalChapterPages = 1,
-                totalProgression = 0.0,
-                chapterMarkers = emptyList(),
-                chapterWeights = emptyList(),
-                estimatedCurrentBookPage = 1,
-                estimatedTotalBookPages = 1
-            )
-        }
-
-        /*
-         * Global book position is based only on text length.
-         *
-         * This is intentionally independent of chapter pagination.
-         * The current chapter still uses the exact WebView page information.
-         */
-        val weights = chapters.map { chapter ->
-            chapter.charCount.toDouble().coerceAtLeast(1.0)
-        }
-
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
-        val totalCharacters = totalWeight
-        val charsPerPage = estimatedCharsPerPage ?: 1500.0
-
-        val estimatedTotalBookPages =
-            ceil(totalCharacters / charsPerPage)
-                .toInt()
-                .coerceAtLeast(1)
-
-        /*
-         * Exact local progress inside the currently rendered chapter.
-         */
-        val chapterObj = chapters[chapterIndex]
-        val chapterProgression = if (chapterObj.segments.size > 1) {
-            val segWeights = chapterObj.segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
-            val segTotal = segWeights.sum().coerceAtLeast(1.0)
-            val segBefore = segWeights.take(segmentIndex.coerceIn(0, segWeights.size)).sum()
-            val curSegWeight = segWeights.getOrElse(segmentIndex) { 1.0 }
-            val segProg = if (info.totalPages > 1) {
-                (info.currentPage - 1).toDouble() / (info.totalPages - 1).toDouble()
-            } else {
-                0.0
-            }
-            ((segBefore + curSegWeight * segProg) / segTotal).coerceIn(0.0, 1.0)
-        } else if (info.totalPages > 1) {
-            (info.currentPage - 1).toDouble() / (info.totalPages - 1).toDouble()
-        } else {
-            0.0
-        }
-
-        /*
-         * Position of the current chapter in the logical book text.
-         */
-        val weightBefore = weights
-            .take(chapterIndex)
-            .sum()
-
-        /*
-         * Combine:
-         *   - logical text position of previous chapters
-         *   - exact local page position of current chapter
-         *
-         * This gives us a stable global progress without knowing
-         * the page counts of any other chapters.
-         */
-        val chapterWeight = weights[chapterIndex]
-
-        val currentLogicalCharacters = weightBefore + chapterWeight * chapterProgression
-
-        val totalProgression = (currentLogicalCharacters / totalWeight).coerceIn(0.0, 1.0)
-
-        val safeCurrentBookPage = estimatedBookPageFromProgress(totalProgression, estimatedTotalBookPages)
-
-        /*
-         * Chapter markers are also based on logical text position.
-         */
-        var cumulativeWeight = 0.0
-
-        val markers = weights.map { weight ->
-            val position = (cumulativeWeight / totalWeight).toFloat()
-            cumulativeWeight += weight
-            position.coerceIn(0f, 1f)
-        }
-
-        readerLifecycleDebug { "BOOK_PAGE_ESTIMATE: charsPerPage=$charsPerPage totalCharacters=$totalCharacters estimatedTotalPages=$estimatedTotalBookPages" }
-        readerLifecycleDebug { "BOOK_PAGE_POSITION: chapter=$chapterIndex chapterProgress=$chapterProgression globalCharacters=$currentLogicalCharacters estimatedPage=$safeCurrentBookPage/$estimatedTotalBookPages" }
-
-        return BookProgress(
-            currentChapterPage = info.currentPage,
-            totalChapterPages = info.totalPages,
-            totalProgression = totalProgression,
-            chapterMarkers = markers,
-            chapterWeights = weights,
-            estimatedCurrentBookPage = safeCurrentBookPage,
-            estimatedTotalBookPages = estimatedTotalBookPages
+        return BookProgressCalculator.calculateBookProgress(
+            book = book,
+            chapterIndex = chapterIndex,
+            segmentIndex = segmentIndex,
+            info = info,
+            estimatedCharsPerPage = estimatedCharsPerPage,
+            measuredChapterPages = chapterPageCountsSnapshot,
         )
+    }
+
+    private fun recordMeasuredChapterPages(
+        book: EpubBook,
+        chapterIndex: Int,
+        segmentIndex: Int,
+        pages: Int,
+    ) {
+        val chapter = book.chapters.getOrNull(chapterIndex) ?: return
+        if (segmentIndex != 0 || chapter.segments.size != 1 || pages <= 0) return
+
+        chapterPageCounts[chapterIndex] = pages
+        val snapshotPages = chapterPageCountsSnapshot[chapterIndex]
+        if (snapshotPages == null || pages > snapshotPages) {
+            chapterPageCountsSnapshot =
+                chapterPageCountsSnapshot + (chapterIndex to pages)
+        }
+    }
+
+    private fun updateEstimatedCharsPerPage(activeCharCount: Int, totalPages: Int) {
+        if (totalPages > 1 && activeCharCount >= 800) {
+            estimatedCharsPerPage = (activeCharCount.toDouble() / totalPages.toDouble())
+                .coerceIn(400.0, 4000.0)
+        }
     }
 
     private fun estimatedBookPageFromProgress(
         progress: Double,
         totalPages: Int
     ): Int {
-        if (totalPages <= 1) return 1
-
-        return (
-            progress.coerceIn(0.0, 1.0) *
-                (totalPages - 1)
-            ).roundToInt() + 1
+        return BookProgressCalculator.estimatedBookPageFromProgress(progress, totalPages)
     }
 
     fun onPageInfoChanged(
@@ -14293,14 +15456,17 @@ class ReaderViewModel(
         segmentIndex: Int,
         info: ChapterPageInfo,
         fromReflow: Boolean = false,
+        completedPageRequestId: Long? = null,
     ) {
         val s = _state.value as? ReaderState.Success ?: return
 
         readerLifecycleDebug {
             "PAGE_INFO_IN: chapter=$chapterIndex segment=$segmentIndex " +
                     "info=${info.currentPage}/${info.totalPages} " +
-                    "request=${s.requestPage} pendingFrac=$pendingScrollFraction " +
-                    "pendingPageReq=$pendingPageRequest stable=${s.isPaginationStable} reflow=$fromReflow"
+                    "request=${s.requestPage} requestId=${s.pageRequestId} " +
+                    "completedRequestId=$completedPageRequestId pendingFrac=$pendingScrollFraction " +
+                    "pendingPageReq=$pendingPageRequest pendingPageReqId=$pendingPageRequestId " +
+                    "stable=${s.isPaginationStable} reflow=$fromReflow"
         }
 
         if (chapterIndex != currentChapterIndex ||
@@ -14320,12 +15486,14 @@ class ReaderViewModel(
             ?.segments?.getOrNull(s.currentSegmentIndex)?.charCount
             ?: s.book.chapters.getOrNull(s.currentChapterIndex)?.charCount
             ?: 0
-        if (info.totalPages <= 1 && activeCharCount > 1500) return
+        if (info.totalPages <= 1 && activeCharCount > 10_000) return
 
         if (fromReflow) {
-            if (pendingPageRequest != null) return
+            ignoreNextReflowAnchorUpdate = true
+            if (pendingPageRequestId != null) return
             if (currentPageInfo != info) {
-                if (segmentIndex == 0) chapterPageCounts[chapterIndex] = info.totalPages
+                recordMeasuredChapterPages(s.book, chapterIndex, segmentIndex, info.totalPages)
+                updateEstimatedCharsPerPage(activeCharCount, info.totalPages)
                 currentPageInfo = info
                 val bookProgress = calculateBookProgress(s.book, s.currentChapterIndex, s.currentSegmentIndex, info)
                 _state.value = s.copy(
@@ -14338,20 +15506,23 @@ class ReaderViewModel(
             return
         }
 
-        val expectedPage = pendingPageRequest
-        if (expectedPage != null) {
-            if (info.currentPage != expectedPage) {
-                readerLifecycleDebug {
-                    "PAGE_INFO_IGNORED: received=${info.currentPage}/${info.totalPages}, waitingFor=$expectedPage"
-                }
-                return
-            }
-            pendingPageRequest = null
-        } else if (s.requestPage != null && info.currentPage != s.requestPage) {
+        val activePageRequestId = pendingPageRequestId
+        if (activePageRequestId != null && completedPageRequestId != activePageRequestId) {
             readerLifecycleDebug {
-                "PAGE_INFO_IGNORED: received=${info.currentPage}/${info.totalPages}, waitingFor=${s.requestPage}"
+                "PAGE_INFO_IGNORED: completedRequestId=$completedPageRequestId, " +
+                        "waitingForRequestId=$activePageRequestId"
             }
             return
+        } else if (activePageRequestId == null && completedPageRequestId != null) {
+            readerLifecycleDebug {
+                "PAGE_INFO_IGNORED_STALE_REQUEST: completedRequestId=$completedPageRequestId"
+            }
+            return
+        }
+
+        if (activePageRequestId != null) {
+            pendingPageRequest = null
+            pendingPageRequestId = null
         }
 
         if (pendingScrollFraction != null && !s.isPaginationStable) {
@@ -14359,10 +15530,8 @@ class ReaderViewModel(
         }
 
         if (currentPageInfo != info || !s.isPaginationStable || s.requestPage != null) {
-            if (segmentIndex == 0) chapterPageCounts[chapterIndex] = info.totalPages
-            if (estimatedCharsPerPage == null && info.totalPages > 1 && activeCharCount >= 3000) {
-                estimatedCharsPerPage = (activeCharCount.toDouble() / info.totalPages.toDouble()).coerceIn(800.0, 3000.0)
-            }
+            recordMeasuredChapterPages(s.book, chapterIndex, segmentIndex, info.totalPages)
+            updateEstimatedCharsPerPage(activeCharCount, info.totalPages)
 
             currentPageInfo = info
             val book = s.book
@@ -14380,7 +15549,7 @@ class ReaderViewModel(
             val title = book.title
             viewModelScope.launch {
                 rescanRequest.emit(Unit)
-                val (storagePath, fileName) = getRealBookPathAndFileName(book, bookUri)
+                val (storagePath, fileName) = readerRepository.resolveBookPathAndFileName(book, bookUri)
                 onyxMetadataSync.sync(
                     bookPath = storagePath,
                     currentPage = bookProgress.estimatedCurrentBookPage,
@@ -14399,6 +15568,10 @@ class ReaderViewModel(
         pageOffset: Int,
         paragraphProgress: Float?,
     ) {
+        if (ignoreNextReflowAnchorUpdate && currentReadingAnchorIndex != null) {
+            ignoreNextReflowAnchorUpdate = false
+            return
+        }
         if (paragraphIndex < 0 || chapterIndex != currentChapterIndex || segmentIndex != currentSegmentIndex) return
         val state = _state.value as? ReaderState.Success ?: return
         if (chapterIndex != state.currentChapterIndex || segmentIndex != state.currentSegmentIndex) return
@@ -14412,10 +15585,7 @@ class ReaderViewModel(
         currentReadingAnchorIndex = paragraphIndex
         currentReadingAnchorPageOffset = safePageOffset
         currentReadingAnchorProgress = safeProgress
-        val bookUri = currentBookUri ?: return
-        viewModelScope.launch {
-            userPrefs.saveReadingPosition(bookUri, chapterIndex, paragraphIndex, safePageOffset, safeProgress, segmentIndex)
-        }
+        flushReadingPosition()
     }
 
     private fun isChapterTransitionSafe(s: ReaderState.Success): Boolean {
@@ -14428,6 +15598,7 @@ class ReaderViewModel(
     }
 
     fun onNextPage() {
+        ignoreNextReflowAnchorUpdate = false
         val pdfState = _state.value as? ReaderState.PdfSuccess
         if (pdfState != null) {
             if (pdfState.currentPage < pdfState.totalPages) {
@@ -14442,17 +15613,23 @@ class ReaderViewModel(
             return
         }
 
-        viewModelScope.launch {
-            if (currentPageInfo.currentPage < currentPageInfo.totalPages) {
-                val targetPage = s.pageInfo.currentPage + 1
-                pendingPageRequest = targetPage
-                _state.value = s.copy(
-                    requestPage = targetPage
-                )
-            } else if (currentSegmentIndex + 1 < s.book.chapters[currentChapterIndex].segments.size) {
+        val basePage = pendingPageRequest ?: currentPageInfo.currentPage
+        if (basePage < currentPageInfo.totalPages) {
+            val targetPage = basePage + 1
+            pendingPageRequest = targetPage
+            val requestId = ++nextPageRequestId
+            pendingPageRequestId = requestId
+            _state.value = s.copy(
+                requestPage = targetPage,
+                pageRequestId = requestId,
+            )
+        } else if (currentSegmentIndex + 1 < s.book.chapters[currentChapterIndex].segments.size) {
+            viewModelScope.launch {
                 loadChapter(currentChapterIndex, segmentIndex = currentSegmentIndex + 1)
-            } else if (currentChapterIndex < s.book.chapters.lastIndex) {
-                if (isChapterTransitionSafe(s)) {
+            }
+        } else if (currentChapterIndex < s.book.chapters.lastIndex) {
+            if (isChapterTransitionSafe(s)) {
+                viewModelScope.launch {
                     loadChapter(currentChapterIndex + 1, segmentIndex = 0)
                 }
             }
@@ -14460,6 +15637,7 @@ class ReaderViewModel(
     }
 
     fun onPrevPage() {
+        ignoreNextReflowAnchorUpdate = false
         val pdfState = _state.value as? ReaderState.PdfSuccess
         if (pdfState != null) {
             if (pdfState.currentPage > 1) {
@@ -14474,17 +15652,23 @@ class ReaderViewModel(
             return
         }
 
-        viewModelScope.launch {
-            if (currentPageInfo.currentPage > 1) {
-                val targetPage = s.pageInfo.currentPage - 1
-                pendingPageRequest = targetPage
-                _state.value = s.copy(
-                    requestPage = targetPage
-                )
-            } else if (currentSegmentIndex > 0) {
+        val basePage = pendingPageRequest ?: currentPageInfo.currentPage
+        if (basePage > 1) {
+            val targetPage = basePage - 1
+            pendingPageRequest = targetPage
+            val requestId = ++nextPageRequestId
+            pendingPageRequestId = requestId
+            _state.value = s.copy(
+                requestPage = targetPage,
+                pageRequestId = requestId,
+            )
+        } else if (currentSegmentIndex > 0) {
+            viewModelScope.launch {
                 loadChapter(currentChapterIndex, segmentIndex = currentSegmentIndex - 1, scrollToLastPage = true)
-            } else if (currentChapterIndex > 0) {
-                if (isChapterTransitionSafe(s)) {
+            }
+        } else if (currentChapterIndex > 0) {
+            if (isChapterTransitionSafe(s)) {
+                viewModelScope.launch {
                     val prevLastSeg = (s.book.chapters[currentChapterIndex - 1].segments.size - 1).coerceAtLeast(0)
                     loadChapter(currentChapterIndex - 1, segmentIndex = prevLastSeg, scrollToLastPage = true)
                 }
@@ -14511,171 +15695,68 @@ class ReaderViewModel(
         }
     }
 
-    fun onScrollProgressChanged(progress: Float) {
+    fun flushReadingPosition() {
         val bookUri = currentBookUri ?: return
-        viewModelScope.launch { userPrefs.saveLastScroll(bookUri, progress) }
+        val state = _state.value as? ReaderState.Success ?: return
+        val chapterIdx = state.currentChapterIndex
+        val segmentIdx = state.currentSegmentIndex
+        val scrollFraction = if (currentPageInfo.totalPages > 1) {
+            progressToFraction(currentPageInfo)
+        } else {
+            0f
+        }
+        val anchorIdx = currentReadingAnchorIndex
+        val anchorOffset = currentReadingAnchorPageOffset
+        val anchorProgress = currentReadingAnchorProgress
+
+        positionSaveJob?.cancel()
+        positionSaveJob = viewModelScope.launch {
+            if (anchorIdx != null) {
+                userPrefs.saveReadingPosition(
+                    bookUri,
+                    chapterIdx,
+                    anchorIdx,
+                    anchorOffset,
+                    anchorProgress,
+                    segmentIdx,
+                )
+            }
+            userPrefs.saveLastScroll(bookUri, scrollFraction)
+        }
+    }
+
+    fun onScrollProgressChanged(progress: Float) {
+        if (progress.isFinite()) flushReadingPosition()
     }
 
     fun onSeekPage(page: Int) {
+        ignoreNextReflowAnchorUpdate = false
         val s = _state.value as? ReaderState.Success ?: return
-        _state.value = s.copy(requestPage = page)
+        val targetPage = page.coerceIn(1, currentPageInfo.totalPages.coerceAtLeast(1))
+        pendingPageRequest = targetPage
+        val requestId = ++nextPageRequestId
+        pendingPageRequestId = requestId
+        _state.value = s.copy(requestPage = targetPage, pageRequestId = requestId)
     }
 
     fun onSeekFraction(fraction: Float) {
-        val s = _state.value as? ReaderState.Success ?: return
-        val book = s.book
-
+        val state = _state.value as? ReaderState.Success ?: return
         val safeFraction = fraction.coerceIn(0f, 1f)
-        if (kotlin.math.abs(s.bookProgress.totalProgression.toFloat() - safeFraction) < 0.0001f) return
+        if (kotlin.math.abs(state.bookProgress.totalProgression.toFloat() - safeFraction) < 0.0001f) return
         addCurrentPositionToHistory()
-
-        readerLifecycleDebug { "SEEK_LOGICAL: fraction=$safeFraction" }
-
-        /*
-         * The whole book is treated as one continuous logical text.
-         * No chapter page counts are used here.
-         */
-        val weights = book.chapters.map { chapter ->
-            chapter.charCount.toDouble().coerceAtLeast(1.0)
-        }
-
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
-        val targetPosition = safeFraction.toDouble() * totalWeight
-
-        var cumulativeWeight = 0.0
-
-        for (i in book.chapters.indices) {
-            val chapterWeight = weights[i]
-
-            val chapterEnd = cumulativeWeight + chapterWeight
-
-            if (targetPosition <= chapterEnd || i == book.chapters.lastIndex) {
-
-                val fractionInChapter =
-                    if (chapterWeight > 0.0) {
-                        (
-                            (targetPosition - cumulativeWeight) /
-                                    chapterWeight
-                            ).coerceIn(0.0, 1.0)
-                    } else {
-                        0.0
-                    }
-
-                readerLifecycleDebug {
-                    "SEEK_LOGICAL_TARGET: " +
-                            "chapter=$i " +
-                            "chapterFraction=$fractionInChapter"
-                }
-
-                val segments = book.chapters[i].segments
-                var targetSegmentIndex = 0
-                var targetSegmentFraction = fractionInChapter
-                if (segments.isNotEmpty()) {
-                    val segmentWeights = segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
-                    val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
-                    val segmentPosition = fractionInChapter * segmentTotal
-                    var segmentStart = 0.0
-                    for (segmentIndex in segments.indices) {
-                        val segmentEnd = segmentStart + segmentWeights[segmentIndex]
-                        if (segmentPosition <= segmentEnd || segmentIndex == segments.lastIndex) {
-                            targetSegmentIndex = segmentIndex
-                            targetSegmentFraction = ((segmentPosition - segmentStart) / segmentWeights[segmentIndex])
-                                .coerceIn(0.0, 1.0)
-                            break
-                        }
-                        segmentStart = segmentEnd
-                    }
-                }
-
-                viewModelScope.launch {
-                    loadChapter(
-                        index = i,
-                        segmentIndex = targetSegmentIndex,
-                        scrollFraction = targetSegmentFraction.toFloat(),
-                    )
-                }
-
-                return
-            }
-
-            cumulativeWeight = chapterEnd
+        val target = BookProgressCalculator.resolveSeekTarget(state.book, safeFraction)
+        viewModelScope.launch {
+            loadChapter(
+                index = target.chapterIndex,
+                segmentIndex = target.segmentIndex,
+                scrollFraction = target.scrollFraction,
+            )
         }
     }
 
     fun requestRefresh(view: View, mode: RefreshMode) {
         if (settings.value.booxOptimization) eInkManager.requestRefresh(view, mode)
     }
-
-    private suspend fun getRealBookPathAndFileName(book: EpubBook?, uriString: String): Pair<String, String> =
-        withContext(Dispatchers.IO) {
-            val archivePath = book?.archiveFile?.absolutePath
-
-            if (uriString.startsWith("file://")) {
-                val path = Uri.parse(uriString).path.orEmpty()
-                return@withContext Pair(path, path.substringAfterLast('/'))
-            }
-
-            if (uriString.startsWith("content://")) {
-                val uri = try { Uri.parse(uriString) } catch (_: Exception) { null }
-                if (uri != null) {
-                    try {
-                        readerRepository.context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                            if (cursor.moveToFirst()) {
-                                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it != -1 }
-                                val dataIdx = cursor.getColumnIndex("_data").takeIf { it != -1 }
-                                val name = if (nameIdx != null) cursor.getString(nameIdx) else null
-                                val data = if (dataIdx != null) cursor.getString(dataIdx) else null
-                                if (!data.isNullOrBlank() && File(data).isFile) {
-                                    return@withContext Pair(data, name ?: data.substringAfterLast('/'))
-                                }
-                                if (!name.isNullOrBlank()) {
-                                    val candidate = File("/storage/emulated/0/Books/$name")
-                                    if (candidate.isFile) {
-                                        return@withContext Pair(candidate.absolutePath, name)
-                                    }
-                                }
-                            }
-                        }
-                    } catch (_: Throwable) {}
-
-                    val uriPath = uri.path.orEmpty()
-                    val fileName = uriPath.substringAfterLast('/').ifBlank { uri.lastPathSegment.orEmpty() }
-
-                    val relPath = when {
-                        uriPath.contains("/external_files/") -> uriPath.substringAfter("/external_files/")
-                        uriPath.contains("/external/") -> uriPath.substringAfter("/external/")
-                        else -> uriPath.trimStart('/')
-                    }
-                    val candidate1 = File("/storage/emulated/0", relPath)
-                    if (candidate1.isFile) {
-                        return@withContext Pair(candidate1.absolutePath, fileName.ifBlank { candidate1.name })
-                    }
-
-                    if (fileName.isNotBlank()) {
-                        val searchDirs = listOf(
-                            "/storage/emulated/0/Books",
-                            "/storage/emulated/0/Download",
-                            "/storage/emulated/0/Documents",
-                            "/storage/emulated/0"
-                        )
-                        for (dir in searchDirs) {
-                            val candidate = File(dir, fileName)
-                            if (candidate.isFile) {
-                                return@withContext Pair(candidate.absolutePath, fileName)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!archivePath.isNullOrBlank() && !archivePath.contains("/cache/")) {
-                return@withContext Pair(archivePath, archivePath.substringAfterLast('/'))
-            }
-
-            val fallbackPath = archivePath ?: uriString
-            val fileName = book?.title?.let { "$it.epub" } ?: fallbackPath.substringAfterLast('/')
-            Pair(fallbackPath, fileName)
-        }
 
     private var pageCountSinceFullRefresh = 0
     fun onPageTurned(view: View) {
@@ -14701,100 +15782,12 @@ class ReaderViewModel(
     fun openTOC() { _isTOCVisible.value = true }
     fun closeTOC() { _isTOCVisible.value = false }
     fun onSearchQueryChanged(query: String) {
-        _searchQuery.value = query
-        bookSearchGeneration++
-        val generation = bookSearchGeneration
-        bookSearchJob?.cancel()
-
-        if (query.length < 2) {
-            _searchResults.value = emptyList()
-            _isSearching.value = false
-            return
-        }
-
-        val book = currentBook ?: return
-        bookSearchJob = viewModelScope.launch(Dispatchers.Default) {
-            try {
-                delay(250)
-                ensureActive()
-                _isSearching.value = true
-
-                val results = mutableListOf<BookSearchResult>()
-                val totalWeight = book.chapters
-                    .sumOf { it.charCount.toDouble().coerceAtLeast(1.0) }
-                    .coerceAtLeast(1.0)
-                var cumulativeWeight = 0.0
-
-                for ((index, chapter) in book.chapters.withIndex()) {
-                    ensureActive()
-                    val segmentTexts = try {
-                        EpubEngine.readChapterSegmentTexts(book, index)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                    val segmentWeights = segmentTexts.indices.map { segmentIndex ->
-                        chapter.segments.getOrNull(segmentIndex)?.charCount?.toDouble()?.coerceAtLeast(1.0)
-                            ?: chapter.charCount.toDouble().coerceAtLeast(1.0)
-                    }
-                    val chapterWeight = chapter.charCount.toDouble().coerceAtLeast(1.0)
-                    val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
-                    var weightBeforeSegment = 0.0
-
-                    for ((segmentIndex, plainText) in segmentTexts.withIndex()) {
-                        var startIndex = 0
-                        while (true) {
-                            ensureActive()
-                            val foundIndex = plainText.indexOf(query, startIndex, ignoreCase = true)
-                            if (foundIndex == -1) break
-
-                            val contextStart = (foundIndex - 40).coerceAtLeast(0)
-                            val contextEnd = (foundIndex + query.length + 40).coerceAtMost(plainText.length)
-                            val context = plainText.substring(contextStart, contextEnd)
-                            val segmentFraction = (foundIndex.toDouble() / plainText.length.toDouble()).coerceIn(0.0, 1.0)
-                            val chapterFraction = ((weightBeforeSegment + segmentWeights[segmentIndex] * segmentFraction) /
-                                segmentTotal).coerceIn(0.0, 1.0)
-                            val globalProgression = (cumulativeWeight + chapterWeight * chapterFraction) / totalWeight
-
-                            val totalPages = (_state.value as? ReaderState.Success)?.bookProgress?.estimatedTotalBookPages ?: 1
-                            val estimatedPage = estimatedBookPageFromProgress(globalProgression, totalPages)
-                            results.add(
-                                BookSearchResult(
-                                    chapterIndex = index,
-                                    segmentIndex = segmentIndex,
-                                    chapterTitle = chapter.title,
-                                    context = context,
-                                    queryMatch = plainText.substring(foundIndex, foundIndex + query.length),
-                                    scrollFraction = segmentFraction.toFloat(),
-                                    estimatedPage = estimatedPage,
-                                )
-                            )
-                            startIndex = foundIndex + 1
-                            if (results.size >= 100) break
-                        }
-                        weightBeforeSegment += segmentWeights[segmentIndex]
-                        if (results.size >= 100) break
-                    }
-                    cumulativeWeight += chapterWeight
-                    if (results.size >= 100) break
-                }
-                if (generation == bookSearchGeneration) _searchResults.value = results
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (generation == bookSearchGeneration) Log.e("ReaderSearch", "Search failed", e)
-            } finally {
-                if (generation == bookSearchGeneration) _isSearching.value = false
-            }
-        }
+        val totalPages = (_state.value as? ReaderState.Success)?.bookProgress?.estimatedTotalBookPages ?: 1
+        searchEngine.onQueryChanged(query, currentBook, totalPages)
     }
 
     private fun cancelBookSearch() {
-        bookSearchGeneration++
-        bookSearchJob?.cancel()
-        bookSearchJob = null
-        _isSearching.value = false
+        searchEngine.cancel()
     }
 
     fun onSearchResultClicked(result: BookSearchResult) {
@@ -14913,97 +15906,12 @@ class ReaderViewModel(
     }
 
     fun extractCleanSnippet(plainText: String, progressFraction: Float, targetLength: Int = 180): String {
-        if (plainText.isBlank()) return ""
-
-        val cleanText = plainText.replace("\\s+".toRegex(), " ").trim()
-        if (cleanText.length <= targetLength) return cleanText
-
-        val rawStart = (cleanText.length * progressFraction.toDouble()).toInt().coerceIn(0, cleanText.length - 1)
-        var start = rawStart
-
-        var foundSentenceStart = -1
-        for (i in (start downTo (start - 200).coerceAtLeast(0))) {
-            if (i == 0) {
-                foundSentenceStart = 0
-                break
-            }
-            if (i >= 2 && (cleanText[i - 2] == '.' || cleanText[i - 2] == '!' || cleanText[i - 2] == '?') && cleanText[i - 1].isWhitespace()) {
-                if (cleanText[i].isUpperCase() || cleanText[i].isLetter()) {
-                    foundSentenceStart = i
-                    break
-                }
-            }
-        }
-
-        if (foundSentenceStart != -1) {
-            start = foundSentenceStart
-        } else {
-            for (i in (start until (start + 100).coerceAtMost(cleanText.length - 1))) {
-                if (i >= 2 && (cleanText[i - 2] == '.' || cleanText[i - 2] == '!' || cleanText[i - 2] == '?') && cleanText[i - 1].isWhitespace()) {
-                    if (cleanText[i].isUpperCase() || cleanText[i].isLetter()) {
-                        start = i
-                        foundSentenceStart = i
-                        break
-                    }
-                }
-            }
-        }
-
-        if (start > 0 && !cleanText[start - 1].isWhitespace() && foundSentenceStart == -1) {
-            while (start < cleanText.length && !cleanText[start].isWhitespace()) {
-                start++
-            }
-            while (start < cleanText.length && cleanText[start].isWhitespace()) {
-                start++
-            }
-        }
-
-        if (start >= cleanText.length) {
-            start = (cleanText.length - targetLength).coerceAtLeast(0)
-        }
-
-        var end = (start + targetLength).coerceAtMost(cleanText.length)
-
-        if (end < cleanText.length && !cleanText[end].isWhitespace()) {
-            val lastSpace = cleanText.lastIndexOf(' ', end)
-            if (lastSpace > start) {
-                end = lastSpace
-            }
-        }
-
-        val snippet = cleanText.substring(start, end).trim(' ', ',', '.', ';', ':', '-', '—', '“', '”', '\"', '\'')
-        if (snippet.isBlank()) return ""
-
-        val prefix = if (start > 0 && foundSentenceStart == -1) "…" else ""
-        val suffix = if (end < cleanText.length) "…" else ""
-        return "$prefix$snippet$suffix"
+        return BookmarkSnippetExtractor.extractCleanSnippet(plainText, progressFraction, targetLength)
     }
 
     fun getEstimatedPageForBookmark(bookmark: Bookmark): Int {
-        val s = _state.value as? ReaderState.Success ?: return bookmark.estimatedPage
-        val weights = s.bookProgress.chapterWeights
-        if (weights.isEmpty() || weights.size <= bookmark.chapterIndex) return bookmark.estimatedPage
-
-        val totalWeight = weights.sum().coerceAtLeast(1.0)
-        val totalPages = s.bookProgress.estimatedTotalBookPages
-        val weightBefore = weights.take(bookmark.chapterIndex).sum()
-        val chapterWeight = weights[bookmark.chapterIndex]
-        val chapter = s.book.chapters.getOrNull(bookmark.chapterIndex)
-        val chapterProgression = if (chapter != null && chapter.segments.size > 1) {
-            val segmentWeights = chapter.segments.map { it.charCount.toDouble().coerceAtLeast(1.0) }
-            val segmentTotal = segmentWeights.sum().coerceAtLeast(1.0)
-            val segmentIndex = bookmark.segmentIndex.coerceIn(0, segmentWeights.lastIndex)
-            val segmentBefore = segmentWeights.take(segmentIndex).sum()
-            val segmentFraction = bookmark.scrollFraction.toDouble().coerceIn(0.0, 1.0)
-            ((segmentBefore + segmentWeights[segmentIndex] * segmentFraction) / segmentTotal).coerceIn(0.0, 1.0)
-        } else {
-            bookmark.scrollFraction.toDouble().coerceIn(0.0, 1.0)
-        }
-
-        val currentLogicalCharacters = weightBefore + chapterWeight * chapterProgression
-        val totalProgression = (currentLogicalCharacters / totalWeight).coerceIn(0.0, 1.0)
-
-        return estimatedBookPageFromProgress(totalProgression, totalPages)
+        val state = _state.value as? ReaderState.Success
+        return BookProgressCalculator.getEstimatedPageForBookmark(state, bookmark)
     }
 
     fun deleteBookmark(bookmark: Bookmark) {
@@ -15069,8 +15977,7 @@ class ReaderViewModel(
     }
 
     fun goBackToPreviousPosition() {
-        val previous = readingHistory.removeLastOrNull() ?: return
-        _canGoBackToPreviousPosition.value = readingHistory.isNotEmpty()
+        val previous = historyTracker.pop() ?: return
         if (previous.pdfPage != null) {
             onPdfPageSelected(previous.pdfPage)
             return
@@ -15113,10 +16020,7 @@ class ReaderViewModel(
             )
             else -> return
         }
-        if (readingHistory.lastOrNull() == entry) return
-        if (readingHistory.size == MAX_READING_HISTORY_SIZE) readingHistory.removeFirst()
-        readingHistory.addLast(entry)
-        _canGoBackToPreviousPosition.value = true
+        historyTracker.push(entry)
     }
 
     fun updateSelection(text: String, locator: Any?, isDragging: Boolean) {
@@ -15125,459 +16029,37 @@ class ReaderViewModel(
 
     fun clearSelection() { _selection.value = null }
 
-    fun retryTranslation(domId: String) {
-        viewModelScope.launch {
-            failedTranslationIdsForRetry(domId, failedTranslationDomIds.toSet()).forEach { failedDomId ->
-                inFlightDomIds.remove(failedDomId)
-                failedTranslationDomIds.remove(failedDomId)
-                resetParagraphRequest.emit(failedDomId)
-            }
-            rescanRequest.emit(Unit)
-        }
-    }
+    fun retryTranslation(domId: String) =
+        translationCoordinator.retryTranslation(domId)
 
-    private var termExplanationJob: Job? = null
+    fun closeTermExplanation() =
+        translationCoordinator.closeTermExplanation()
 
-    fun closeTermExplanation() {
-        termExplanationJob?.cancel()
-        termExplanationJob = null
-        _termExplanation.value = null
-        _isExplainingTerm.value = false
-        _explanationError.value = null
-        _selectedText.value = ""
-    }
-
-    private fun unescapeJsResult(s: String): String {
-        return if (s.startsWith("\"") && s.endsWith("\"") && s.length >= 2) {
-            s.substring(1, s.length - 1)
-                .replace("\\\"", "\"")
-                .replace("\\\\", "\\")
-                .replace("\\n", "\n")
-                .replace("\\r", "\r")
-                .replace("\\t", "\t")
-        } else s
-    }
-
-    fun explainTerm(rawInput: String) {
-        val input = unescapeJsResult(rawInput)
-        if (input.isBlank()) return
-        var termStr: String
-        var contextText: String
-        try {
-            val json = JSONObject(input)
-            termStr = json.optString("term", "")
-            contextText = json.optString("context", "")
-        } catch (e: Exception) {
-            termStr = input
-            contextText = ""
-        }
-        if (termStr.isBlank()) return
-        _selectedText.value = termStr
-        
-        val currentSettings = settings.value
-        val activeProvider = currentSettings.termExplanationProvider
-        
-        termExplanationJob?.cancel()
-        termExplanationJob = viewModelScope.launch {
-            var attempts = 0
-            val maxAttempts = 3
-            var lastError: Exception? = null
-
-            while (attempts < maxAttempts) {
-                _isExplainingTerm.value = true
-                _termExplanation.value = null
-                _explanationError.value = if (attempts > 0) "Retrying ($attempts/$maxAttempts)..." else null
-                
-                try {
-                    if (activeProvider != null && activeProvider.apiKey.isNotBlank()) {
-                        val bookLanguage = currentBook?.language ?: "Auto"
-                        val targetLanguage = currentSettings.targetLanguage
-                        if (contextText.isBlank()) {
-                            contextText = _state.value.let { if (it is ReaderState.Success) it.currentChapter.title else "" }
-                        }
-                        
-                        val jsonResult = withAiRequestLock {
-                            awaitAiRequestSlot()
-                            aiClient.updateUrl(activeProvider.url)
-                            aiClient.explainTerm(
-                                apiKey = activeProvider.apiKey, term = termStr, context = contextText,
-                                sourceLanguage = bookLanguage, targetLanguage = targetLanguage,
-                                model = activeProvider.model, temperature = currentSettings.temperature,
-                                reasoningEffort = currentSettings.reasoningEffort
-                            )
-                        }
-                        
-                        val explanation = TermExplanation.fromJson(termStr, jsonResult)
-                        if (explanation != null) {
-                            withContext(Dispatchers.Main.immediate) {
-                                _termExplanation.value = explanation
-                                _explanationError.value = null
-                                _isExplainingTerm.value = false
-                            }
-                            return@launch
-                        }
-                    }
-                    
-                    // Fallback to Wiktionary if configured (usually only on first attempt or final)
-                    if (currentSettings.useWiktionaryFallback) {
-                        val wiktionary = WiktionaryProvider()
-                        val sourceLanguage = currentBook?.language ?: "auto"
-                        val definition = wiktionary.translate(termStr, sourceLanguage, currentSettings.targetLanguage)
-                        if (definition.isNotBlank()) {
-                            withContext(Dispatchers.Main.immediate) {
-                                _termExplanation.value = TermExplanation(
-                                    term = termStr,
-                                    translation = "Wiktionary Definition",
-                                    lemma = "",
-                                    grammar = "",
-                                    explanation = definition,
-                                    alternatives = emptyList(),
-                                    examples = emptyList()
-                                )
-                                _explanationError.value = null
-                                _isExplainingTerm.value = false
-                            }
-                            return@launch
-                        }
-                    }
-                    
-                    throw Exception("No valid result from provider")
-                    
-                } catch (e: Exception) {
-                    lastError = e
-                    attempts++
-                    
-                    if (e is CancellationException) throw e
-                    
-                    val isRateLimit = e.message?.contains("429") == true || e is TranslationFailure.RateLimit
-                    if (isRateLimit && attempts < maxAttempts) {
-                        withContext(Dispatchers.Main.immediate) {
-                            _explanationError.value = "Rate limited. Waiting to retry..."
-                        }
-                        delay(2000L * attempts) // Exponential backoff
-                        continue
-                    } else if (attempts < maxAttempts) {
-                        withContext(Dispatchers.Main.immediate) {
-                            _explanationError.value = "Error occurred. Retrying..."
-                        }
-                        delay(1000L)
-                        continue
-                    }
-                    break
-                }
-            }
-            
-            withContext(Dispatchers.Main.immediate) {
-                Log.e("ReaderDebug", "explainTerm failed after $attempts attempts", lastError)
-                _explanationError.value = "Failed to explain '$termStr': ${lastError?.localizedMessage ?: "Unknown error"}"
-                _isExplainingTerm.value = false
-            }
-        }
-    }
+    fun explainTerm(rawInput: String) =
+        translationCoordinator.explainTerm(rawInput)
 
     data class ReaderSelection(val text: String, val isDragging: Boolean = false)
-    
-    fun onVisibleParagraphsScan(scan: Any, webView: WebView, epoch: String) {
-        if (scan !is VisibleParagraphScan) return
-        if (epoch != currentEpoch) {
-            currentEpoch = epoch
-            inFlightDomIds.clear()
-            failedTranslationDomIds.clear()
-        }
-        val currentSettings = settings.value
-        if (!currentSettings.isLoaded) return
-        if (!isTranslationEnabled()) {
-            webView.post {
-                webView.evaluateJavascript(TranslationBridgeContract.clearTranslationsScript(), null)
-            }
-            return
-        }
-        if (isManualTranslationEnabled()) return
-        if (scan.paragraphs.isEmpty()) return
-        val provider = getTranslationProvider(currentSettings)
-        val cacheIdentity = TranslationCacheKey.settingsIdentity(currentSettings)
-        val dao = database.translationDao()
-        val batchSize = if (currentSettings.translationProvider.lowercase() == "custom") 5 else 20
-        val paragraphsToProcess = scan.paragraphs.filter { paragraph ->
-            if (paragraph.status == "translated" || paragraph.status == "pending" || paragraph.status == "error" || paragraph.text.isBlank()) return@filter false
-            inFlightDomIds.add(paragraph.domId)
-        }
-        if (paragraphsToProcess.isEmpty()) return
-        viewModelScope.launch {
-            val batchToTranslate = mutableListOf<VisibleParagraph>()
-            paragraphsToProcess.forEach { paragraph ->
-                val hash = TranslationCacheKey.create(paragraph.text, currentSettings)
-                val cached = dao.getTranslation(hash)
-                if (cached != null) {
-                    if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                    val cleanCached = TranslationTextCleaner.clean(cached.translation)
-                    val chunkResult = TranslationChunker.chunk(paragraph.text, cleanCached, longParagraphThreshold = currentSettings.longParagraphThreshold)
-                    webView.post { webView.evaluateJavascript(TranslationBridgeContract.targetTranslationInjectionScript(paragraph.domId, epoch, cleanCached, chunkResult)) { inFlightDomIds.remove(paragraph.domId) } }
-                } else {
-                    batchToTranslate.add(paragraph)
-                }
-            }
-            if (batchToTranslate.isEmpty()) return@launch
-            webView.post { batchToTranslate.forEach { webView.evaluateJavascript(TranslationBridgeContract.setPendingTranslationScript(it.domId), null) } }
-            batchToTranslate.chunked(batchSize).forEach { batch ->
-                    try {
-                        val texts = batch.map { it.text }
-                        val results = if (currentSettings.translationProvider.equals("custom", true) && currentSettings.orderedCustomAiProviders.isNotEmpty()) {
-                            translateCustomBatchWithFallback(texts, currentSettings)
-                        } else {
-                            provider.translateBatch(texts = texts, sourceLanguage = currentSettings.sourceLanguage, targetLanguage = currentSettings.targetLanguage, reasoningEffort = currentSettings.reasoningEffort)
-                        }
-                        if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) {
-                            batch.forEach { inFlightDomIds.remove(it.domId) }
-                            return@launch
-                        }
-                        batch.zip(results).forEach { (paragraph, rawTranslated) ->
-                            failedTranslationDomIds.remove(paragraph.domId)
-                            val cleanTranslated = TranslationTextCleaner.clean(rawTranslated)
-                            val hash = TranslationCacheKey.create(paragraph.text, currentSettings)
-                            dao.insertTranslation(CachedTranslation(hash, cleanTranslated))
-                            val chunkResult = TranslationChunker.chunk(paragraph.text, cleanTranslated, longParagraphThreshold = currentSettings.longParagraphThreshold)
-                            webView.post { webView.evaluateJavascript(TranslationBridgeContract.targetTranslationInjectionScript(paragraph.domId, epoch, cleanTranslated, chunkResult)) { inFlightDomIds.remove(paragraph.domId) } }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) { batch.forEach { inFlightDomIds.remove(it.domId) }; throw e }
-                        if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) {
-                            batch.forEach { inFlightDomIds.remove(it.domId) }
-                            return@launch
-                        }
-                        failedTranslationDomIds.addAll(batch.map { it.domId })
-                        
-                        val isRateLimit = e is ProviderFailure.RateLimit ||
-                                         e is TranslationFailure.RateLimit ||
-                                         e is ProviderFailure.Server && e.code == 503 ||
-                                         e is TranslationFailure.Server && e.code == 503
-                        
-                        val retryAfterSeconds = when (e) {
-                            is TranslationFailure.RateLimit -> e.retryAfter?.toIntOrNull() ?: 30
-                            is ProviderFailure.RateLimit -> e.retryAfter?.toIntOrNull() ?: 30
-                            is ProviderFailure.Server -> if (e.code == 503) 30 else 0
-                            is TranslationFailure.Server -> if (e.code == 503) 30 else 0
-                            else -> 0
-                        }
-                        
-                        val rawMessage = when (e) {
-                            is ProviderFailure.Configuration -> "Config: ${e.message}"
-                            is ProviderFailure.Authentication -> "Auth failed (${e.code})"
-                            is ProviderFailure.Server -> "Server error (${e.code})"
-                            is ProviderFailure.Connection -> "Network/Timeout"
-                            is ProviderFailure.Empty -> "Empty response"
-                            is ProviderFailure.RateLimit -> "Rate limited"
-                            is TranslationFailure.Configuration -> e.detailedMessage
-                            is TranslationFailure.Authentication -> e.detailedMessage
-                            is TranslationFailure.Server -> e.detailedMessage
-                            is TranslationFailure.Connection -> e.detailedMessage
-                            is TranslationFailure.RateLimit -> "Rate limited"
-                            is TranslationFailure.Invalid -> e.detailedMessage
-                            is TranslationFailure.Empty -> e.detailedMessage
-                            else -> e.localizedMessage ?: "Unknown error"
-                        }
-                        
-                        val errorMessage = formatCleanErrorMessage(rawMessage)
-                        
-                        webView.post { 
-                            batch.forEach { paragraph -> 
-                                webView.evaluateJavascript(TranslationBridgeContract.targetTranslationErrorInjectionScript(paragraph.domId, errorMessage, retryAfterSeconds)) { 
-                                    inFlightDomIds.remove(paragraph.domId) 
-                                } 
-                            } 
-                        }
 
-                        if (isRateLimit && retryAfterSeconds > 0) {
-                            viewModelScope.launch {
-                                delay(retryAfterSeconds * 1000L)
-                                // Reset status of failed paragraphs so they are picked up again
-                                batch.forEach {
-                                    failedTranslationDomIds.remove(it.domId)
-                                    resetParagraphRequest.emit(it.domId)
-                                }
-                                delay(100) // Small buffer
-                                rescanRequest.emit(Unit)
-                            }
-                        }
-                    }
-            }
+    fun onVisibleParagraphsScan(
+        scan: Any,
+        webView: WebView,
+        epoch: String,
+    ) {
+        if (scan is VisibleParagraphScan) {
+            translationCoordinator.onVisibleParagraphsScan(scan, webView, epoch)
         }
     }
 
-    fun onManualTranslateParagraph(domId: String, text: String, webView: WebView) {
-        if (!isTranslationEnabled() || text.isBlank()) return
-        val currentSettings = settings.value
-        val cacheIdentity = TranslationCacheKey.settingsIdentity(currentSettings)
-        val epoch = currentEpoch ?: System.currentTimeMillis().toString()
-        val provider = getTranslationProvider(currentSettings)
-        val dao = database.translationDao()
-
-        viewModelScope.launch {
-            val hash = TranslationCacheKey.create(text, currentSettings)
-            val cached = dao.getTranslation(hash)
-            if (cached != null) {
-                if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                val cleanCached = TranslationTextCleaner.clean(cached.translation)
-                val chunkResult = TranslationChunker.chunk(text, cleanCached, longParagraphThreshold = currentSettings.longParagraphThreshold)
-                webView.post {
-                    webView.evaluateJavascript(
-                        TranslationBridgeContract.targetTranslationInjectionScript(domId, epoch, cleanCached, chunkResult)
-                    ) { inFlightDomIds.remove(domId) }
-                }
-            } else {
-                inFlightDomIds.add(domId)
-                webView.post {
-                    webView.evaluateJavascript(TranslationBridgeContract.setPendingTranslationScript(domId), null)
-                }
-                try {
-                    val rawTranslated = if (currentSettings.translationProvider.equals("custom", true) && currentSettings.orderedCustomAiProviders.isNotEmpty()) {
-                        translateCustomParagraphWithFallback(text, currentSettings)
-                    } else {
-                        provider.translate(
-                            text = text,
-                            sourceLanguage = currentSettings.sourceLanguage,
-                            targetLanguage = currentSettings.targetLanguage
-                        )
-                    }
-                    if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) {
-                        inFlightDomIds.remove(domId)
-                        return@launch
-                    }
-                    val cleanTranslated = TranslationTextCleaner.clean(rawTranslated)
-                    failedTranslationDomIds.remove(domId)
-                    dao.insertTranslation(CachedTranslation(hash, cleanTranslated))
-                    val chunkResult = TranslationChunker.chunk(text, cleanTranslated, longParagraphThreshold = currentSettings.longParagraphThreshold)
-                    webView.post {
-                        webView.evaluateJavascript(
-                            TranslationBridgeContract.targetTranslationInjectionScript(domId, epoch, cleanTranslated, chunkResult)
-                        ) { inFlightDomIds.remove(domId) }
-                    }
-                } catch (e: Exception) {
-                    inFlightDomIds.remove(domId)
-                    if (cacheIdentity != TranslationCacheKey.settingsIdentity(settings.value)) return@launch
-                    if (e !is CancellationException) failedTranslationDomIds.add(domId)
-                    val rawMessage = e.localizedMessage ?: "Translation error"
-                    val errorMessage = formatCleanErrorMessage(rawMessage)
-                    webView.post {
-                        webView.evaluateJavascript(
-                            TranslationBridgeContract.targetTranslationErrorInjectionScript(domId, errorMessage, 0)
-                        ) { inFlightDomIds.remove(domId) }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun getTranslationProvider(settings: UserSettings): TranslationProvider {
-        return when (settings.translationProvider.lowercase()) {
-            "google" -> GoogleTranslateProvider()
-            "custom" -> {
-                val active = settings.activeCustomAiProvider
-                if (active != null) {
-                    CustomAiTranslationProvider(aiClient, active.apiKey, active.model, settings.temperature, settings.reasoningEffort)
-                } else GoogleTranslateProvider()
-            }
-            "dummy" -> MockTranslateProvider()
-            else -> GoogleTranslateProvider()
-        }
-    }
-
-    private suspend fun translateCustomBatchWithFallback(texts: List<String>, settings: UserSettings): List<String> =
-        translateCustomWithFallback(settings) { provider ->
-            provider.translateBatch(texts, settings.sourceLanguage, settings.targetLanguage, settings.reasoningEffort)
-        }
-
-    private suspend fun translateCustomParagraphWithFallback(text: String, settings: UserSettings): String =
-        translateCustomWithFallback(settings) { provider ->
-            provider.translate(text, settings.sourceLanguage, settings.targetLanguage)
-        }
-
-    private suspend fun <T> translateCustomWithFallback(
-        settings: UserSettings,
-        request: suspend (CustomAiTranslationProvider) -> T
-    ): T = withAiRequestLock {
-        val providers = settings.orderedCustomAiProviders
-        retryRateLimitedWithFallback(providers.size) { providerIndex ->
-            val profile = providers[providerIndex]
-            awaitAiRequestSlot()
-            aiClient.updateUrl(profile.url)
-            val provider = CustomAiTranslationProvider(aiClient, profile.apiKey, profile.model, settings.temperature, settings.reasoningEffort)
-            retryInvalidAiResponseOnce(
-                beforeRetry = { awaitAiRequestSlot() }
-            ) { request(provider) }
-        }
-    }
-
-    private suspend fun <T> withAiRequestLock(action: suspend () -> T): T {
-        aiRequestMutex.lock()
-        try {
-            return action()
-        } finally {
-            aiRequestMutex.unlock()
-        }
-    }
-
-    private suspend fun awaitAiRequestSlot() {
-        val minimumIntervalMs = 1000L
-        val waitMs = minimumIntervalMs - (System.currentTimeMillis() - lastAiRequestStartedAtMs)
-        if (waitMs > 0) delay(waitMs)
-        lastAiRequestStartedAtMs = System.currentTimeMillis()
-    }
-
+    fun onManualTranslateParagraph(
+        domId: String,
+        text: String,
+        webView: WebView,
+    ) = translationCoordinator.onManualTranslateParagraph(domId, text, webView)
 }
-
-data class FootnoteData(
-    val title: String,
-    val content: String
-)
-
-data class BookSearchResult(
-    val chapterIndex: Int,
-    val chapterTitle: String,
-    val context: String,
-    val queryMatch: String,
-    val scrollFraction: Float,
-    val estimatedPage: Int,
-    val segmentIndex: Int = 0,
-)
-
-data class Bookmark(
-    val chapterIndex: Int,
-    val chapterTitle: String,
-    val scrollFraction: Float,
-    val estimatedPage: Int,
-    val snippet: String = "",
-    val timestamp: Long = System.currentTimeMillis(),
-    val segmentIndex: Int = 0,
-) {
-    fun toJSON() = JSONObject().apply {
-        put("chapterIndex", chapterIndex)
-        put("segmentIndex", segmentIndex)
-        put("chapterTitle", chapterTitle)
-        put("scrollFraction", scrollFraction.toDouble())
-        put("estimatedPage", estimatedPage)
-        put("snippet", snippet)
-        put("timestamp", timestamp)
-    }
-    companion object {
-        fun fromJSON(json: JSONObject) = Bookmark(
-            chapterIndex = json.getInt("chapterIndex"),
-            segmentIndex = json.optInt("segmentIndex", 0).coerceAtLeast(0),
-            chapterTitle = json.optString("chapterTitle", "Chapter"),
-            scrollFraction = json.getDouble("scrollFraction").toFloat(),
-            estimatedPage = json.getInt("estimatedPage"),
-            snippet = json.optString("snippet", ""),
-            timestamp = json.optLong("timestamp", 0)
-        )
-    }
-}
-
-data class TranslationResult(val domId: String, val translation: String, val failure: String? = null, val target: Any? = null)
-data class PendingTranslation(val domId: String, val handle: Any)
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/TermExplanation.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.json.JSONObject
@@ -15601,13 +16083,19 @@ data class TermExplanation(
     val alternatives: List<String>,
     val examples: List<TermExample>,
     val wordBreakdown: List<WordBreakdown> = emptyList(),
-    val pronunciationIpa: String = ""
+    val pronunciationIpa: String = "",
+    val ipa: String? = null,
+    val etymology: String? = null,
+    val inflectionTables: List<List<List<String>>> = emptyList(),
+    val synonyms: List<String> = emptyList(),
+    val antonyms: List<String> = emptyList(),
+    val audioUrl: String? = null
 ) {
     companion object {
         fun fromJson(term: String, json: String): TermExplanation? {
             return try {
                 val obj = JSONObject(json)
-                
+
                 val examplesArray = obj.optJSONArray("examples")
                 val examples = mutableListOf<TermExample>()
                 if (examplesArray != null) {
@@ -15651,15 +16139,16 @@ data class TermExplanation(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationBridgeContract.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.json.JSONArray
 import org.json.JSONObject
 import com.drobosoft.DReader.reader.epub.ChapterPageInfo
+import com.drobosoft.DReader.reader.epub.ReaderCssElementId
 
 /** Explicit Kotlin/selection.js contract for paragraph translation scanning. */
 internal data class VisibleParagraph(
@@ -15759,6 +16248,68 @@ internal object TranslationBridgeContract {
           return JSON.stringify({pageInfo:info,readingAnchor:anchor});
         })()
     """.trimIndent()
+
+    fun updateReaderAppearanceScript(
+        css: String,
+        snapshot: ReaderSnapshot?,
+        keepTranslationTogether: Boolean,
+    ): String {
+        val anchor = snapshot?.readingAnchor?.let {
+            JSONObject()
+                .put("paragraphIndex", it.paragraphIndex)
+                .put("pageOffset", it.pageOffset)
+                .put("paragraphProgress", it.paragraphProgress ?: JSONObject.NULL)
+                .toString()
+        } ?: "null"
+        val fallbackFraction = snapshot?.pageInfo?.let { pageInfo ->
+            if (pageInfo.totalPages <= 1) 0f
+            else (pageInfo.currentPage - 1).toFloat() / (pageInfo.totalPages - 1).toFloat()
+        } ?: 0f
+
+        return """
+            (function(css, anchor, fallbackFraction, keepTogether) {
+              var style = document.getElementById(${javascriptString(ReaderCssElementId)});
+              if (style && style.tagName.toLowerCase() === 'link') {
+                var replacement = document.createElement('style');
+                replacement.id = ${javascriptString(ReaderCssElementId)};
+                style.parentNode.replaceChild(replacement, style);
+                style = replacement;
+              } else if (!style) {
+                style = document.createElement('style');
+                style.id = ${javascriptString(ReaderCssElementId)};
+                document.head.appendChild(style);
+              }
+              style.textContent = css;
+              if (typeof dreaderInitPagination === 'function') dreaderInitPagination();
+              if (window.dreaderSelection && window.dreaderSelection.setKeepTranslationTogether) {
+                window.dreaderSelection.setKeepTranslationTogether(keepTogether, false);
+              }
+              var restored = anchor && window.dreaderSelection &&
+                window.dreaderSelection.restoreReadingAnchor
+                  ? window.dreaderSelection.restoreReadingAnchor(
+                      anchor.paragraphIndex,
+                      anchor.pageOffset,
+                      anchor.paragraphProgress
+                    )
+                  : false;
+              if (!restored && typeof dreaderGetPageInfo === 'function' &&
+                  typeof dreaderGoToPage === 'function') {
+                var info = dreaderGetPageInfo();
+                var targetPage = Math.max(
+                  1,
+                  Math.min(info.totalPages, Math.round(fallbackFraction * (info.totalPages - 1)) + 1)
+                );
+                dreaderGoToPage(targetPage);
+              }
+              return true;
+            })(
+              ${javascriptString(css)},
+              $anchor,
+              $fallbackFraction,
+              $keepTranslationTogether
+            )
+        """.trimIndent()
+    }
 
     fun parseReaderSnapshot(rawResult: String): ReaderSnapshot? {
         return try {
@@ -15958,10 +16509,10 @@ internal object TranslationBridgeContract {
         append('"')
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationCacheKey.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import com.drobosoft.DReader.data.UserSettings
@@ -16004,10 +16555,10 @@ internal object TranslationCacheKey {
         append(value.length).append(':').append(value)
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationChunker.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import kotlin.math.abs
@@ -16314,10 +16865,10 @@ object TranslationChunker {
         )
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/reader/TranslationDiagnostics.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 /** Debug-safe, in-memory observability for the translation pipeline. */
@@ -16358,10 +16909,10 @@ internal class TranslationDiagnosticsRecorder {
 
     private fun TranslationDiagnostics.withBoundedEvents() = copy(events = events.takeLast(12))
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/AppearanceSettingsScreen.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.BorderStroke
@@ -16452,14 +17003,14 @@ fun AppearanceSettingsScreen(
                             DropdownMenuSettingItem(
                                 label = "Default Font",
                                 value = settings.fontFamily,
-                                options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font", "Original Book Font"),
+                                options = listOf("Original Book Font", "Sans-Serif Font", "Serif Font", "Monospace Font"),
                                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(fontFamily = font) } }
                             )
                             HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
                             DropdownMenuSettingItem(
                                 label = "Translation Font",
                                 value = settings.translationFontFamily,
-                                options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font", "Original Book Font"),
+                                options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font"),
                                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(translationFontFamily = font) } }
                             )
                         }
@@ -16600,10 +17151,10 @@ fun AppearanceSettingsScreen(
                     }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/CommonSettingsComponents.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.BorderStroke
@@ -16798,11 +17349,11 @@ fun SliderWithDefaultTick(
                 fontWeight = FontWeight.Black
             )
         }
-        
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Text("APP DEFAULT  $defaultDisplayValue", color = Color.DarkGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        
+
         Row(
             modifier = Modifier.fillMaxWidth().height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -16924,19 +17475,19 @@ fun NumericSettingItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 15.sp, color = Color.Black, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(value.toString(), fontSize = 16.sp, color = Color.Black, fontWeight = FontWeight.Black, modifier = Modifier.padding(end = 16.dp))
-            
+
             IconButton(
                 onClick = { if (value > valueRange.first) onValueChange(value - step) },
                 modifier = Modifier.size(36.dp).border(1.5.dp, Color.Black, CircleShape)
             ) {
                 Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(20.dp), tint = Color.Black)
             }
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
+
             IconButton(
                 onClick = { if (value < valueRange.last) onValueChange(value + step) },
                 modifier = Modifier.size(36.dp).border(1.5.dp, Color.Black, CircleShape)
@@ -16962,7 +17513,7 @@ fun DropdownSettingItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 15.sp, color = Color.Black, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        
+
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = Color.White,
@@ -16997,7 +17548,7 @@ fun DropdownMenuSettingItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 15.sp, color = Color.Black, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        
+
         Box {
             Surface(
                 shape = RoundedCornerShape(8.dp),
@@ -17045,10 +17596,22 @@ fun TextFieldSetting(
     var localValue by remember(value) { mutableStateOf(value) }
     var passwordVisible by remember { mutableStateOf(false) }
 
+    val latestLocalValue by rememberUpdatedState(localValue)
+    val latestCommittedValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+
     LaunchedEffect(localValue) {
         if (localValue != value) {
             delay(500)
-            onValueChange(localValue)
+            latestOnValueChange(localValue)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (latestLocalValue != latestCommittedValue) {
+                latestOnValueChange(latestLocalValue)
+            }
         }
     }
 
@@ -17108,6 +17671,7 @@ fun ProviderSetting(
         ) {
             Text(
                 text = when {
+                    provider.equals("deepl", true) -> "DEEPL (ONESHOT)"
                     provider.equals("custom", true) -> "CUSTOM AI"
                     provider.equals("debug_fake", true) && showDebugProvider -> "DEBUG FAKE"
                     else -> "GOOGLE TRANSLATE"
@@ -17126,6 +17690,10 @@ fun ProviderSetting(
             DropdownMenuItem(
                 text = { Text("GOOGLE TRANSLATE", fontWeight = FontWeight.Bold) },
                 onClick = { onProviderChange("google"); expanded = false }
+            )
+            DropdownMenuItem(
+                text = { Text("DEEPL (ONESHOT)", fontWeight = FontWeight.Bold) },
+                onClick = { onProviderChange("deepl"); expanded = false }
             )
             DropdownMenuItem(
                 text = { Text("CUSTOM AI", fontWeight = FontWeight.Bold) },
@@ -17267,10 +17835,10 @@ fun SettingsScreenFrame(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/ControlSettingsScreen.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.background
@@ -17356,10 +17924,10 @@ fun ControlSettingsScreen(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/EInkSettingsScreen.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.background
@@ -17431,10 +17999,10 @@ fun EInkSettingsScreen(
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/PdfSettingsScreen.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.BorderStroke
@@ -17591,10 +18159,10 @@ private fun CropSlider(label: String, value: Float, onValueChange: (Float) -> Un
         defaultValue = 0
     )
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/SettingsViewModel.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import android.util.Log
@@ -17673,10 +18241,10 @@ class SettingsViewModel(
         settingsUpdateBatcher.submit(update)
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/settings/TranslationSettingsScreen.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.BorderStroke
@@ -17727,13 +18295,12 @@ fun TranslationSettingsScreen(
     val editingProviderId = editingProviderIdState ?: settings.customAiProviders.firstOrNull()?.id
 
     // Delete Confirmation Dialog
-    if (providerToDelete != null) {
+    providerToDelete?.let { provider ->
         AlertDialog(
             onDismissRequest = { providerToDelete = null },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val provider = providerToDelete!!
                         val newList = settings.customAiProviders.filter { it.id != provider.id }
                         val newOrder = settings.orderedCustomAiProviders.map { it.id }.filterNot { it == provider.id }
                         editingProviderIdState = newOrder.firstOrNull()
@@ -17757,13 +18324,13 @@ fun TranslationSettingsScreen(
                 }
             },
             title = { Text("Delete Provider?", color = Color.Black, fontWeight = FontWeight.Black) },
-            text = { Text("Are you sure you want to delete '${providerToDelete?.name}'?", color = Color.Black) },
+            text = { Text("Are you sure you want to delete '${provider.name}'?", color = Color.Black) },
             containerColor = Color.White,
             shape = RoundedCornerShape(12.dp),
             tonalElevation = 0.dp
         )
     }
-    
+
     SettingsScreenFrame(
         SettingsSection.Translation,
         onBack,
@@ -17792,11 +18359,11 @@ fun TranslationSettingsScreen(
                                         label = "Automatic Translation",
                                         checked = settings.showTranslations,
                                         onCheckedChange = { enabled ->
-                                            viewModel.updateSettings { 
+                                            viewModel.updateSettings {
                                                 it.copy(
                                                     showTranslations = enabled,
                                                     manualTranslation = if (enabled) false else it.manualTranslation
-                                                ) 
+                                                )
                                             }
                                         }
                                     )
@@ -17805,11 +18372,11 @@ fun TranslationSettingsScreen(
                                         label = "Manual Translation (Swipe)",
                                         checked = settings.manualTranslation,
                                         onCheckedChange = { enabled ->
-                                            viewModel.updateSettings { 
+                                            viewModel.updateSettings {
                                                 it.copy(
                                                     manualTranslation = enabled,
                                                     showTranslations = if (enabled) false else it.showTranslations
-                                                ) 
+                                                )
                                             }
                                         }
                                     )
@@ -17909,7 +18476,7 @@ fun TranslationSettingsScreen(
                                 DropdownMenuSettingItem(
                                     label = "Translation Font",
                                     value = settings.translationFontFamily,
-                                    options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font", "Original Book Font"),
+                                    options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font"),
                                     onOptionSelected = { font -> viewModel.updateSettings { it.copy(translationFontFamily = font) } }
                                 )
                                 HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
@@ -17957,13 +18524,13 @@ fun TranslationSettingsScreen(
                                     Box(modifier = Modifier.weight(0.6f)) {
                                         var expanded by remember { mutableStateOf(false) }
                                         val selectedId = settings.termExplanationProviderId
-                                        
+
                                         val displayName = when {
                                             selectedId == "none" -> "NONE (Wiktionary)"
                                             selectedId == null -> settings.activeCustomAiProvider?.name ?: "DEFAULT AI"
                                             else -> settings.customAiProviders.find { it.id == selectedId }?.name ?: "UNKNOWN"
                                         }
-                                        
+
                                         OutlinedButton(
                                             onClick = { expanded = true },
                                             modifier = Modifier.fillMaxWidth(),
@@ -17972,14 +18539,14 @@ fun TranslationSettingsScreen(
                                             contentPadding = PaddingValues(horizontal = 8.dp)
                                         ) {
                                             Text(
-                                                text = displayName.uppercase(), 
+                                                text = displayName.uppercase(),
                                                 color = Color.Black,
                                                 fontWeight = FontWeight.Black,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        
+
                                         DropdownMenu(
                                             expanded = expanded,
                                             onDismissRequest = { expanded = false },
@@ -18213,7 +18780,7 @@ fun TranslationSettingsScreen(
                         item { Spacer(Modifier.height(16.dp)) }
                         item {
                             OutlinedButton(
-                                onClick = onOpenDiagnostics, 
+                                onClick = onOpenDiagnostics,
                                 modifier = Modifier.fillMaxWidth(),
                                 border = BorderStroke(1.5.dp, Color.Black),
                                 shape = RoundedCornerShape(8.dp)
@@ -18226,10 +18793,10 @@ fun TranslationSettingsScreen(
                     item { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/theme/Color.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.theme
 
 import androidx.compose.ui.graphics.Color
@@ -18241,10 +18808,10 @@ val Pink80 = Color(0xFFEFB8C8)
 val Purple40 = Color(0xFF6650a4)
 val PurpleGrey40 = Color(0xFF625b71)
 val Pink40 = Color(0xFF7D5260)
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/theme/Theme.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.theme
 
 import android.app.Activity
@@ -18303,10 +18870,10 @@ fun DReaderTheme(
         content = content
     )
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/theme/Type.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.theme
 
 import androidx.compose.material3.Typography
@@ -18341,10 +18908,10 @@ val Typography = Typography(
     )
     */
 )
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/utils/BatteryReceiver.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.utils
 
 import android.content.BroadcastReceiver
@@ -18364,7 +18931,7 @@ data class BatteryStatus(
 fun rememberBatteryStatus(): BatteryStatus {
     val context = LocalContext.current
     var batteryStatus by remember { mutableStateOf(getBatteryStatus(context)) }
-    
+
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -18373,35 +18940,35 @@ fun rememberBatteryStatus(): BatteryStatus {
         }
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         context.registerReceiver(receiver, filter)
-        
+
         onDispose {
             context.unregisterReceiver(receiver)
         }
     }
-    
+
     return batteryStatus
 }
 
 private fun getBatteryStatus(context: Context): BatteryStatus {
     val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
     val batteryStatusIntent = context.registerReceiver(null, filter)
-    
+
     val level = batteryStatusIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = batteryStatusIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
     val status = batteryStatusIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
     val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
-            
+
     val batteryPct = if (level != -1 && scale != -1) {
         (level * 100 / scale.toFloat()).toInt()
     } else 0
-    
+
     return BatteryStatus(batteryPct, isCharging)
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/utils/EInkManager.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.utils
 
 import android.os.Build
@@ -18524,10 +19091,10 @@ class BooxEInkManager : EInkManager {
         const val TAG = "BooxEInkManager"
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/utils/ImmersiveModeHelper.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.utils
 
 import android.view.Window
@@ -18538,7 +19105,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 object ImmersiveModeHelper {
     fun setImmersiveMode(window: Window, enabled: Boolean) {
         val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-        
+
         if (enabled) {
             windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
             windowInsetsController.systemBarsBehavior =
@@ -18548,10 +19115,10 @@ object ImmersiveModeHelper {
         }
     }
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/ui/utils/ReaderLifecycleDebugLog.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.utils
 
 import android.util.Log
@@ -18560,19 +19127,29 @@ import com.drobosoft.DReader.BuildConfig
 internal inline fun readerLifecycleDebug(message: () -> String) {
     if (BuildConfig.DEBUG) Log.d("ReaderLifecycle", message())
 }
-````
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/DReaderApplication.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import android.app.Application
+import com.drobosoft.DReader.data.api.CronetManager
 
-class DReaderApplication : Application()
-````
+class DReaderApplication : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        CronetManager.installProviderAsync(this)
+    }
+}
+```
 
 ## File: app/src/main/java/com/drobosoft/DReader/MainActivity.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import android.annotation.SuppressLint
@@ -18602,8 +19179,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18612,10 +19187,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.drobosoft.DReader.data.ReaderRepository
-import com.drobosoft.DReader.data.UserPreferencesRepository
-import com.drobosoft.DReader.data.api.OpenAiCompatibleClient
-import com.drobosoft.DReader.data.db.TranslationDatabase
 import com.drobosoft.DReader.ui.reader.ReaderScreen
 import com.drobosoft.DReader.ui.reader.ReaderViewModel
 import com.drobosoft.DReader.ui.settings.AppearanceSettingsScreen
@@ -18625,7 +19196,6 @@ import com.drobosoft.DReader.ui.settings.SettingsViewModel
 import com.drobosoft.DReader.ui.settings.SettingsSection
 import com.drobosoft.DReader.ui.settings.TranslationSettingsScreen
 import com.drobosoft.DReader.ui.theme.DReaderTheme
-import com.drobosoft.DReader.ui.utils.EInkManager
 import com.drobosoft.DReader.ui.utils.ImmersiveModeHelper
 import com.drobosoft.DReader.ui.utils.readerLifecycleDebug
 import kotlinx.coroutines.flow.first
@@ -18642,13 +19212,9 @@ sealed class NavRoute : NavKey {
 }
 
 class MainActivity : ComponentActivity() {
-    
-    private lateinit var readerRepository: ReaderRepository
-    private lateinit var userPrefsRepository: UserPreferencesRepository
-    private lateinit var eInkManager: EInkManager
     private var bookOpenHandler: ((Uri) -> Unit)? = null
     private var pendingBookUri: Uri? = null
-    
+
     private val bookPickerLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             result.data?.data?.let { uri ->
@@ -18657,61 +19223,62 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    
+
     private var useHwButtonsSetting = true
     private var reverseButtonsSetting = false
-    
+
     var onPageKey: ((Boolean) -> Boolean)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appContainer = (application as DReaderApplication).container
 
         val dm = resources.displayMetrics
         Log.d(
             "DReaderDpi",
             "densityDpi=${dm.densityDpi}, density=${dm.density}"
         )
-        
-        readerRepository = ReaderRepository(this)
-        userPrefsRepository = UserPreferencesRepository(this)
-        eInkManager = EInkManager.create()
 
         lifecycleScope.launch {
-            userPrefsRepository.userSettings.collect { settings ->
+            appContainer.userPrefsRepository.migratePlaintextApiKeysIfNeeded()
+        }
+
+        lifecycleScope.launch {
+            appContainer.userPrefsRepository.userSettings.collect { settings ->
                 reverseButtonsSetting = settings.reverseHwButtons
                 useHwButtonsSetting = settings.useHwButtons
             }
         }
-        
+
         setContent {
             DReaderTheme {
                 var startReady by remember { mutableStateOf(false) }
                 var initialRoute by remember { mutableStateOf<NavRoute?>(null) }
-                
+
                 LaunchedEffect(intent) {
                     val explicitUri = bookUriFromIntent(intent)
                     if (explicitUri != null) {
                         persistReadPermission(explicitUri, intent.flags)
                         initialRoute = NavRoute.Reader(explicitUri.toString())
                     } else {
-                        val lastUri = userPrefsRepository.getLastBookUri().first()
+                        val lastUri =
+                            appContainer.userPrefsRepository.getLastBookUri().first()
                         initialRoute = NavRoute.Reader(lastUri ?: "")
                     }
                     startReady = true
                 }
-                
+
                 @OptIn(ExperimentalMaterial3Api::class)
                 CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                    if (startReady && initialRoute != null) {
+                    val route = initialRoute
+                    if (startReady && route != null) {
                         @Suppress("UNCHECKED_CAST")
-                        val backStack = rememberNavBackStack(initialRoute!! as NavKey) as NavBackStack<NavRoute>
-                        
+                        val backStack = rememberNavBackStack(route) as NavBackStack<NavRoute>
+
                         DReaderApp(
                             backStack = backStack,
-                            readerRepository = readerRepository,
-                            userPrefsRepository = userPrefsRepository,
-                            eInkManager = eInkManager,
+                            appContainer = appContainer,
                             toggleImmersive = { enabled ->
                                 ImmersiveModeHelper.setImmersiveMode(window, enabled)
                             },
@@ -18740,12 +19307,12 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    
+
     @SuppressLint("RestrictedApi")
     @Suppress("DEPRECATION")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyCode = event.keyCode
-        
+
         // Log all key events for debugging Boox Leaf 2
         if (event.action == KeyEvent.ACTION_DOWN) {
             readerLifecycleDebug { "HW_KEY_EVENT: code=$keyCode useHw=$useHwButtonsSetting" }
@@ -18753,27 +19320,27 @@ class MainActivity : ComponentActivity() {
 
         // Only intercept if the master switch is ON
         if (!useHwButtonsSetting) return super.dispatchKeyEvent(event)
-        
+
         if (event.action == KeyEvent.ACTION_DOWN) {
             // Comprehensive key matching for Boox Leaf 2 and other e-readers
-            var isNext = (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || 
-                          keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || 
+            var isNext = (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+                          keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
                           keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
                           keyCode == KeyEvent.KEYCODE_PAGE_DOWN ||
                           keyCode == 93) // Extra Boox mapping
-            
-            var isPrev = (keyCode == KeyEvent.KEYCODE_VOLUME_UP || 
-                          keyCode == KeyEvent.KEYCODE_DPAD_LEFT || 
+
+            var isPrev = (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+                          keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
                           keyCode == KeyEvent.KEYCODE_DPAD_UP ||
                           keyCode == KeyEvent.KEYCODE_PAGE_UP ||
                           keyCode == 92) // Extra Boox mapping
-            
+
             if (isNext || isPrev) {
                 // Apply reverse logic
                 val finalIsNext = if (reverseButtonsSetting) !isNext else isNext
-                
+
                 readerLifecycleDebug { "HW_KEY_INTERCEPTED: code=$keyCode isNext=$finalIsNext reverse=$reverseButtonsSetting" }
-                
+
                 val pageKeyHandler = onPageKey
                 val handled = pageKeyHandler?.invoke(finalIsNext) == true
                 readerLifecycleDebug {
@@ -18784,10 +19351,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        
+
         // Even if not matched, consume volume keys to prevent popup if turning is enabled
         if (useHwButtonsSetting && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
-            return true 
+            return true
         }
 
         return super.dispatchKeyEvent(event)
@@ -18845,21 +19412,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DReaderApp(
     backStack: NavBackStack<NavRoute>,
-    readerRepository: ReaderRepository,
-    userPrefsRepository: UserPreferencesRepository,
-    eInkManager: EInkManager,
+    appContainer: AppContainer,
     toggleImmersive: (Boolean) -> Unit,
     onPageKeyProvider: (((Boolean) -> Boolean) -> (() -> Unit)),
     onExternalBookOpenProvider: (((Uri) -> Unit)?) -> Unit,
     onOpenBookPicker: () -> Unit
 ) {
     val settingsViewModel: SettingsViewModel = viewModel(
-        factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                @Suppress("UNCHECKED_CAST")
-                return SettingsViewModel(userPrefsRepository) as T
-            }
-        }
+        factory = appContainer.settingsViewModelFactory(),
     )
 
     DisposableEffect(backStack) {
@@ -18881,26 +19441,13 @@ fun DReaderApp(
                 is NavRoute.Reader -> NavEntry(route) {
                     toggleImmersive(true)
                     val readerViewModel: ReaderViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                val database = TranslationDatabase.getDatabase(readerRepository.context)
-                                val aiClient = OpenAiCompatibleClient()
-                                @Suppress("UNCHECKED_CAST")
-                                return ReaderViewModel(
-                                    readerRepository,
-                                    userPrefsRepository,
-                                    database,
-                                    aiClient,
-                                    eInkManager
-                                ) as T
-                            }
-                        }
+                        factory = appContainer.readerViewModelFactory(),
                     )
-                    
+
                     LaunchedEffect(route.bookUri) {
                         readerViewModel.openBook(Uri.parse(route.bookUri))
                     }
-                    
+
                     ReaderScreen(
                         viewModel = readerViewModel,
                         settingsViewModel = settingsViewModel,
@@ -18952,10 +19499,10 @@ private fun SettingsSection.toNavRoute(): NavRoute? = when (this) {
     SettingsSection.EInk -> NavRoute.EInkSettings
     SettingsSection.Pdf -> null
 }
-````
+```
 
 ## File: app/src/main/keepRules/rules.keep
-````
+```
 # Add project specific R8 rules here.
 # AGP will combine all keep rule files in src/main/keepRules to pass to R8
 #
@@ -18968,10 +19515,39 @@ private fun SettingsSection.toNavRoute(): NavRoute? = when (this) {
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
-````
+
+# WebView JavaScript bridge
+-keepattributes *Annotation*
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Onyx BOOX EPD SDK reflection
+-keep class com.onyx.android.sdk.api.device.** { *; }
+-dontwarn com.onyx.android.sdk.**
+
+# Retrofit and Moshi API models
+-keep class com.drobosoft.DReader.data.api.** { *; }
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-dontwarn com.gemalto.jp2.JP2Decoder
+
+# Kotlinx Serialization
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.drobosoft.DReader.**$$serializer { *; }
+-keepclassmembers class com.drobosoft.DReader.** {
+    *** Companion;
+}
+```
 
 ## File: app/src/main/res/drawable/ic_launcher_background.xml
-````xml
+```xml
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -18982,10 +19558,10 @@ private fun SettingsSection.toNavRoute(): NavRoute? = when (this) {
         android:fillColor="#FFFFFF"
         android:pathData="M0,0h108v108h-108z" />
 </vector>
-````
+```
 
 ## File: app/src/main/res/drawable/ic_launcher_foreground.xml
-````xml
+```xml
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -19035,93 +19611,74 @@ private fun SettingsSection.toNavRoute(): NavRoute? = when (this) {
     </group>
 
 </vector>
-````
+```
 
 ## File: app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-````xml
+```xml
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
     <monochrome android:drawable="@drawable/ic_launcher_foreground" />
 </adaptive-icon>
-````
+```
 
 ## File: app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-````xml
+```xml
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
     <monochrome android:drawable="@drawable/ic_launcher_foreground" />
 </adaptive-icon>
-````
+```
 
 ## File: app/src/main/res/values/ids.xml
-````xml
+```xml
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="tag_epub_scroll_request_id" type="id" />
 </resources>
-````
+```
 
 ## File: app/src/main/res/values/strings.xml
-````xml
+```xml
 <resources>
     <string name="app_name">DReader</string>
 </resources>
-````
+```
 
 ## File: app/src/main/res/values/themes.xml
-````xml
+```xml
 <resources>
 
     <style name="Theme.DReader" parent="Theme.MaterialComponents.Light" />
 </resources>
-````
+```
 
 ## File: app/src/main/res/xml/backup_rules.xml
-````xml
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+```xml
+<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="datastore/user_prefs.preferences_pb" />
 </full-backup-content>
-````
+```
 
 ## File: app/src/main/res/xml/data_extraction_rules.xml
-````xml
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+```xml
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="file" path="datastore/user_prefs.preferences_pb" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="file" path="datastore/user_prefs.preferences_pb" />
     </device-transfer>
-    -->
 </data-extraction-rules>
-````
+```
 
 ## File: app/src/main/AndroidManifest.xml
-````xml
+```xml
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -19167,10 +19724,10 @@ private fun SettingsSection.toNavRoute(): NavRoute? = when (this) {
     </application>
 
 </manifest>
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/data/api/DebugFakeTranslateProviderTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
 import kotlinx.coroutines.test.runTest
@@ -19184,10 +19741,138 @@ class DebugFakeTranslateProviderTest {
         assertEquals("TEST TRANSLATION", provider.translate("Another paragraph", "en", "de"))
     }
 }
-````
+```
+
+## File: app/src/test/java/com/drobosoft/DReader/data/api/DeepLOneshotProviderTest.kt
+```kotlin
+package com.drobosoft.DReader.data.api
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DeepLOneshotProviderTest {
+
+    @Test
+    fun testNormalizeLang() {
+        assertNull(DeepLOneshotProvider.normalizeLang(null))
+        assertNull(DeepLOneshotProvider.normalizeLang("auto"))
+        assertNull(DeepLOneshotProvider.normalizeLang("   "))
+
+        assertEquals("zh-Hans", DeepLOneshotProvider.normalizeLang("zh"))
+        assertEquals("zh-Hans", DeepLOneshotProvider.normalizeLang("zh-CN"))
+        assertEquals("zh-Hans", DeepLOneshotProvider.normalizeLang("zh-hans"))
+        assertEquals("zh-Hans", DeepLOneshotProvider.normalizeLang("chinese"))
+        assertEquals("zh-Hant", DeepLOneshotProvider.normalizeLang("zh-TW"))
+        assertEquals("zh-Hant", DeepLOneshotProvider.normalizeLang("zh-hant"))
+
+        assertEquals("cs", DeepLOneshotProvider.normalizeLang("cs"))
+        assertEquals("cs", DeepLOneshotProvider.normalizeLang("czech"))
+        assertEquals("de", DeepLOneshotProvider.normalizeLang("de"))
+        assertEquals("en", DeepLOneshotProvider.normalizeLang("en"))
+    }
+
+    @Test
+    fun testUtf16Length() {
+        assertEquals(5, DeepLOneshotProvider.utf16Length("hello"))
+        assertEquals(2, DeepLOneshotProvider.utf16Length("😀"))
+    }
+
+    @Test
+    fun testSplitOversizedText() {
+        val shortText = "Tohle je kratky text."
+        val splitShort = DeepLOneshotProvider.splitOversizedText(shortText, 50)
+        assertEquals(1, splitShort.size)
+        assertEquals(shortText, splitShort[0])
+
+        val textWithSentences = "Prvni veta. Druha veta je trochu delsi. Treti veta."
+        val splitSentences = DeepLOneshotProvider.splitOversizedText(textWithSentences, 25)
+        assertTrue(splitSentences.size > 1)
+        for (part in splitSentences) {
+            assertTrue(DeepLOneshotProvider.utf16Length(part) <= 25)
+        }
+    }
+
+    @Test
+    fun testBuildBatchesForTexts() {
+        val texts = listOf("A\nB", "C")
+        val (batches, allSlots) = DeepLOneshotProvider.buildBatchesForTexts(texts, 30)
+
+        assertEquals(texts.size, allSlots.size)
+        assertEquals(2, allSlots[0].size)
+        assertEquals(1, allSlots[1].size)
+
+        assertTrue(batches.isNotEmpty())
+        for (batch in batches) {
+            val totalLen = batch.sumOf { DeepLOneshotProvider.utf16Length(it.text) }
+            assertTrue(totalLen <= 30)
+        }
+    }
+}
+```
+
+## File: app/src/test/java/com/drobosoft/DReader/data/api/LemmaResolverTest.kt
+```kotlin
+package com.drobosoft.DReader.data.api
+
+import android.content.ContextWrapper
+import android.content.Context
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+class LemmaResolverTest {
+
+    private lateinit var tempDir: File
+    private lateinit var tempFile: File
+    private lateinit var lemmaResolver: LemmaResolver
+
+    private class TestContext(private val dbFile: File) : ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+
+        override fun getDatabasePath(name: String): File = dbFile
+    }
+
+    @Before
+    fun setUp() {
+        tempDir = java.nio.file.Files.createTempDirectory("lemma-resolver-test").toFile()
+        tempDir.deleteOnExit()
+        tempFile = File(tempDir, "lemma_index.db")
+        tempFile.deleteOnExit()
+        val context = TestContext(tempFile)
+        lemmaResolver = LemmaResolver(context)
+    }
+
+    @Test
+    fun testFallbackStemEnglish() {
+        val resultsCats = lemmaResolver.resolve("cats", "en")
+        assertEquals(listOf("cat"), resultsCats)
+
+        val resultsCities = lemmaResolver.resolve("cities", "en")
+        assertEquals(listOf("city"), resultsCities)
+
+        val resultsRunning = lemmaResolver.resolve("running", "en")
+        assertEquals(listOf("runn"), resultsRunning)
+    }
+
+    @Test
+    fun testFallbackStemGerman() {
+        val resultsHaeusern = lemmaResolver.resolve("häusern", "de")
+        assertEquals(listOf("häuse"), resultsHaeusern)
+    }
+
+    @Test
+    fun testUnsupportedLanguage() {
+        val results = lemmaResolver.resolve("chat", "fr")
+        assertEquals(listOf("chat"), results)
+    }
+}
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/data/api/WiktionaryProviderTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data.api
 
 import org.junit.Assert.assertEquals
@@ -19225,10 +19910,10 @@ class WiktionaryProviderTest {
         assertEquals("", result)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/data/BookTranslationSettingsTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data
 
 import org.junit.Assert.assertEquals
@@ -19237,43 +19922,19 @@ import org.junit.Test
 class BookTranslationSettingsTest {
     @Test
     fun neverOpenedBookStartsWithBothTranslationModesOff() {
-        val globalSettings = UserSettings(showTranslations = true, manualTranslation = true)
-
         assertEquals(
             BookTranslationSettings(showTranslations = false, manualTranslation = false),
-            resolveBookTranslationSettings(
-                savedSettings = null,
-                wasPreviouslyOpened = false,
-                globalSettings = globalSettings
-            )
+            resolveBookTranslationSettings(savedSettings = null)
         )
     }
 
     @Test
-    fun savedBookTranslationSettingsTakePrecedenceOverGlobalSettings() {
+    fun savedBookTranslationSettingsAreRestored() {
         val saved = BookTranslationSettings(showTranslations = false, manualTranslation = true)
 
         assertEquals(
             saved,
-            resolveBookTranslationSettings(
-                savedSettings = saved,
-                wasPreviouslyOpened = true,
-                globalSettings = UserSettings(showTranslations = true)
-            )
-        )
-    }
-
-    @Test
-    fun previouslyOpenedLegacyBookUsesExistingGlobalSettings() {
-        val globalSettings = UserSettings(showTranslations = true, manualTranslation = false)
-
-        assertEquals(
-            BookTranslationSettings(showTranslations = true, manualTranslation = false),
-            resolveBookTranslationSettings(
-                savedSettings = null,
-                wasPreviouslyOpened = true,
-                globalSettings = globalSettings
-            )
+            resolveBookTranslationSettings(savedSettings = saved)
         )
     }
 
@@ -19283,18 +19944,14 @@ class BookTranslationSettingsTest {
 
         assertEquals(
             BookTranslationSettings(showTranslations = true, manualTranslation = false),
-            resolveBookTranslationSettings(
-                savedSettings = saved,
-                wasPreviouslyOpened = true,
-                globalSettings = UserSettings()
-            )
+            resolveBookTranslationSettings(savedSettings = saved)
         )
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/data/OnyxMetadataSyncTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.data
 
 import android.content.ContentResolver
@@ -19499,10 +20156,10 @@ class OnyxMetadataSyncTest {
         assertEquals("1/150", ops.lastMetadataValues?.get("progress"))
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/epub/EpubArchiveTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import org.junit.Assert.assertArrayEquals
@@ -19625,10 +20282,10 @@ class EpubArchiveTest {
         zip.closeEntry()
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/epub/EpubEngineChapterTextTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import kotlinx.coroutines.test.runTest
@@ -19691,10 +20348,10 @@ class EpubEngineChapterTextTest {
         }
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/epub/EpubEngineCssImportTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import com.drobosoft.DReader.data.UserSettings
@@ -19742,16 +20399,17 @@ class EpubEngineCssImportTest {
         zip.closeEntry()
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/epub/EpubEngineHtmlCompatibilityTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import com.drobosoft.DReader.data.UserSettings
 import kotlinx.coroutines.test.runTest
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -19791,6 +20449,11 @@ class EpubEngineHtmlCompatibilityTest {
 
             assertTrue(htmlDocument.body().text().contains("Chapter text remains visible"))
             assertEquals(1, htmlDocument.body().select("#dreader-paginator").size)
+            assertEquals(1, htmlDocument.head().select("#$ReaderCssElementId").size)
+            val paginationScript = htmlDocument.select("script").last()?.data().orEmpty()
+            assertTrue(paginationScript.contains("r && r.width > 0"))
+            assertFalse(paginationScript.contains("&amp;&amp;"))
+            assertTrue(htmlDocument.selectFirst("style")?.data()?.contains("#dreader-paginator > *") == true)
         } finally {
             root.deleteRecursively()
         }
@@ -19832,10 +20495,10 @@ class EpubEngineHtmlCompatibilityTest {
         }
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/epub/EpubFrontMatterLayoutTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import org.jsoup.Jsoup
@@ -19889,10 +20552,10 @@ class EpubFrontMatterLayoutTest {
         archivePath = path
     )
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/epub/EpubScriptSanitizerTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.epub
 
 import org.jsoup.Jsoup
@@ -19933,10 +20596,10 @@ class EpubScriptSanitizerTest {
         assertEquals("180", document.selectFirst("iframe")!!.attr("height"))
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/pdf/PdfCropMarginsTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.pdf
 
 import org.junit.Assert.assertEquals
@@ -19992,10 +20655,10 @@ class PdfCropMarginsTest {
         assertEquals(PdfCropMargins(bottomPct = -0.1f, rightPct = 0.1f), margins)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/reader/pdf/PdfInternalLinkTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.reader.pdf
 
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -20195,10 +20858,10 @@ class PdfInternalLinkTest {
     }
 
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/BookmarkSegmentIndexTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.json.JSONObject
@@ -20221,10 +20884,10 @@ class BookmarkSegmentIndexTest {
         assertEquals(3, Bookmark.fromJSON(currentBookmark.toJSON()).segmentIndex)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/FormatCleanErrorMessageTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import com.drobosoft.DReader.data.api.formatCleanErrorMessage
@@ -20254,10 +20917,10 @@ class FormatCleanErrorMessageTest {
         assertEquals("Server error (HTTP 500)", result)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/LanguageMatchingTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.junit.Assert.assertFalse
@@ -20265,30 +20928,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LanguageMatchingTest {
-
-    private fun normalizeLanguageCode(lang: String): String {
-        val clean = lang.trim().lowercase()
-        return when {
-            clean.startsWith("cs") || clean.startsWith("cz") || clean.contains("czech") || clean.contains("čeština") || clean == "ces" -> "cs"
-            clean.startsWith("sk") || clean.contains("slovak") || clean.contains("slovenčina") || clean == "slk" -> "sk"
-            clean.startsWith("en") || clean.contains("english") || clean == "eng" -> "en"
-            clean.startsWith("de") || clean.contains("german") || clean.contains("deutsch") || clean == "ger" -> "de"
-            clean.startsWith("es") || clean.contains("spanish") || clean.contains("español") || clean == "spa" -> "es"
-            clean.startsWith("fr") || clean.contains("french") || clean.contains("français") || clean == "fra" -> "fr"
-            clean.startsWith("it") || clean.contains("italian") || clean.contains("italiano") || clean == "ita" -> "it"
-            clean.startsWith("pl") || clean.contains("polish") || clean.contains("polski") || clean == "pol" -> "pl"
-            clean.startsWith("ru") || clean.contains("russian") || clean.contains("русский") || clean == "rus" -> "ru"
-            clean.length >= 2 -> clean.take(2)
-            else -> clean
-        }
-    }
-
-    private fun isSameLanguage(bookLanguage: String, targetLanguage: String): Boolean {
-        if (bookLanguage.isBlank() || targetLanguage.isBlank()) return false
-        val code1 = normalizeLanguageCode(bookLanguage)
-        val code2 = normalizeLanguageCode(targetLanguage)
-        return code1 == code2
-    }
 
     @Test
     fun testSameLanguageMatches() {
@@ -20306,10 +20945,10 @@ class LanguageMatchingTest {
         assertFalse(isSameLanguage("", "Czech"))
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/SpeechTextTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.junit.Assert.assertEquals
@@ -20341,10 +20980,10 @@ class SpeechTextTest {
         assertTrue(splitTextForSpeech("  ", 20).isEmpty())
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/TermExplanationTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.junit.Assert.assertEquals
@@ -20384,10 +21023,10 @@ class TermExplanationTest {
         assertEquals("", explanation?.pronunciationIpa)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationBridgeContractTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import com.drobosoft.DReader.reader.epub.ChapterPageInfo
@@ -20524,6 +21163,25 @@ class TranslationBridgeContractTest {
     }
 
     @Test
+    fun appearanceUpdateReappliesPaginationAndRestoresReadingPosition() {
+        val css = "body { font-size: 20px; }\n"
+        val script = TranslationBridgeContract.updateReaderAppearanceScript(
+            css = css,
+            snapshot = ReaderSnapshot(
+                pageInfo = ChapterPageInfo(currentPage = 3, totalPages = 8),
+                readingAnchor = ReadingAnchor(paragraphIndex = 42, pageOffset = 2, paragraphProgress = 0.6f),
+            ),
+            keepTranslationTogether = false,
+        )
+
+        assertTrue(script.contains(TranslationBridgeContract.javascriptString(css)))
+        assertTrue(script.contains("dreaderInitPagination()"))
+        assertTrue(script.contains("restoreReadingAnchor"))
+        assertTrue(script.contains("setKeepTranslationTogether(keepTogether, false)"))
+        assertTrue(script.contains("fallbackFraction"))
+    }
+
+    @Test
     fun rawCoordinateContractUsesWebViewLocalValuesAndNoDiagnostics() {
         val script = TranslationBridgeContract.getParagraphAtPointScript(12f, 34f)
         assertTrue(script.contains("getParagraphAtPoint"))
@@ -20540,10 +21198,10 @@ class TranslationBridgeContractTest {
     }
 
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationCacheKeyTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import com.drobosoft.DReader.data.CustomAiProvider
@@ -20609,10 +21267,10 @@ class TranslationCacheKeyTest {
         )
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationChunkerTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.junit.Assert.assertEquals
@@ -20794,10 +21452,10 @@ class TranslationChunkerTest {
         assertEquals("„Musíme jít hned.“", sentences[1])
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/reader/TranslationDiagnosticsTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.reader
 
 import org.junit.Assert.assertEquals
@@ -20833,10 +21491,10 @@ class TranslationDiagnosticsTest {
         assertTrue(recorder.snapshot().events.isEmpty())
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/settings/SettingsValueSnapperTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.settings
 
 import com.drobosoft.DReader.data.UserSettings
@@ -20896,10 +21554,10 @@ class SettingsValueSnapperTest {
         assertEquals(32, finalSettings.margin)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ui/utils/EInkManagerTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader.ui.utils
 
 import org.junit.Assert.assertEquals
@@ -20913,10 +21571,10 @@ class EInkManagerTest {
         assertEquals(listOf("GC", "MODE_GC"), epdModeCandidates(RefreshMode.FULL))
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ExampleUnitTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import org.junit.Test
@@ -20934,10 +21592,10 @@ class ExampleUnitTest {
         assertEquals(4, 2 + 2)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/ParagraphSplitterTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import org.junit.Assert.assertEquals
@@ -20948,10 +21606,10 @@ class ParagraphSplitterTest {
         assertEquals("One paragraph.", "One paragraph.")
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/PickerOriginSessionTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import org.junit.Assert.assertNull
@@ -20964,10 +21622,10 @@ class PickerOriginSessionTest {
         assertNull(resetTarget)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/PickerVisibilityTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import org.junit.Assert.assertTrue
@@ -20987,10 +21645,10 @@ class PickerVisibilityTest {
         assertTrue(visible)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/RateLimitRetryTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import org.junit.Assert.assertTrue
@@ -21054,10 +21712,10 @@ class RateLimitRetryTest {
         assertEquals(listOf(0, 0, 1), attempts)
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/TranslationProviderTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import com.drobosoft.DReader.data.api.GoogleLanguageCodes
@@ -21116,10 +21774,10 @@ class TranslationProviderTest {
         throw AssertionError("Expected a connection failure")
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/TranslationTextCleanerTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import com.drobosoft.DReader.data.api.TranslationTextCleaner
@@ -21137,10 +21795,10 @@ class TranslationTextCleanerTest {
         assertEquals("translated", TranslationTextCleaner.clean("<before>ignored</before><b>translated</b><after>ignored</after>"))
     }
 }
-````
+```
 
 ## File: app/src/test/java/com/drobosoft/DReader/TranslationVisualPairingTest.kt
-````kotlin
+```kotlin
 package com.drobosoft.DReader
 
 import org.junit.Assert.assertEquals
@@ -21151,20 +21809,29 @@ class TranslationVisualPairingTest {
         assertEquals("original paragraph", "original paragraph")
     }
 }
-````
+```
 
 ## File: app/.gitignore
-````
+```
 /build
-````
+```
 
 ## File: app/build.gradle.kts
-````kotlin
+```kotlin
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.devtools.ksp)
     alias(libs.plugins.jetbrains.kotlin.plugin.serialization)
+}
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -21176,19 +21843,41 @@ android {
     defaultConfig {
         applicationId = "com.drobosoft.DReader"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(
+                    keystoreProps.getProperty("storeFile")
+                        ?: error("Missing 'storeFile' in keystore.properties"),
+                )
+                storePassword = keystoreProps.getProperty("storePassword")
+                    ?: error("Missing 'storePassword' in keystore.properties")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                    ?: error("Missing 'keyAlias' in keystore.properties")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+                    ?: error("Missing 'keyPassword' in keystore.properties")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
-            optimization {
-                enable = false
+            if (keystorePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
             }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "src/main/keepRules/rules.keep",
+            )
         }
     }
     compileOptions {
@@ -21199,6 +21888,16 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    packaging {
+        resources {
+            excludes += listOf(
+                "META-INF/LICENSE.md",
+                "META-INF/LICENSE-notice.md",
+                "META-INF/NOTICE.md",
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            )
+        }
     }
 }
 
@@ -21234,8 +21933,11 @@ dependencies {
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.material)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.play.services.cronet)
+    implementation(libs.cronet.okhttp)
     implementation(libs.moshi.kotlin)
     implementation(libs.okhttp)
+    implementation("com.onyx.android.sdk:onyxsdk-device:1.1.11")
     implementation(libs.pdfbox.android)
     implementation(libs.retrofit)
     implementation(libs.jsoup)
@@ -21254,23 +21956,27 @@ dependencies {
     "ksp"(libs.androidx.room.compiler)
     "ksp"(libs.moshi.kotlin.codegen)
 }
-````
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+```
 
 ## File: gradle/wrapper/gradle-wrapper.properties
-````
+```
 distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.7.1-bin.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-bin.zip
 networkTimeout=10000
 retries=0
 retryBackOffMs=500
 validateDistributionUrl=true
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
-````
+```
 
 ## File: gradle/gradle-daemon-jvm.properties
-````
+```
 #This file is generated by updateDaemonJvm
 toolchainUrl.FREE_BSD.AARCH64=https\://api.foojay.io/disco/v3.0/ids/cf726b4a1c84b50457225f9bba6d7650/redirect
 toolchainUrl.FREE_BSD.X86_64=https\://api.foojay.io/disco/v3.0/ids/fa1e318c287360478e3c83a9a3ef1007/redirect
@@ -21283,12 +21989,12 @@ toolchainUrl.UNIX.X86_64=https\://api.foojay.io/disco/v3.0/ids/fa1e318c287360478
 toolchainUrl.WINDOWS.AARCH64=https\://api.foojay.io/disco/v3.0/ids/7b3c4877c0749019e6805bb61e421497/redirect
 toolchainUrl.WINDOWS.X86_64=https\://api.foojay.io/disco/v3.0/ids/d76df094a9cbbabd3b08251f9e61444a/redirect
 toolchainVersion=25
-````
+```
 
 ## File: gradle/libs.versions.toml
-````toml
+```toml
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 coreKtx = "1.10.1"
 junit = "4.13.2"
 junitVersion = "1.1.5"
@@ -21320,6 +22026,8 @@ converterMoshi = "2.12.0"
 kotlinxCoroutinesAndroid = "1.10.2"
 kotlinxCoroutinesCore = "1.10.2"
 okhttp = "4.10.0"
+impersonatorOkhttp = "1.12.0"
+bouncycastle = "1.87"
 moshiKotlin = "1.15.2"
 moshiKotlinCodegen = "1.15.2"
 datastorePreferences = "1.1.7"
@@ -21330,6 +22038,8 @@ json = "20240303"
 desugar_jdk_libs = "2.1.5"
 fragment = "1.8.2"
 pdfboxAndroid = "2.0.27.0"
+playServicesCronet = "18.1.1"
+cronetOkhttp = "0.1.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -21371,6 +22081,8 @@ converter-moshi = { group = "com.squareup.retrofit2", name = "converter-moshi", 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutinesAndroid" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutinesCore" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+impersonator-okhttp = { group = "com.github.zhkl0228", name = "impersonator-okhttp", version.ref = "impersonatorOkhttp" }
+bouncycastle-bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk18on", version.ref = "bouncycastle" }
 moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin", version.ref = "moshiKotlin" }
 moshi-kotlin-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshiKotlinCodegen" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastorePreferences" }
@@ -21380,17 +22092,23 @@ jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 json = { group = "org.json", name = "json", version.ref = "json" }
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version = "16.0.1" }
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar_jdk_libs" }
+play-services-cronet = { group = "com.google.android.gms", name = "play-services-cronet", version.ref = "playServicesCronet" }
+cronet-okhttp = { group = "com.google.net.cronet", name = "cronet-okhttp", version.ref = "cronetOkhttp" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 google-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "googleDevtoolsKsp" }
 jetbrains-kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "jetbrainsKotlinPluginSerialization" }
-````
+```
 
 ## File: .gitignore
-````
+```
 *.iml
+.agent
+.artifacts
+.kotlin
+/.idea
 .gradle
 /local.properties
 /.idea/caches
@@ -21405,10 +22123,11 @@ jetbrains-kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.seri
 .externalNativeBuild
 .cxx
 local.properties
-````
+/keystore.properties
+```
 
 ## File: build.gradle.kts
-````kotlin
+```kotlin
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -21416,10 +22135,10 @@ plugins {
     alias(libs.plugins.google.devtools.ksp) apply false
     alias(libs.plugins.jetbrains.kotlin.plugin.serialization) apply false
 }
-````
+```
 
 ## File: gradle.properties
-````
+```
 # Project-wide Gradle settings.
 # IDE (e.g. Android Studio) users:
 # Gradle settings configured through the IDE *will override*
@@ -21439,10 +22158,10 @@ org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 org.gradle.configuration-cache=true
 # Kotlin code style for this project: "official" or "obsolete":
 kotlin.code.style=official
-````
+```
 
 ## File: gradlew
-````
+```
 #!/bin/sh
 
 #
@@ -21691,10 +22410,10 @@ eval "set -- $(
     )" '"$@"'
 
 exec "$JAVACMD" "$@"
-````
+```
 
 ## File: gradlew.bat
-````batch
+```batch
 @rem
 @rem Copyright 2015 the original author or authors.
 @rem
@@ -21723,6 +22442,33 @@ exec "$JAVACMD" "$@"
 @rem Set local scope for the variables, and ensure extensions are enabled
 setlocal EnableExtensions
 
+@rem Catch executions from older scripts and ensure they exit cleanly.
+@rem This can be removed once we can be reasonably confident that few people
+@rem will be migrating directly to this new wrapper.
+goto afterSafetyNet
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+goto exitWithErrorLevel
+:afterSafetyNet
+
 set DIRNAME=%~dp0
 if "%DIRNAME%"=="" set DIRNAME=.
 @rem This is normally unused
@@ -21742,13 +22488,14 @@ set JAVA_EXE=java.exe
 %JAVA_EXE% -version >NUL 2>&1
 if %ERRORLEVEL% equ 0 goto execute
 
-echo. 1>&2
-echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH. 1>&2
-echo. 1>&2
-echo Please set the JAVA_HOME variable in your environment to match the 1>&2
-echo location of your Java installation. 1>&2
+1>&2 echo.
+1>&2 echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+1>&2 echo.
+1>&2 echo Please set the JAVA_HOME variable in your environment to match the
+1>&2 echo location of your Java installation.
 
 "%COMSPEC%" /c exit 1
+goto exitWithErrorLevel
 
 :findJavaFromJavaHome
 set JAVA_HOME=%JAVA_HOME:"=%
@@ -21756,13 +22503,14 @@ set JAVA_EXE=%JAVA_HOME%/bin/java.exe
 
 if exist "%JAVA_EXE%" goto execute
 
-echo. 1>&2
-echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME% 1>&2
-echo. 1>&2
-echo Please set the JAVA_HOME variable in your environment to match the 1>&2
-echo location of your Java installation. 1>&2
+1>&2 echo.
+1>&2 echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME%
+1>&2 echo.
+1>&2 echo Please set the JAVA_HOME variable in your environment to match the
+1>&2 echo location of your Java installation.
 
 "%COMSPEC%" /c exit 1
+goto exitWithErrorLevel
 
 :execute
 @rem Setup the command line
@@ -21772,15 +22520,16 @@ echo location of your Java installation. 1>&2
 @rem Execute gradlew
 @rem endlocal doesn't take effect until after the line is parsed and variables are expanded
 @rem which allows us to clear the local environment before executing the java command
-endlocal & "%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %* & call :exitWithErrorLevel
+endlocal & "%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %* & call :exitWithErrorLevel & goto exitWithErrorLevel
 
+@rem This label must not be changed. We rely on old scripts being able to jump to this point.
 :exitWithErrorLevel
 @rem Use "%COMSPEC%" /c exit to allow operators to work properly in scripts
 "%COMSPEC%" /c exit %ERRORLEVEL%
-````
+```
 
 ## File: settings.gradle.kts
-````kotlin
+```kotlin
 pluginManagement {
     repositories {
         google {
@@ -21802,9 +22551,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+        maven {
+            url = uri("http://repo.boox.com/repository/maven-public/")
+            isAllowInsecureProtocol = true
+        }
     }
 }
 
 rootProject.name = "DReader"
 include(":app")
-````
+```

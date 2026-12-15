@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.devtools.ksp)
     alias(libs.plugins.jetbrains.kotlin.plugin.serialization)
+}
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -14,19 +23,41 @@ android {
     defaultConfig {
         applicationId = "com.drobosoft.DReader"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(
+                    keystoreProps.getProperty("storeFile")
+                        ?: error("Missing 'storeFile' in keystore.properties"),
+                )
+                storePassword = keystoreProps.getProperty("storePassword")
+                    ?: error("Missing 'storePassword' in keystore.properties")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                    ?: error("Missing 'keyAlias' in keystore.properties")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+                    ?: error("Missing 'keyPassword' in keystore.properties")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
-            optimization {
-                enable = false
+            if (keystorePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
             }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "src/main/keepRules/rules.keep",
+            )
         }
     }
     compileOptions {
@@ -86,6 +117,7 @@ dependencies {
     implementation(libs.cronet.okhttp)
     implementation(libs.moshi.kotlin)
     implementation(libs.okhttp)
+    implementation("com.onyx.android.sdk:onyxsdk-device:1.1.11")
     implementation(libs.pdfbox.android)
     implementation(libs.retrofit)
     implementation(libs.jsoup)
@@ -103,4 +135,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     "ksp"(libs.androidx.room.compiler)
     "ksp"(libs.moshi.kotlin.codegen)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }

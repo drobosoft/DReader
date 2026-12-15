@@ -8,6 +8,7 @@ import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -89,8 +92,11 @@ fun BooxyBookActionsDialog(
     val repository = remember(context) { BooxyRepository(context.applicationContext) }
     val scope = rememberCoroutineScope()
 
-    val defaultAuthorHint = remember(book.author) {
-        book.author.takeUnless { it.equals("Unknown Author", ignoreCase = true) }.orEmpty()
+    val defaultAuthorHint = remember(book.author, repository) {
+        repository.normalizeAuthorForInput(book.author)
+    }
+    val suggestedTitleQueries = remember(book.title, defaultAuthorHint, repository) {
+        repository.buildTitleSearchQueries(book.title, defaultAuthorHint)
     }
 
     var username by remember { mutableStateOf("") }
@@ -99,9 +105,10 @@ fun BooxyBookActionsDialog(
     var hasSavedAccount by remember { mutableStateOf(false) }
     var showLoginBox by remember { mutableStateOf(false) }
 
-    var query by remember { mutableStateOf(book.title) }
+    var query by remember { mutableStateOf(suggestedTitleQueries.firstOrNull() ?: book.title) }
     var authorFilter by remember { mutableStateOf(defaultAuthorHint) }
-    var onlyAuthorMatches by remember { mutableStateOf(false) }
+    var onlyAuthorMatches by remember { mutableStateOf(true) }
+    var preferOriginalTitles by remember { mutableStateOf(false) }
 
     var results by remember { mutableStateOf<List<BooxyBook>>(emptyList()) }
     var executedQueries by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -137,6 +144,7 @@ fun BooxyBookActionsDialog(
                 title = query,
                 authorHint = authorFilter,
                 isbn = book.identifier,
+                preferOriginalTitles = preferOriginalTitles,
             )
             results = outcome.books
             executedQueries = outcome.executedQueries
@@ -149,6 +157,8 @@ fun BooxyBookActionsDialog(
     fun selectResult(item: BooxyBook) {
         runAction {
             val detail = repository.bookDetails(item.id)
+            val bookKey = book.identifier?.takeIf(String::isNotBlank) ?: book.title
+            repository.saveLinkedBookId(bookKey, item.id)
             selectedBook = detail.copy(
                 matchScore = item.matchScore,
                 authorMatched = item.authorMatched,
@@ -170,12 +180,13 @@ fun BooxyBookActionsDialog(
         performSearch()
     }
 
-    val displayedResults = remember(results, onlyAuthorMatches, authorFilter) {
-        if (onlyAuthorMatches && authorFilter.isNotBlank()) {
-            results.filter { it.authorMatched || it.isbnMatched }
-        } else {
-            results
-        }
+    val authorMatchedResults = remember(results) {
+        results.filter { it.authorMatched || it.isbnMatched }
+    }
+    val displayedResults = if (onlyAuthorMatches && authorFilter.isNotBlank() && authorMatchedResults.isNotEmpty()) {
+        authorMatchedResults
+    } else {
+        results
     }
 
     Dialog(
@@ -389,10 +400,11 @@ fun BooxyBookActionsDialog(
                                         color = Color.Black,
                                     )
                                 }
+                                val msg = statusMessage
                                 Text(
                                     text = when {
                                         errorMessage != null -> "CHYBA: $errorMessage"
-                                        statusMessage != null -> statusMessage!!
+                                        msg != null -> msg
                                         else -> "Načítám z CBDB..."
                                     },
                                     fontSize = 12.sp,
@@ -644,42 +656,100 @@ fun BooxyBookActionsDialog(
                                     }
                                 }
 
+                                if (suggestedTitleQueries.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        suggestedTitleQueries.forEach { suggestion ->
+                                            Surface(
+                                                modifier = Modifier.clickable(enabled = !busy) {
+                                                    query = suggestion
+                                                    performSearch()
+                                                },
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = if (query == suggestion) Color.Black else Color.White,
+                                                border = BorderStroke(1.dp, Color.Black),
+                                            ) {
+                                                Text(
+                                                    text = suggestion,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    color = if (query == suggestion) Color.White else Color.Black,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     OutlinedTextField(
                                         value = authorFilter,
                                         onValueChange = { authorFilter = it },
                                         label = { Text("Autor (pro řazení / filtr)") },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                         colors = eInkTextFieldColors(),
                                     )
-                                    Surface(
-                                        modifier = Modifier
-                                            .height(52.dp)
-                                            .clickable(enabled = authorFilter.isNotBlank()) {
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = onlyAuthorMatches,
+                                            onCheckedChange = { onlyAuthorMatches = it },
+                                            enabled = authorFilter.isNotBlank(),
+                                        )
+                                        Text(
+                                            "Pouze shoda autora",
+                                            modifier = Modifier.clickable(enabled = authorFilter.isNotBlank()) {
                                                 onlyAuthorMatches = !onlyAuthorMatches
                                             },
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = if (onlyAuthorMatches && authorFilter.isNotBlank()) Color.Black else Color.White,
-                                        border = BorderStroke(1.dp, Color.Black),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(horizontal = 10.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = "JEN\nAUTOR",
-                                                fontSize = 10.sp,
-                                                lineHeight = 12.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = if (onlyAuthorMatches && authorFilter.isNotBlank()) Color.White else Color.Black,
-                                            )
-                                        }
+                                            fontSize = 12.sp,
+                                        )
                                     }
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = preferOriginalTitles,
+                                            onCheckedChange = {
+                                                preferOriginalTitles = it
+                                                performSearch()
+                                            },
+                                            enabled = !busy,
+                                        )
+                                        Text(
+                                            "Originální názvy",
+                                            modifier = Modifier.clickable(enabled = !busy) {
+                                                preferOriginalTitles = !preferOriginalTitles
+                                                performSearch()
+                                            },
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                }
+
+                                if (onlyAuthorMatches && authorFilter.isNotBlank() && authorMatchedResults.isEmpty() && results.isNotEmpty()) {
+                                    Text(
+                                        text = "Shoda autora nenalezena; zobrazuji všechny výsledky.",
+                                        fontSize = 11.sp,
+                                        fontStyle = FontStyle.Italic,
+                                    )
                                 }
 
                                 if (results.isNotEmpty() || executedQueries.isNotEmpty()) {
