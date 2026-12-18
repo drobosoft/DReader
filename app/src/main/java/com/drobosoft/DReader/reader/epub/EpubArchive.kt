@@ -200,10 +200,9 @@ internal class EpubArchive private constructor(
                             .toSet(),
                     )
                 }
-                if (manifestItems.isEmpty()) throw IOException("OPF manifest is empty")
-
-                val coverPath = manifestItems.values.firstOrNull { "cover-image" in it.properties }?.entryPath
-                    ?: epub2CoverId?.let { manifestItems[it]?.entryPath }
+                if (manifestItems.isEmpty()) {
+                    throw IOException("OPF manifest is empty")
+                }
 
                 val spineElement = descendants(packageRoot, "spine").firstOrNull()
                     ?: throw IOException("OPF has no spine")
@@ -236,7 +235,18 @@ internal class EpubArchive private constructor(
                         fixedLayout = globalFixedLayout || props.any { it.contains("layout-pre-paginated") },
                     )
                 }
-                if (spine.isEmpty()) throw IOException("EPUB contains no readable chapters")
+                if (spine.isEmpty()) {
+                    throw IOException("EPUB contains no readable chapters")
+                }
+                val coverPath = resolveCoverPath(
+                    zip = zip,
+                    maxEntryBytes = maxEntryBytes,
+                    packageRoot = packageRoot,
+                    packagePath = packagePath,
+                    manifestItems = manifestItems,
+                    epub2CoverId = epub2CoverId,
+                    spine = spine,
+                )
 
                 val navItem = manifestItems.values.firstOrNull { "nav" in it.properties }
                 val epub3Toc = navItem?.let { runCatching { readEpub3Nav(zip, it, maxEntryBytes) }.getOrNull() }.orEmpty()
@@ -576,6 +586,74 @@ internal class EpubArchive private constructor(
                 URLDecoder.decode(normalized.replace("+", "%2B"), "UTF-8")
             }.getOrDefault(normalized)
             return EpubTarget(normalizeArchivePath(decoded), rawFragment)
+        }
+
+        private fun isRasterImage(item: EpubManifestItem): Boolean {
+            val mt = item.mediaType.lowercase(Locale.ROOT)
+            if (mt == "image/jpeg" || mt == "image/jpg" || mt == "image/png" || mt == "image/webp" || mt == "image/gif") {
+                return true
+            }
+            val ext = item.entryPath.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            return ext in setOf("jpg", "jpeg", "png", "webp", "gif")
+        }
+
+        private fun resolveCoverPath(
+            zip: ZipFile,
+            maxEntryBytes: Long,
+            packageRoot: Element,
+            packagePath: String,
+            manifestItems: Map<String, EpubManifestItem>,
+            epub2CoverId: String?,
+            spine: List<EpubSpineItem>,
+        ): String? {
+            // 1. EPUB 3 cover-image property
+            manifestItems.values.firstOrNull { "cover-image" in it.properties && isRasterImage(it) }
+                ?.let { return it.entryPath }
+
+            // 2. EPUB 2 <meta name="cover" content="..."/> (by manifest id or href/filename)
+            if (!epub2CoverId.isNullOrBlank()) {
+                manifestItems[epub2CoverId]?.takeIf(::isRasterImage)?.let { return it.entryPath }
+                val normalizedMetaPath = runCatching { resolveHref(packagePath, epub2CoverId).entryPath }.getOrNull()
+                manifestItems.values.firstOrNull { item ->
+                    isRasterImage(item) && (
+                        item.entryPath.equals(normalizedMetaPath, ignoreCase = true) ||
+                            item.entryPath.endsWith("/$epub2CoverId", ignoreCase = true) ||
+                            item.entryPath.equals(epub2CoverId, ignoreCase = true)
+                        )
+                }?.let { return it.entryPath }
+            }
+
+            // 3. Manifest raster image whose id or path contains "cover"
+            manifestItems.values.firstOrNull { item ->
+                isRasterImage(item) && (
+                    item.id.contains("cover", ignoreCase = true) ||
+                        item.entryPath.substringAfterLast('/').contains("cover", ignoreCase = true)
+                    )
+            }?.let { return it.entryPath }
+
+            // 4. First raster image referenced from <guide type="cover"> or first spine XHTML
+            val guideCoverHref = descendants(packageRoot, "reference")
+                .firstOrNull { it.getAttribute("type").equals("cover", ignoreCase = true) }
+                ?.getAttribute("href")
+                ?.takeIf(String::isNotBlank)
+            val coverXhtmlPath = guideCoverHref?.let { runCatching { resolveHref(packagePath, it).entryPath }.getOrNull() }
+                ?: spine.firstOrNull()?.entryPath
+
+            if (!coverXhtmlPath.isNullOrBlank()) {
+                val html = runCatching { decodeXmlText(readZipEntry(zip, coverXhtmlPath, maxEntryBytes)) }.getOrNull()
+                if (!html.isNullOrBlank()) {
+                    val imgRegex = Regex("""<(?:img|image)\b[^>]*?\b(?:src|xlink:href|href)\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    imgRegex.findAll(html).forEach { match ->
+                        val rawRef = match.groupValues[1].trim()
+                        val resolved = runCatching { resolveHref(coverXhtmlPath, rawRef).entryPath }.getOrNull()
+                        if (resolved != null) {
+                            val matchedItem = manifestItems.values.firstOrNull { it.entryPath.equals(resolved, ignoreCase = true) }
+                            if (matchedItem != null && isRasterImage(matchedItem)) return matchedItem.entryPath
+                        }
+                    }
+                }
+            }
+            return null
         }
 
         private fun readZipEntry(zip: ZipFile, path: String, maxBytes: Long): ByteArray {

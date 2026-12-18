@@ -31,6 +31,7 @@ import com.drobosoft.DReader.reader.epub.RenderedChapter
 import com.drobosoft.DReader.reader.epub.VirtualEpubHost
 import com.drobosoft.DReader.reader.epub.VirtualReaderCssPath
 import com.drobosoft.DReader.reader.epub.VirtualSelectionJsPath
+import com.drobosoft.DReader.ui.utils.EInkManager
 import com.drobosoft.DReader.ui.utils.readerLifecycleDebug
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
@@ -330,6 +331,17 @@ internal fun EpubWebView(
         }
     }
 
+    fun isLikelyFootnoteAnchor(anchor: String): Boolean {
+        val lower = anchor.lowercase()
+        return lower.contains("fn") ||
+            lower.contains("note") ||
+            lower.contains("footnote") ||
+            lower.contains("endnote") ||
+            lower.contains("ref") ||
+            lower.contains("ann") ||
+            lower.matches(Regex("n\\d+"))
+    }
+
     fun tryExtractAndShowFootnote(view: WebView, targetArchivePath: String?, anchor: String): Boolean {
         val currentArchivePath = latestChapter.archivePath
         val isSameFile = targetArchivePath == null || targetArchivePath.equals(currentArchivePath, ignoreCase = true)
@@ -347,7 +359,7 @@ internal fun EpubWebView(
                         val tok = JSONTokener(rawText).nextValue()
                         if (tok is String) tok else rawText
                     }.getOrDefault(rawText).toString().trim()
-                    if (cleanText.isNotBlank()) {
+                    if (cleanText.isNotBlank() && cleanText.length <= 2000) {
                         latestOnShowFootnote("Footnote", cleanText)
                     }
                 }
@@ -364,7 +376,7 @@ internal fun EpubWebView(
             ?: doc.select("#$anchor").first()
             ?: doc.select("[id*=$anchor]").first()
         val text = el?.text()?.trim().orEmpty()
-        if (text.isNotBlank()) {
+        if (text.isNotBlank() && text.length <= 2000) {
             latestOnShowFootnote("Footnote", text)
             return true
         }
@@ -402,7 +414,7 @@ internal fun EpubWebView(
                 ?: EpubTarget(decodedPath, anchor)
         }
 
-        if (!anchor.isNullOrBlank()) {
+        if (!anchor.isNullOrBlank() && isLikelyFootnoteAnchor(anchor)) {
             val isFootnote = tryExtractAndShowFootnote(view, resolvedTarget.entryPath, anchor)
             if (isFootnote) return true
         }
@@ -421,12 +433,20 @@ internal fun EpubWebView(
 
     val density = LocalDensity.current.density
 
+    val webViewBgColor = remember(userSettings.readingTheme) {
+        when (if (EInkManager.isEInkDevice()) "light" else userSettings.readingTheme.lowercase()) {
+            "sepia" -> AndroidColor.parseColor("#F4ECD8")
+            "dark" -> AndroidColor.parseColor("#121212")
+            else -> AndroidColor.WHITE
+        }
+    }
+
     AndroidView(
         factory = { context ->
             val selectionJsBytes = context.assets.open(VirtualSelectionJsPath.removePrefix("__dreader_")).use { it.readBytes() }
             WebView(context).apply {
                 webViewState.value = this
-                setBackgroundColor(AndroidColor.WHITE)
+                setBackgroundColor(webViewBgColor)
 
                 addJavascriptInterface(object {
                     @JavascriptInterface
@@ -724,6 +744,7 @@ internal fun EpubWebView(
         },
         update = { webView ->
             webViewState.value = webView
+            webView.setBackgroundColor(webViewBgColor)
             if (webView.tag != chapterSignature) {
                 webView.tag = chapterSignature
                 initialRestoreCompleted.value = false

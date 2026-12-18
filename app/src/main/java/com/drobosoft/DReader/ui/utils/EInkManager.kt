@@ -21,14 +21,13 @@ interface EInkManager {
     fun requestRefresh(view: View, mode: RefreshMode)
 
     companion object {
-        fun create(): EInkManager {
+        fun isEInkDevice(): Boolean {
             val manufacturer = Build.MANUFACTURER.uppercase()
-            return if (manufacturer.contains("ONYX")) {
-                BooxEInkManager()
-            } else {
-                DummyEInkManager()
-            }
+            return manufacturer.contains("ONYX")
         }
+
+        fun create(): EInkManager =
+            if (isEInkDevice()) BooxEInkManager() else DummyEInkManager()
     }
 }
 

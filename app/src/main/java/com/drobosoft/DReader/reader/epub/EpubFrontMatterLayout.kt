@@ -42,5 +42,10 @@ internal object EpubFrontMatterLayout {
             val normalized = declarations.joinToString(";").trim().trimEnd(';')
             if (normalized.isEmpty()) element.removeAttr("style") else element.attr("style", normalized)
         }
+        document.select("svg").forEach { svg ->
+            if (svg.attr("preserveAspectRatio").equals("none", ignoreCase = true)) {
+                svg.attr("preserveAspectRatio", "xMidYMid meet")
+            }
+        }
     }
 }

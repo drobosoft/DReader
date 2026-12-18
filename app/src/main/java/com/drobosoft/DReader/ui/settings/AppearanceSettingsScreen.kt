@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import com.drobosoft.DReader.data.UserSettings
+import com.drobosoft.DReader.ui.utils.EInkManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,6 +33,8 @@ fun AppearanceSettingsScreen(
     availableSections: List<SettingsSection> = SettingsSection.EpubSections
 ) {
     val settings by viewModel.settings.collectAsState()
+    val isEInk = remember { EInkManager.isEInkDevice() }
+
     SettingsScreenFrame(
         SettingsSection.Appearance,
         onBack,
@@ -39,7 +42,28 @@ fun AppearanceSettingsScreen(
         listState = listState,
         availableSections = availableSections
     ) {
-                    item { SettingHeader("FONT SIZE & WEIGHT", onReset = {
+        if (!isEInk) {
+            item {
+                SettingHeader("READING THEME", onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings { it.copy(readingTheme = defaults.readingTheme) }
+                })
+            }
+            item {
+                SettingsGroupContainer {
+                    ModeSelectorSetting(
+                        label = "Color Mode",
+                        options = listOf("Light", "Sepia", "Dark"),
+                        selectedOption = settings.readingTheme,
+                        onOptionSelected = { mode ->
+                            viewModel.updateSettings { it.copy(readingTheme = mode.lowercase()) }
+                        }
+                    )
+                }
+            }
+        }
+        item {
+            SettingHeader("FONT SIZE & WEIGHT", onReset = {
                         val defaults = UserSettings()
                         viewModel.updateSettings { it.copy(fontSize = defaults.fontSize, minFontSize = defaults.minFontSize, fontWeight = defaults.fontWeight) }
                     }) }

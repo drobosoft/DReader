@@ -167,7 +167,7 @@ class ReaderViewModel(
                         it.margin, it.leftMargin, it.rightMargin, it.topMargin, it.bottomMargin,
                         it.paragraphIndent, it.customParagraphIndent, it.textAlignment, it.hyphenation,
                         it.translationFontSize,
-                        it.fontFamily, it.serifFont, it.sansSerifFont, it.monospaceFont, it.bwTheme
+                        it.fontFamily, it.serifFont, it.sansSerifFont, it.monospaceFont, it.bwTheme, it.readingTheme
                     )
                 }
                 .distinctUntilChanged()

@@ -73,6 +73,7 @@ data class UserSettings(
     val textAlignment: String = "book",
     val hyphenation: String = "book",
     val bwTheme: Boolean = true,
+    val readingTheme: String = "light",
     val showTranslations: Boolean = true,
     val manualTranslation: Boolean = false,
     val keepTranslationParagraphsTogether: Boolean = true,
@@ -162,6 +163,7 @@ class UserPreferencesRepository(
         val TEXT_ALIGNMENT = stringPreferencesKey("text_alignment")
         val HYPHENATION = stringPreferencesKey("hyphenation")
         val BW_THEME = booleanPreferencesKey("bw_theme")
+        val READING_THEME = stringPreferencesKey("reading_theme")
         val SHOW_TRANSLATIONS = booleanPreferencesKey("show_translations")
         val MANUAL_TRANSLATION = booleanPreferencesKey("manual_translation")
         val KEEP_TRANSLATION_PARAGRAPHS_TOGETHER = booleanPreferencesKey("keep_translation_paragraphs_together")
@@ -269,6 +271,7 @@ class UserPreferencesRepository(
             textAlignment = prefs[Keys.TEXT_ALIGNMENT] ?: "book",
             hyphenation = prefs[Keys.HYPHENATION] ?: "book",
             bwTheme = true, // Forced high contrast
+            readingTheme = prefs[Keys.READING_THEME] ?: "light",
             showTranslations = prefs[Keys.SHOW_TRANSLATIONS] ?: true,
             manualTranslation = prefs[Keys.MANUAL_TRANSLATION] ?: false,
             keepTranslationParagraphsTogether = prefs[Keys.KEEP_TRANSLATION_PARAGRAPHS_TOGETHER] ?: true,
@@ -326,6 +329,7 @@ class UserPreferencesRepository(
                 textAlignment = prefs[Keys.TEXT_ALIGNMENT] ?: "book",
                 hyphenation = prefs[Keys.HYPHENATION] ?: "book",
                 bwTheme = true,
+                readingTheme = prefs[Keys.READING_THEME] ?: "light",
                 showTranslations = prefs[Keys.SHOW_TRANSLATIONS] ?: true,
                 manualTranslation = prefs[Keys.MANUAL_TRANSLATION] ?: false,
                 keepTranslationParagraphsTogether = prefs[Keys.KEEP_TRANSLATION_PARAGRAPHS_TOGETHER] ?: true,
@@ -376,6 +380,7 @@ class UserPreferencesRepository(
             prefs[Keys.TEXT_ALIGNMENT] = updated.textAlignment
             prefs[Keys.HYPHENATION] = updated.hyphenation
             prefs[Keys.BW_THEME] = true // Force save as true
+            prefs[Keys.READING_THEME] = updated.readingTheme
             prefs[Keys.SHOW_TRANSLATIONS] = updated.showTranslations
             prefs[Keys.MANUAL_TRANSLATION] = updated.manualTranslation
             prefs[Keys.KEEP_TRANSLATION_PARAGRAPHS_TOGETHER] = updated.keepTranslationParagraphsTogether

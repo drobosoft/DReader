@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.drobosoft.DReader.data.UserSettings
+import com.drobosoft.DReader.ui.utils.EInkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
@@ -175,10 +176,17 @@ object EpubEngine {
         readChapterSegmentTexts(book, chapterIndex).joinToString(" ")
 
     fun buildReaderCss(settings: UserSettings, fixedLayout: Boolean = false): String {
+        val effectiveTheme = if (EInkManager.isEInkDevice()) "light" else settings.readingTheme.lowercase()
+        val (bgColor, textColor, linkColor) = when (effectiveTheme) {
+            "sepia" -> Triple("#F4ECD8", "#3B2E1E", "#5B4636")
+            "dark" -> Triple("#121212", "#E0E0E0", "#8AB4F8")
+            else -> Triple("white", "black", "blue")
+        }
+
         if (fixedLayout) {
             return """
-                html, body { margin: 0; padding: 0; background-color: white; }
-                img, svg, image { max-width: 100%; height: auto; }
+                html, body { margin: 0; padding: 0; background-color: $bgColor; }
+                img, svg { max-width: 100%; height: auto; }
             """.trimIndent()
         }
 
@@ -231,6 +239,9 @@ object EpubEngine {
                 --dreader-margin-right: ${rightMargin}px;
                 --dreader-margin-top: ${topMargin}px;
                 --dreader-margin-bottom: ${bottomMargin}px;
+                --dreader-bg-color: $bgColor;
+                --dreader-text-color: $textColor;
+                --dreader-link-color: $linkColor;
             }
             *, *::before, *::after {
                 box-sizing: border-box !important;
@@ -241,15 +252,15 @@ object EpubEngine {
                 height: 100vh !important;
                 width: 100vw !important;
                 overflow: hidden !important;
-                background-color: white !important;
-                color: black !important;
+                background-color: var(--dreader-bg-color) !important;
+                color: var(--dreader-text-color) !important;
                 -webkit-text-size-adjust: none !important;
                 -webkit-touch-callout: none !important;
                 -webkit-user-select: text !important;
                 user-select: text !important;
             }
             body, p, div, span, li, h1, h2, h3, h4, h5, h6 {
-                color: black !important;
+                color: var(--dreader-text-color) !important;
                 font-weight: var(--dreader-font-weight) !important;
                 ${if (fontFamilyName != "inherit") "font-family: var(--dreader-font-family) !important;" else ""}
             }
@@ -261,8 +272,9 @@ object EpubEngine {
                 -webkit-column-fill: auto !important;
                 column-fill: auto !important;
                 overflow: hidden !important;
-                background-color: white !important;
-                color: black !important;
+                background-color: var(--dreader-bg-color) !important;
+                box-shadow: 200px 0 0 0 var(--dreader-bg-color) !important;
+                color: var(--dreader-text-color) !important;
                 font-size: var(--dreader-font-size) !important;
                 line-height: var(--dreader-line-height) !important;
                 overflow-wrap: break-word !important;
@@ -274,7 +286,16 @@ object EpubEngine {
             #dreader-paginator > *, #dreader-paginator p, #dreader-paginator div, #dreader-paginator section, #dreader-paginator blockquote, #dreader-paginator pre, #dreader-paginator table, #dreader-paginator figure {
                 max-width: 100% !important;
             }
-            img, svg, image {
+            #dreader-paginator pre {
+                white-space: pre-wrap !important;
+                overflow-wrap: anywhere !important;
+            }
+            #dreader-paginator table {
+                max-width: 100% !important;
+                word-break: break-word !important;
+                overflow-wrap: anywhere !important;
+            }
+            img, svg {
                 max-width: 100% !important;
                 max-height: calc(var(--dreader-page-height, 100vh) - var(--dreader-margin-top) - var(--dreader-margin-bottom) - 4px) !important;
                 height: auto !important;
@@ -309,12 +330,10 @@ object EpubEngine {
                 margin: 0 !important;
                 padding: 0 !important;
             }
-            #dreader-paginator.dreader-front-matter img,
-            #dreader-paginator.dreader-front-matter svg,
-            #dreader-paginator.dreader-front-matter image,
             #dreader-paginator.dreader-front-matter object {
                 display: block !important;
                 width: auto !important;
+                max-width: 100% !important;
                 max-height: calc(var(--dreader-page-height, 100vh) - var(--dreader-margin-top) - var(--dreader-margin-bottom) - 4px) !important;
                 margin-left: auto !important;
                 margin-right: auto !important;
@@ -322,10 +341,27 @@ object EpubEngine {
                 break-inside: auto !important;
                 -webkit-column-break-inside: auto !important;
             }
+            #dreader-paginator.dreader-front-matter svg {
+                display: block !important;
+                max-width: 100% !important;
+                max-height: calc(var(--dreader-page-height, 100vh) - var(--dreader-margin-top) - var(--dreader-margin-bottom) - 4px) !important;
+                margin-left: auto !important;
+                margin-right: auto !important;
+                break-inside: auto !important;
+                -webkit-column-break-inside: auto !important;
+            }
+            #dreader-paginator.dreader-front-matter svg[height="100%"] {
+                width: 100% !important;
+                height: calc(var(--dreader-page-height, 100vh) - var(--dreader-margin-top) - var(--dreader-margin-bottom) - 4px) !important;
+            }
             h1, h2, h3, h4, h5, h6 {
                 break-after: avoid !important;
             }
-            a { color: blue; text-decoration: none; }
+            .dreader-translation, .dreader-chunk-orig {
+                color: var(--dreader-text-color) !important;
+                border-left-color: var(--dreader-text-color) !important;
+            }
+            a { color: var(--dreader-link-color); text-decoration: none; }
             a[epub\:type*="noteref"],
             a[epub\:type*="footnote"],
             a[class*="footnote"],
@@ -444,6 +480,8 @@ object EpubEngine {
 
     private fun buildPaginationScript(): String = """
         function dreaderStride() {
+            var p = document.getElementById('dreader-paginator');
+            if (p && p.clientWidth > 0) return p.clientWidth;
             var docEl = document.documentElement;
             if (docEl) {
                 var r = docEl.getBoundingClientRect();
@@ -496,28 +534,31 @@ object EpubEngine {
             var p = document.getElementById('dreader-paginator');
             if (!p) return;
 
-            var w = dreaderStride();
+            var docEl = document.documentElement;
+            var w = (docEl && docEl.getBoundingClientRect().width > 0) ? Math.floor(docEl.getBoundingClientRect().width) : Math.max(1, Math.floor(window.innerWidth || 1));
             var h = window.innerHeight || document.documentElement.clientHeight;
             var style = getComputedStyle(document.documentElement);
             var ml = parseInt(style.getPropertyValue('--dreader-margin-left'));
             var mr = parseInt(style.getPropertyValue('--dreader-margin-right'));
             var mt = parseInt(style.getPropertyValue('--dreader-margin-top'));
             var mb = parseInt(style.getPropertyValue('--dreader-margin-bottom'));
-            if (isNaN(ml)) ml = 16;
-            if (isNaN(mr)) mr = 16;
+            if (isNaN(ml)) ml = 8;
+            if (isNaN(mr)) mr = 8;
             if (isNaN(mt)) mt = 8;
             if (isNaN(mb)) mb = 12;
 
+            var colWidth = Math.max(100, w - ml - mr);
+            var colGap = ml + mr;
+            p.style.left = '0px';
             p.style.width = w + 'px';
             p.style.height = h + 'px';
             p.style.setProperty('--dreader-page-height', h + 'px');
             p.style.padding = mt + 'px ' + mr + 'px ' + mb + 'px ' + ml + 'px';
 
-            var colWidth = Math.max(100, w - ml - mr);
             p.style.columnWidth = colWidth + 'px';
             p.style.webkitColumnWidth = colWidth + 'px';
-            p.style.columnGap = (ml + mr) + 'px';
-            p.style.webkitColumnGap = (ml + mr) + 'px';
+            p.style.columnGap = colGap + 'px';
+            p.style.webkitColumnGap = colGap + 'px';
         }
 
         function dreaderGetPageInfo() {
@@ -546,9 +587,9 @@ object EpubEngine {
             var targetX = (clamped - 1) * w;
             if (p.style.transform) p.style.transform = '';
             p.scrollLeft = targetX;
-            var diff = targetX - p.scrollLeft;
-            if (diff > 1) {
-                p.style.transform = 'translateX(' + (-diff) + 'px)';
+            var remainder = targetX - p.scrollLeft;
+            if (remainder > 1) {
+                p.style.transform = 'translateX(-' + remainder + 'px)';
             }
         }
 
@@ -598,6 +639,21 @@ object EpubEngine {
         function dreaderNotifyInitialReady() {
             dreaderInitPagination();
             dreaderRunInitialNavigation();
+            var imgTimer = null;
+            var scheduleImgPaginationUpdate = function() {
+                if (imgTimer) clearTimeout(imgTimer);
+                imgTimer = setTimeout(function() {
+                    if (window.AndroidBridge && typeof window.AndroidBridge.onPaginationUpdated === 'function') {
+                        window.AndroidBridge.onPaginationUpdated();
+                    }
+                }, 80);
+            };
+            document.querySelectorAll('#dreader-paginator img').forEach(function(img) {
+                if (!img.complete) {
+                    img.addEventListener('load', scheduleImgPaginationUpdate, { once: true });
+                    img.addEventListener('error', scheduleImgPaginationUpdate, { once: true });
+                }
+            });
             requestAnimationFrame(function() {
                 if (window.AndroidBridge && typeof window.AndroidBridge.onInitialLayoutReady === 'function') {
                     var info = dreaderGetPageInfo();
