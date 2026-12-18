@@ -5,9 +5,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import com.drobosoft.DReader.data.UserSettings
-import com.drobosoft.DReader.ui.utils.EInkManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -19,7 +17,6 @@ fun AppearanceSettingsScreen(
     availableSections: List<SettingsSection> = SettingsSection.EpubSections
 ) {
     val settings by viewModel.settings.collectAsState()
-    val isEInk = remember { EInkManager.isEInkDevice() }
 
     SettingsScreenFrame(
         SettingsSection.Appearance,
@@ -31,28 +28,8 @@ fun AppearanceSettingsScreen(
         item {
             SettingsPanelIntro(
                 title = "Type & Layout",
-                description = "Customize fonts, spacing, margins, paragraph flow, and reading status bar."
+                description = "Customize book typography, fonts, margins, and paragraph flow."
             )
-        }
-        if (!isEInk) {
-            item {
-                SettingsBoxedList(
-                    title = "Reading Theme",
-                    onReset = {
-                        val defaults = UserSettings()
-                        viewModel.updateSettings { it.copy(readingTheme = defaults.readingTheme) }
-                    }
-                ) {
-                    ModeSelectorSetting(
-                        label = "Color Mode",
-                        options = listOf("Light", "Sepia", "Dark"),
-                        selectedOption = settings.readingTheme,
-                        onOptionSelected = { mode ->
-                            viewModel.updateSettings { it.copy(readingTheme = mode.lowercase()) }
-                        }
-                    )
-                }
-            }
         }
         item {
             SettingsBoxedList(
@@ -260,64 +237,6 @@ fun AppearanceSettingsScreen(
                         viewModel.updateSettings { it.copy(hyphenation = mode) }
                     }
                 )
-            }
-        }
-
-        item {
-            SettingsBoxedList(
-                title = "Status Bar",
-                onReset = {
-                    val defaults = UserSettings()
-                    viewModel.updateSettings {
-                        it.copy(
-                            showStatusBar = defaults.showStatusBar,
-                            statusBarShowClock = defaults.statusBarShowClock,
-                            statusBarShowBattery = defaults.statusBarShowBattery,
-                            statusBarShowChapter = defaults.statusBarShowChapter,
-                            statusBarShowPageProgress = defaults.statusBarShowPageProgress,
-                            statusBarShowPercentage = defaults.statusBarShowPercentage
-                        )
-                    }
-                }
-            ) {
-                SettingsSwitchRow(
-                    title = "Show Status Bar",
-                    subtitle = "Display reading progress bar at the edge of the page",
-                    checked = settings.showStatusBar,
-                    onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(showStatusBar = enabled) } }
-                )
-                if (settings.showStatusBar) {
-                    SettingsRowDivider()
-                    SettingsSwitchRow(
-                        title = "Clock",
-                        checked = settings.statusBarShowClock,
-                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowClock = enabled) } }
-                    )
-                    SettingsRowDivider()
-                    SettingsSwitchRow(
-                        title = "Battery Level",
-                        checked = settings.statusBarShowBattery,
-                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowBattery = enabled) } }
-                    )
-                    SettingsRowDivider()
-                    SettingsSwitchRow(
-                        title = "Chapter Title",
-                        checked = settings.statusBarShowChapter,
-                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowChapter = enabled) } }
-                    )
-                    SettingsRowDivider()
-                    SettingsSwitchRow(
-                        title = "Page Numbers",
-                        checked = settings.statusBarShowPageProgress,
-                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowPageProgress = enabled) } }
-                    )
-                    SettingsRowDivider()
-                    SettingsSwitchRow(
-                        title = "Reading Percentage",
-                        checked = settings.statusBarShowPercentage,
-                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowPercentage = enabled) } }
-                    )
-                }
             }
         }
     }

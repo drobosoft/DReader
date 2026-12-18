@@ -18,14 +18,7 @@ fun ControlSettingsScreen(
     availableSections: List<SettingsSection> = SettingsSection.EpubSections
 ) {
     val settings by viewModel.settings.collectAsState()
-    val orientationOptions = listOf(
-        "auto" to "Auto",
-        "portrait" to "Portrait",
-        "landscape" to "Landscape"
-    )
-    val selectedOrientationLabel = orientationOptions
-        .firstOrNull { it.first.equals(settings.screenOrientation, ignoreCase = true) }
-        ?.second ?: "Auto"
+    val currentRefreshMode = if (settings.refreshMode.equals("QUALITY", true)) "QUALITY" else "FAST"
 
     SettingsScreenFrame(
         SettingsSection.Controls,
@@ -36,8 +29,8 @@ fun ControlSettingsScreen(
     ) {
         item {
             SettingsPanelIntro(
-                title = "Controls & Gestures",
-                description = "Configure hardware page-turn keys, tap zones, long-press, and screen behavior."
+                title = "Controls & E-Ink",
+                description = "Configure hardware page-turn keys, tap zones, long-press, and E-Ink refresh."
             )
         }
         item {
@@ -113,34 +106,6 @@ fun ControlSettingsScreen(
         }
         item {
             SettingsBoxedList(
-                title = "Display & Power",
-                onReset = {
-                    val defaults = UserSettings()
-                    viewModel.updateSettings {
-                        it.copy(
-                            keepScreenOn = defaults.keepScreenOn,
-                            screenOrientation = defaults.screenOrientation
-                        )
-                    }
-                }
-            ) {
-                SettingsSwitchRow(
-                    title = "Keep Screen On",
-                    subtitle = "Prevent display sleep while reading",
-                    checked = settings.keepScreenOn,
-                    onCheckedChange = { value -> viewModel.updateSettings { it.copy(keepScreenOn = value) } }
-                )
-                SettingsRowDivider()
-                SettingsComboRow(
-                    title = "Screen Orientation",
-                    selectedLabel = selectedOrientationLabel,
-                    options = orientationOptions,
-                    onOptionSelected = { value -> viewModel.updateSettings { it.copy(screenOrientation = value) } }
-                )
-            }
-        }
-        item {
-            SettingsBoxedList(
                 title = "Long Press",
                 onReset = {
                     val defaults = UserSettings()
@@ -159,6 +124,40 @@ fun ControlSettingsScreen(
                 )
             }
             SettingsTips("Long-pressing a word selects it and triggers Word Explanation.")
+        }
+        item {
+            SettingsBoxedList(
+                title = "E-Ink Refresh",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            refreshMode = defaults.refreshMode,
+                            fullRefreshInterval = defaults.fullRefreshInterval
+                        )
+                    }
+                }
+            ) {
+                SettingsComboRow(
+                    title = "Page Refresh Mode",
+                    subtitle = "FAST for quick turns, QUALITY for sharper text",
+                    selectedLabel = currentRefreshMode,
+                    options = listOf("FAST" to "FAST", "QUALITY" to "QUALITY"),
+                    onOptionSelected = { mode -> viewModel.updateSettings { it.copy(refreshMode = mode) } }
+                )
+                SettingsRowDivider()
+                IntSliderWithDefaultTick(
+                    label = "Full Refresh Interval",
+                    value = settings.fullRefreshInterval,
+                    valueRange = 1f..50f,
+                    onValueChange = { value -> viewModel.updateSettingsFromSlider { it.copy(fullRefreshInterval = value) } },
+                    displayValue = "${settings.fullRefreshInterval} pages",
+                    defaultValue = 5,
+                    step = 1,
+                    defaultDisplayValue = "5 pages"
+                )
+            }
+            SettingsTips("BOOX refresh integration is enabled automatically on supported Onyx devices.")
         }
     }
 }
