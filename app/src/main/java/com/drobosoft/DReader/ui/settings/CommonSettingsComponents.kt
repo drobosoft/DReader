@@ -515,6 +515,7 @@ fun ProviderSetting(
             Text(
                 text = when {
                     provider.equals("deepl", true) -> "DEEPL (ONESHOT)"
+                    provider.equals("deepl_custom", true) -> "DEEPL (SERVER / DEEPLX)"
                     provider.equals("custom", true) -> "CUSTOM AI"
                     provider.equals("debug_fake", true) && showDebugProvider -> "DEBUG FAKE"
                     else -> "GOOGLE TRANSLATE"
@@ -537,6 +538,10 @@ fun ProviderSetting(
             DropdownMenuItem(
                 text = { Text("DEEPL (ONESHOT)", fontWeight = FontWeight.Bold) },
                 onClick = { onProviderChange("deepl"); expanded = false }
+            )
+            DropdownMenuItem(
+                text = { Text("DEEPL (SERVER / DEEPLX)", fontWeight = FontWeight.Bold) },
+                onClick = { onProviderChange("deepl_custom"); expanded = false }
             )
             DropdownMenuItem(
                 text = { Text("CUSTOM AI", fontWeight = FontWeight.Bold) },

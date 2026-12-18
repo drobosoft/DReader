@@ -545,16 +545,13 @@ internal class ReaderTranslationCoordinator(
     ): TranslationProvider =
         when (settings.translationProvider.lowercase()) {
             "google" -> GoogleTranslateProvider()
-            "deepl" -> if (settings.deepLServerUrl.isNotBlank()) {
-                DeepLOfficialEndpointProvider(
-                    serverUrl = settings.deepLServerUrl,
-                    apiKey = settings.deepLApiKey,
-                )
-            } else {
-                DeepLOneshotProvider(
-                    client = CronetManager.getCallFactory(context)
-                )
-            }
+            "deepl" -> DeepLOneshotProvider(
+                client = CronetManager.getCallFactory(context)
+            )
+            "deepl_custom" -> DeepLOfficialEndpointProvider(
+                serverUrl = settings.deepLServerUrl,
+                apiKey = settings.deepLApiKey,
+            )
             "custom" -> {
                 val active = settings.activeCustomAiProvider
                 if (active != null) {

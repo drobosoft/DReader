@@ -152,10 +152,10 @@ fun TranslationSettingsScreen(
                                         }
                                     }
 
-                                    if (settings.translationProvider.equals("deepl", true)) {
+                                    if (settings.translationProvider.equals("deepl_custom", true)) {
                                         Spacer(Modifier.height(8.dp))
                                         TextFieldSetting(
-                                            label = "DeepL / DeepLX Server (empty = default)",
+                                            label = "DeepL / DeepLX Server URL",
                                             value = settings.deepLServerUrl,
                                             onValueChange = { url -> viewModel.updateSettings { it.copy(deepLServerUrl = url) } },
                                         )
@@ -163,6 +163,7 @@ fun TranslationSettingsScreen(
                                         TextFieldSetting(
                                             label = "DeepL API Key (optional)",
                                             value = settings.deepLApiKey,
+                                            isPassword = true,
                                             onValueChange = { key -> viewModel.updateSettings { it.copy(deepLApiKey = key) } },
                                         )
                                     }
