@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.Locale
 
 internal class TermExplanationCoordinator(
     private val context: Context,
@@ -33,6 +34,11 @@ internal class TermExplanationCoordinator(
     private val currentBookLanguage: () -> String?,
     private val currentChapterTitle: () -> String,
 ) {
+    private data class ExplanationRequest(
+        val term: String,
+        val contextText: String,
+    )
+
     private val lemmaResolverLazy = lazy { LemmaResolver(context) }
     private val lemmaResolver: LemmaResolver get() = lemmaResolverLazy.value
     private val wiktionaryProvider by lazy {
@@ -51,12 +57,25 @@ internal class TermExplanationCoordinator(
     private val _selectedText = MutableStateFlow("")
     val selectedText: StateFlow<String> = _selectedText.asStateFlow()
 
+    private val _canGoBack = MutableStateFlow(false)
+    val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
+
+    private val explanationCache = object : LinkedHashMap<String, TermExplanation>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TermExplanation>?): Boolean =
+            size > MAX_CACHE_ENTRIES
+    }
+    private val historyStack = ArrayDeque<ExplanationRequest>()
+    private var currentRequest: ExplanationRequest? = null
+
     private val termExplanationMutex = Mutex()
     private var termExplanationJob: Job? = null
 
     fun closeTermExplanation() {
         termExplanationJob?.cancel()
         termExplanationJob = null
+        historyStack.clear()
+        currentRequest = null
+        _canGoBack.value = false
         _termExplanation.value = null
         _isExplainingTerm.value = false
         _explanationError.value = null
@@ -83,13 +102,70 @@ internal class TermExplanationCoordinator(
             termStr = input
             contextText = ""
         }
-        if (termStr.isBlank()) return
+        val normalizedTerm = termStr.trim()
+        if (normalizedTerm.isBlank()) return
+
+        historyStack.clear()
+        _canGoBack.value = false
+        val request = ExplanationRequest(normalizedTerm, contextText)
+        currentRequest = request
+        executeExplanation(request, forceRefresh = false)
+    }
+
+    fun lookupRelatedTerm(term: String) {
+        val normalizedTerm = term.trim()
+        if (normalizedTerm.isBlank()) return
+        currentRequest?.let { previous ->
+            if (!previous.term.equals(normalizedTerm, ignoreCase = true)) {
+                historyStack.addLast(previous)
+                _canGoBack.value = historyStack.isNotEmpty()
+            }
+        }
+        val nextRequest = ExplanationRequest(
+            term = normalizedTerm,
+            contextText = currentRequest?.contextText.orEmpty(),
+        )
+        currentRequest = nextRequest
+        executeExplanation(nextRequest, forceRefresh = false)
+    }
+
+    fun goBack() {
+        val previous = historyStack.removeLastOrNull() ?: return
+        _canGoBack.value = historyStack.isNotEmpty()
+        currentRequest = previous
+        executeExplanation(previous, forceRefresh = false)
+    }
+
+    fun retryExplanation() {
+        val active = currentRequest ?: return
+        executeExplanation(active, forceRefresh = true)
+    }
+
+    private fun executeExplanation(request: ExplanationRequest, forceRefresh: Boolean) {
+        val termStr = request.term
         _selectedText.value = termStr
 
         val settings = currentSettings()
-        val mode = settings.wordExplanationMode.lowercase()
+        val mode = settings.wordExplanationMode.lowercase(Locale.ROOT).ifBlank { "hybrid" }
         val useWiktionary = mode != "ai_only"
         val useAi = mode != "wiktionary_only"
+
+        val sourceLanguage =
+            currentBookLanguage()?.ifBlank { null } ?: settings.sourceLanguage
+        val targetLanguage = settings.targetLanguage
+        val cacheKey = buildCacheKey(termStr, sourceLanguage, targetLanguage, mode)
+
+        if (!forceRefresh) {
+            val cached = synchronized(explanationCache) { explanationCache[cacheKey] }
+            if (cached != null) {
+                termExplanationJob?.cancel()
+                termExplanationJob = null
+                _termExplanation.value = cached
+                _explanationError.value = null
+                _isExplainingTerm.value = false
+                return
+            }
+        }
 
         val aiCandidates = if (useAi) {
             val preferred = settings.termExplanationProvider
@@ -99,11 +175,8 @@ internal class TermExplanationCoordinator(
         } else {
             emptyList()
         }
-        val sourceLanguage =
-            currentBookLanguage()?.ifBlank { null } ?: settings.sourceLanguage
-        val targetLanguage = settings.targetLanguage
-        val effectiveContext = contextText.ifBlank { currentChapterTitle() }.take(1200)
-        val wordCount = termStr.trim().split(Regex("\\s+")).size
+        val effectiveContext = request.contextText.ifBlank { currentChapterTitle() }.take(1200)
+        val wordCount = termStr.split(Regex("\\s+")).size
         val shouldTryWiktionary = useWiktionary && (wordCount <= 2 || aiCandidates.isEmpty())
 
         termExplanationJob?.cancel()
@@ -179,6 +252,9 @@ internal class TermExplanationCoordinator(
                     }
 
                 if (baseWikiExplanation != null) {
+                    if (aiDeferred == null) {
+                        synchronized(explanationCache) { explanationCache[cacheKey] = baseWikiExplanation }
+                    }
                     withContext(Dispatchers.Main.immediate) {
                         _termExplanation.value = baseWikiExplanation
                         _isExplainingTerm.value = false
@@ -191,6 +267,7 @@ internal class TermExplanationCoordinator(
                     if (aiExplanation != null) {
                         val merged =
                             baseWikiExplanation?.mergeWithAi(aiExplanation) ?: aiExplanation
+                        synchronized(explanationCache) { explanationCache[cacheKey] = merged }
                         withContext(Dispatchers.Main.immediate) {
                             _termExplanation.value = merged
                             _explanationError.value = null
@@ -234,7 +311,7 @@ internal class TermExplanationCoordinator(
         settings: UserSettings,
     ): Result<TermExplanation> {
         var lastError: Exception? = null
-        val maxAttempts = 3
+        val maxAttempts = 2
         for (attempt in 1..maxAttempts) {
             try {
                 val jsonResult = termExplanationMutex.withLock {
@@ -256,15 +333,36 @@ internal class TermExplanationCoordinator(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 lastError = error
-                if (attempt < maxAttempts) {
-                    val isRateLimit =
-                        error.message?.contains("429") == true ||
-                            error is TranslationFailure.RateLimit
-                    delay(if (isRateLimit) 2000L * attempt else 1000L)
-                }
+                val msg = error.message.orEmpty()
+                val isNonRetryable =
+                    msg.contains("400") ||
+                        msg.contains("401") ||
+                        msg.contains("403") ||
+                        msg.contains("404")
+                if (isNonRetryable || attempt >= maxAttempts) break
+                val isRateLimit =
+                    msg.contains("429") ||
+                        error is TranslationFailure.RateLimit
+                delay(if (isRateLimit) 1500L else 600L)
             }
         }
         return Result.failure(lastError ?: Exception("AI lookup failed"))
+    }
+
+    private fun buildCacheKey(
+        term: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+        mode: String,
+    ): String = listOf(
+        term.trim().lowercase(Locale.ROOT),
+        sourceLanguage.trim().lowercase(Locale.ROOT),
+        targetLanguage.trim().lowercase(Locale.ROOT),
+        mode.trim().lowercase(Locale.ROOT),
+    ).joinToString("|")
+
+    companion object {
+        private const val MAX_CACHE_ENTRIES = 100
     }
 }
 
