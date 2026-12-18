@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -88,6 +89,31 @@ fun ReaderScreen(
     val activeFootnote by viewModel.activeFootnote.collectAsState()
 
     val isTermExplanationOpen = termExplanation != null || isExplaining || explanationError != null
+
+    val context = LocalContext.current
+    val activity = remember(context) {
+        var ctx = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is android.app.Activity) return@remember ctx
+            ctx = ctx.baseContext
+        }
+        null
+    }
+
+    LaunchedEffect(settings.keepScreenOn, settings.screenOrientation) {
+        activity?.let { act ->
+            if (settings.keepScreenOn) {
+                act.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                act.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            act.requestedOrientation = when (settings.screenOrientation.lowercase()) {
+                "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
     val latestIsTermExplanationOpen = rememberUpdatedState(isTermExplanationOpen)
     val latestIsFootnoteOpen = rememberUpdatedState(activeFootnote != null)
 
@@ -200,7 +226,13 @@ fun ReaderScreen(
                                 )
                             },
                             onReaderTap = { viewModel.toggleMenu() },
-                            onSwipePrevious = { viewModel.onPrevPage() },
+                            onSwipePrevious = {
+                                if (settings.oneHandedTapMode) {
+                                    viewModel.onNextPage()
+                                } else {
+                                    viewModel.onPrevPage()
+                                }
+                            },
                             onSwipeNext = { viewModel.onNextPage() },
                             onChapterSelected = { viewModel.onChapterSelected(it) },
                             onTargetSelected = viewModel::onTargetSelected,
@@ -245,7 +277,13 @@ fun ReaderScreen(
                                 viewModel.renderPdfPage(width, height)
                             },
                             onReaderTap = { viewModel.toggleMenu() },
-                            onSwipePrevious = { viewModel.onPrevPage() },
+                            onSwipePrevious = {
+                                if (settings.oneHandedTapMode) {
+                                    viewModel.onNextPage()
+                                } else {
+                                    viewModel.onPrevPage()
+                                }
+                            },
                             onSwipeNext = { viewModel.onNextPage() },
                             onInternalLink = { targetPageIndex ->
                                 viewModel.onSeekPdfPageSelected(targetPageIndex + 1)

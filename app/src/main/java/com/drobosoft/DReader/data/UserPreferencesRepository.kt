@@ -62,6 +62,10 @@ class UserPreferencesRepository(
         val DEEPL_SERVER_URL = stringPreferencesKey("deepl_server_url")
         val FALLBACK_TO_GOOGLE_TRANSLATE = booleanPreferencesKey("fallback_to_google_translate")
         val WORD_EXPLANATION_MODE = stringPreferencesKey("word_explanation_mode")
+        val PARAGRAPH_SPACING = intPreferencesKey("paragraph_spacing")
+        val ONE_HANDED_TAP_MODE = booleanPreferencesKey("one_handed_tap_mode")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val SCREEN_ORIENTATION = stringPreferencesKey("screen_orientation")
         
         val BOOX_OPTIMIZATION = booleanPreferencesKey("boox_optimization")
         val REFRESH_MODE = stringPreferencesKey("refresh_mode")
@@ -134,6 +138,10 @@ class UserPreferencesRepository(
         UserSettings(
             fontSize = prefs[Keys.FONT_SIZE] ?: 20,
             lineSpacing = prefs[Keys.LINE_SPACING] ?: 1.2f,
+            paragraphSpacing = prefs[Keys.PARAGRAPH_SPACING] ?: 8,
+            oneHandedTapMode = prefs[Keys.ONE_HANDED_TAP_MODE] ?: false,
+            keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
+            screenOrientation = prefs[Keys.SCREEN_ORIENTATION] ?: "auto",
             margin = prefs[Keys.MARGIN] ?: 16,
             leftMargin = prefs[Keys.LEFT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
             rightMargin = prefs[Keys.RIGHT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
@@ -199,6 +207,10 @@ class UserPreferencesRepository(
             val current = UserSettings(
                 fontSize = prefs[Keys.FONT_SIZE] ?: 20,
                 lineSpacing = prefs[Keys.LINE_SPACING] ?: 1.2f,
+                paragraphSpacing = prefs[Keys.PARAGRAPH_SPACING] ?: 8,
+                oneHandedTapMode = prefs[Keys.ONE_HANDED_TAP_MODE] ?: false,
+                keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
+                screenOrientation = prefs[Keys.SCREEN_ORIENTATION] ?: "auto",
                 margin = prefs[Keys.MARGIN] ?: 16,
                 leftMargin = prefs[Keys.LEFT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
                 rightMargin = prefs[Keys.RIGHT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
@@ -257,6 +269,10 @@ class UserPreferencesRepository(
             val updated = update(current)
             prefs[Keys.FONT_SIZE] = updated.fontSize
             prefs[Keys.LINE_SPACING] = updated.lineSpacing
+            prefs[Keys.PARAGRAPH_SPACING] = updated.paragraphSpacing
+            prefs[Keys.ONE_HANDED_TAP_MODE] = updated.oneHandedTapMode
+            prefs[Keys.KEEP_SCREEN_ON] = updated.keepScreenOn
+            prefs[Keys.SCREEN_ORIENTATION] = updated.screenOrientation
             prefs[Keys.MARGIN] = updated.margin
             prefs[Keys.LEFT_MARGIN] = updated.leftMargin
             prefs[Keys.RIGHT_MARGIN] = updated.rightMargin

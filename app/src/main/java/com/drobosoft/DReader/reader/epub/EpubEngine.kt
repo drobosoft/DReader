@@ -226,6 +226,7 @@ object EpubEngine {
         } else {
             ""
         }
+        val spacingCss = "#dreader-paginator p { margin-bottom: ${settings.paragraphSpacing.coerceIn(0, 48)}px !important; }"
 
         return """
             :root {
@@ -283,6 +284,7 @@ object EpubEngine {
             }
             $alignCss
             $indentCss
+            $spacingCss
             #dreader-paginator > *, #dreader-paginator p, #dreader-paginator div, #dreader-paginator section, #dreader-paginator blockquote, #dreader-paginator pre, #dreader-paginator table, #dreader-paginator figure {
                 max-width: 100% !important;
             }
