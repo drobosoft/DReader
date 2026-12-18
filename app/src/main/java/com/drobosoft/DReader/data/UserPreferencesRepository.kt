@@ -66,6 +66,12 @@ class UserPreferencesRepository(
         val ONE_HANDED_TAP_MODE = booleanPreferencesKey("one_handed_tap_mode")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val SCREEN_ORIENTATION = stringPreferencesKey("screen_orientation")
+        val SHOW_STATUS_BAR = booleanPreferencesKey("show_status_bar")
+        val STATUS_BAR_SHOW_CLOCK = booleanPreferencesKey("status_bar_show_clock")
+        val STATUS_BAR_SHOW_BATTERY = booleanPreferencesKey("status_bar_show_battery")
+        val STATUS_BAR_SHOW_CHAPTER = booleanPreferencesKey("status_bar_show_chapter")
+        val STATUS_BAR_SHOW_PAGE_PROGRESS = booleanPreferencesKey("status_bar_show_page_progress")
+        val STATUS_BAR_SHOW_PERCENTAGE = booleanPreferencesKey("status_bar_show_percentage")
         
         val BOOX_OPTIMIZATION = booleanPreferencesKey("boox_optimization")
         val REFRESH_MODE = stringPreferencesKey("refresh_mode")
@@ -142,6 +148,12 @@ class UserPreferencesRepository(
             oneHandedTapMode = prefs[Keys.ONE_HANDED_TAP_MODE] ?: false,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
             screenOrientation = prefs[Keys.SCREEN_ORIENTATION] ?: "auto",
+            showStatusBar = prefs[Keys.SHOW_STATUS_BAR] ?: true,
+            statusBarShowClock = prefs[Keys.STATUS_BAR_SHOW_CLOCK] ?: true,
+            statusBarShowBattery = prefs[Keys.STATUS_BAR_SHOW_BATTERY] ?: true,
+            statusBarShowChapter = prefs[Keys.STATUS_BAR_SHOW_CHAPTER] ?: true,
+            statusBarShowPageProgress = prefs[Keys.STATUS_BAR_SHOW_PAGE_PROGRESS] ?: true,
+            statusBarShowPercentage = prefs[Keys.STATUS_BAR_SHOW_PERCENTAGE] ?: true,
             margin = prefs[Keys.MARGIN] ?: 16,
             leftMargin = prefs[Keys.LEFT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
             rightMargin = prefs[Keys.RIGHT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
@@ -211,6 +223,12 @@ class UserPreferencesRepository(
                 oneHandedTapMode = prefs[Keys.ONE_HANDED_TAP_MODE] ?: false,
                 keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
                 screenOrientation = prefs[Keys.SCREEN_ORIENTATION] ?: "auto",
+                showStatusBar = prefs[Keys.SHOW_STATUS_BAR] ?: true,
+                statusBarShowClock = prefs[Keys.STATUS_BAR_SHOW_CLOCK] ?: true,
+                statusBarShowBattery = prefs[Keys.STATUS_BAR_SHOW_BATTERY] ?: true,
+                statusBarShowChapter = prefs[Keys.STATUS_BAR_SHOW_CHAPTER] ?: true,
+                statusBarShowPageProgress = prefs[Keys.STATUS_BAR_SHOW_PAGE_PROGRESS] ?: true,
+                statusBarShowPercentage = prefs[Keys.STATUS_BAR_SHOW_PERCENTAGE] ?: true,
                 margin = prefs[Keys.MARGIN] ?: 16,
                 leftMargin = prefs[Keys.LEFT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
                 rightMargin = prefs[Keys.RIGHT_MARGIN] ?: prefs[Keys.MARGIN] ?: 16,
@@ -273,6 +291,12 @@ class UserPreferencesRepository(
             prefs[Keys.ONE_HANDED_TAP_MODE] = updated.oneHandedTapMode
             prefs[Keys.KEEP_SCREEN_ON] = updated.keepScreenOn
             prefs[Keys.SCREEN_ORIENTATION] = updated.screenOrientation
+            prefs[Keys.SHOW_STATUS_BAR] = updated.showStatusBar
+            prefs[Keys.STATUS_BAR_SHOW_CLOCK] = updated.statusBarShowClock
+            prefs[Keys.STATUS_BAR_SHOW_BATTERY] = updated.statusBarShowBattery
+            prefs[Keys.STATUS_BAR_SHOW_CHAPTER] = updated.statusBarShowChapter
+            prefs[Keys.STATUS_BAR_SHOW_PAGE_PROGRESS] = updated.statusBarShowPageProgress
+            prefs[Keys.STATUS_BAR_SHOW_PERCENTAGE] = updated.statusBarShowPercentage
             prefs[Keys.MARGIN] = updated.margin
             prefs[Keys.LEFT_MARGIN] = updated.leftMargin
             prefs[Keys.RIGHT_MARGIN] = updated.rightMargin

@@ -17,6 +17,7 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -107,11 +108,12 @@ internal fun EpubWebView(
     val latestPageRequestId by rememberUpdatedState(pageRequestId)
     val latestKeepTranslationParagraphsTogether by rememberUpdatedState(keepTranslationParagraphsTogether)
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
 
     val chapterSignature = "${chapter.chapterIndex}:${chapter.segmentIndex}:${chapter.baseUrl}#${chapter.html.hashCode()}"
     val latestChapterSignature by rememberUpdatedState(chapterSignature)
-    val readerCss = remember(userSettings, chapter.fixedLayout) {
-        EpubEngine.buildReaderCss(userSettings, chapter.fixedLayout)
+    val readerCss = remember(userSettings, chapter.fixedLayout, context) {
+        EpubEngine.buildReaderCss(userSettings, chapter.fixedLayout, context)
     }
 
     val initialRestoreCompleted = remember { mutableStateOf(false) }
@@ -533,7 +535,7 @@ internal fun EpubWebView(
 
                         return when (decodedPath) {
                             VirtualReaderCssPath -> {
-                                val css = EpubEngine.buildReaderCss(latestUserSettings, latestChapter.fixedLayout)
+                                val css = EpubEngine.buildReaderCss(latestUserSettings, latestChapter.fixedLayout, context)
                                 WebResourceResponse(
                                     "text/css",
                                     "UTF-8",

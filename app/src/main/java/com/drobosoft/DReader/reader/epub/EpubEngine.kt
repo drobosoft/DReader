@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.drobosoft.DReader.data.UserSettings
 import com.drobosoft.DReader.ui.utils.EInkManager
+import com.drobosoft.DReader.ui.utils.CustomFontManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
@@ -175,16 +176,30 @@ object EpubEngine {
     suspend fun readChapterPlainText(book: EpubBook, chapterIndex: Int): String =
         readChapterSegmentTexts(book, chapterIndex).joinToString(" ")
 
-    fun buildReaderCss(settings: UserSettings, fixedLayout: Boolean = false): String {
+    fun buildReaderCss(
+        settings: UserSettings,
+        fixedLayout: Boolean = false,
+        context: Context? = null,
+    ): String {
         val effectiveTheme = if (EInkManager.isEInkDevice()) "light" else settings.readingTheme.lowercase()
         val (bgColor, textColor, linkColor) = when (effectiveTheme) {
             "sepia" -> Triple("#F4ECD8", "#3B2E1E", "#5B4636")
             "dark" -> Triple("#121212", "#E0E0E0", "#8AB4F8")
             else -> Triple("white", "black", "blue")
         }
+        val customFontFile = context?.let { CustomFontManager.findFontFile(it, settings.fontFamily) }
+        val customFontFaceCss = customFontFile?.let {
+            """
+                @font-face {
+                    font-family: '${settings.fontFamily}';
+                    src: url('file://${it.absolutePath}');
+                }
+            """.trimIndent()
+        }.orEmpty()
 
         if (fixedLayout) {
             return """
+                $customFontFaceCss
                 html, body { margin: 0; padding: 0; background-color: $bgColor; }
                 img, svg { max-width: 100%; height: auto; }
             """.trimIndent()
@@ -194,10 +209,11 @@ object EpubEngine {
         val fontSize = settings.fontSize.coerceIn(minFontSize, 72)
         val lineSpacing = settings.lineSpacing.coerceIn(0.8f, 3.0f)
         val fontWeight = settings.fontWeight.coerceIn(100, 900)
-        val fontFamilyName = when (settings.fontFamily) {
-            "Serif Font" -> settings.serifFont
-            "Monospace Font" -> settings.monospaceFont
-            "Original Book Font" -> "inherit"
+        val fontFamilyName = when {
+            customFontFile != null -> settings.fontFamily
+            settings.fontFamily == "Serif Font" -> settings.serifFont
+            settings.fontFamily == "Monospace Font" -> settings.monospaceFont
+            settings.fontFamily == "Original Book Font" -> "inherit"
             else -> settings.sansSerifFont
         }
         val translationFontFamilyName = when (settings.translationFontFamily) {
@@ -229,6 +245,7 @@ object EpubEngine {
         val spacingCss = "#dreader-paginator p { margin-bottom: ${settings.paragraphSpacing.coerceIn(0, 48)}px !important; }"
 
         return """
+            $customFontFaceCss
             :root {
                 --dreader-font-size: ${fontSize}px;
                 --dreader-translation-font-size: ${settings.translationFontSize}px;
@@ -263,7 +280,7 @@ object EpubEngine {
             body, p, div, span, li, h1, h2, h3, h4, h5, h6 {
                 color: var(--dreader-text-color) !important;
                 font-weight: var(--dreader-font-weight) !important;
-                ${if (fontFamilyName != "inherit") "font-family: var(--dreader-font-family) !important;" else ""}
+                ${if (settings.overrideBookFont && fontFamilyName != "inherit") "font-family: var(--dreader-font-family) !important;" else ""}
             }
             #dreader-paginator {
                 box-sizing: border-box !important;

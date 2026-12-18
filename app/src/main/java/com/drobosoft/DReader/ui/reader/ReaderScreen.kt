@@ -253,6 +253,7 @@ fun ReaderScreen(
                         )
                     }
                     ReaderBottomBar(
+                        settings = settings,
                         bookTitle = s.book.title,
                         chapterTitle = s.currentChapter.title,
                         currentChapter = s.currentChapterIndex + 1,
@@ -308,6 +309,7 @@ fun ReaderScreen(
                         }
                     }
                     ReaderBottomBar(
+                        settings = settings,
                         bookTitle = s.pdfBook.title,
                         chapterTitle = s.pdfBook.title,
                         currentChapter = 1,

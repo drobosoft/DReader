@@ -36,9 +36,11 @@ import java.text.SimpleDateFormat
 import java.util.*
 import java.util.Locale
 import androidx.lifecycle.Lifecycle
+import com.drobosoft.DReader.data.UserSettings
 
 @Composable
 fun ReaderBottomBar(
+    settings: UserSettings,
     @Suppress("UNUSED_PARAMETER") bookTitle: String,
     chapterTitle: String,
     currentChapter: Int,
@@ -49,19 +51,31 @@ fun ReaderBottomBar(
     estimatedTotalBookPages: Int,
     progressPercent: Int
 ) {
-    val batteryStatus = rememberBatteryStatus()
+    if (!settings.showStatusBar ||
+        (!settings.statusBarShowClock &&
+            !settings.statusBarShowBattery &&
+            !settings.statusBarShowChapter &&
+            !settings.statusBarShowPageProgress &&
+            !settings.statusBarShowPercentage)
+    ) return
+
+    val batteryStatus = if (settings.statusBarShowBattery) rememberBatteryStatus() else null
     var currentTime by remember { mutableStateOf(
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
     ) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            val now = System.currentTimeMillis()
-            val nextMinute = now + (60_000L - (now % 60_000L))
-            delay((nextMinute - now).coerceAtLeast(1L))
-            currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    if (settings.statusBarShowClock) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val nextMinute = now + (60_000L - (now % 60_000L))
+                delay((nextMinute - now).coerceAtLeast(1L))
+                currentTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            }
         }
     }
+    val hasChapter = settings.statusBarShowChapter && chapterTitle.isNotBlank()
+    val hasRightContent = settings.statusBarShowPageProgress || settings.statusBarShowPercentage
 
     Surface(
         color = Color.White,
@@ -76,50 +90,68 @@ fun ReaderBottomBar(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(currentTime, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.Black)
-            Spacer(modifier = Modifier.width(6.dp))
-
-            // Battery status: Charging indicator + Icon + Percentage
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            if (settings.statusBarShowClock) {
+                Text(currentTime, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+            }
+            if (settings.statusBarShowClock && settings.statusBarShowBattery) {
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            if (settings.statusBarShowBattery) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy((-1).dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (batteryStatus.isCharging) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = "Charging",
-                            tint = Color.Black,
-                            modifier = Modifier.size(14.dp)
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy((-1).dp)
+                    ) {
+                        if (batteryStatus?.isCharging == true) {
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = "Charging",
+                                tint = Color.Black,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        BatteryIcon(level = batteryStatus?.level ?: 0, modifier = Modifier.size(18.dp, 10.dp))
                     }
-                    BatteryIcon(level = batteryStatus.level, modifier = Modifier.size(18.dp, 10.dp))
+                    Text(
+                        text = "${batteryStatus?.level ?: 0}%",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.Black
+                    )
                 }
+            }
+            if (hasChapter) {
                 Text(
-                    text = "${batteryStatus.level}%",
+                    text = if (totalChapters > 1 && totalPages > 1) "$chapterTitle ($currentPage/$totalPages)" else chapterTitle,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.Black
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    textAlign = TextAlign.Center
+                )
+            } else if (hasRightContent) {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            if (settings.statusBarShowPageProgress) {
+                Text(
+                    text = "Page $estimatedCurrentBookPage/$estimatedTotalBookPages",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
                 )
             }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            val hasChapterInfo = totalChapters > 1 && totalPages > 1 && chapterTitle.isNotBlank()
-            val middleText = if (hasChapterInfo) "$chapterTitle ($currentPage/$totalPages)" else if (chapterTitle.isNotBlank()) chapterTitle else ""
-            Text(
-                text = middleText,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Page $estimatedCurrentBookPage/$estimatedTotalBookPages | $progressPercent%", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            if (settings.statusBarShowPageProgress && settings.statusBarShowPercentage) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("|", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Spacer(modifier = Modifier.width(6.dp))
+            } else if (settings.statusBarShowPercentage && hasChapter) {
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            if (settings.statusBarShowPercentage) {
+                Text("$progressPercent%", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }
