@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -591,12 +592,12 @@ fun ModeSelectorSetting(
     }
 }
 
-enum class SettingsSection(val label: String) {
-    Appearance("TYPE & LAYOUT"),
-    Translation("TRANSLATION"),
-    Controls("CONTROLS"),
-    EInk("E-INK"),
-    Pdf("PDF");
+enum class SettingsSection(val label: String, val icon: ImageVector) {
+    Appearance("Type & Layout", Icons.Default.FormatSize),
+    Translation("Translation", Icons.Default.Translate),
+    Controls("Controls", Icons.Default.TouchApp),
+    EInk("E-Ink", Icons.Default.Contrast),
+    Pdf("PDF", Icons.Default.PictureAsPdf);
 
     companion object {
         val EpubSections = listOf(Appearance, Translation, Controls, EInk)
@@ -643,30 +644,49 @@ fun SettingsScreenFrame(
             ) {
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().statusBarsPadding().height(46.dp).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .height(50.dp)
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.Black)
+                            }
+                            Text(
+                                text = section.label,
+                                color = Color.Black,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(section.label, color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                    }
-                    HorizontalDivider(color = Color.Black, thickness = 1.dp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        availableSections.forEach { tab ->
-                            val selected = section == tab
-                            Surface(
-                                modifier = Modifier.height(34.dp).clickable { onSectionSelected(tab) },
-                                shape = RoundedCornerShape(4.dp),
-                                color = if (selected) Color.Black else Color.White,
-                                border = BorderStroke(1.dp, Color.Black)
-                            ) {
-                                Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                                    Text(tab.label, color = if (selected) Color.White else Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            availableSections.forEach { tab ->
+                                val selected = section == tab
+                                Surface(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clickable { onSectionSelected(tab) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (selected) Color.Black else Color.White,
+                                    border = BorderStroke(1.dp, Color.Black)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) Color.White else Color.Black,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
