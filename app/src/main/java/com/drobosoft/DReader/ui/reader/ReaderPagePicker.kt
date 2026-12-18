@@ -29,9 +29,154 @@ import java.util.*
 import kotlin.math.roundToInt
 import androidx.lifecycle.Lifecycle
 
-internal enum class ReaderPositionUnit {
+enum class ReaderPositionUnit {
     Chapter,
     Page
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CompactReaderProgressBar(
+    currentNavigationPosition: Int,
+    totalNavigationPositions: Int,
+    navigationUnit: ReaderPositionUnit,
+    progress: BookProgress,
+    onPreviousPosition: () -> Unit,
+    onNextPosition: () -> Unit,
+    onSeekFraction: (Float) -> Unit,
+    isPositionPending: Boolean,
+    canGoBack: Boolean,
+    onGoBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var sliderValue by remember {
+        mutableFloatStateOf(progress.totalProgression.toFloat())
+    }
+    var isDragging by remember { mutableStateOf(false) }
+    var isWaitingForSeek by remember { mutableStateOf(false) }
+
+    LaunchedEffect(progress.totalProgression, isDragging, isWaitingForSeek, isPositionPending) {
+        if (!isDragging) {
+            if (isWaitingForSeek) {
+                if (!isPositionPending) {
+                    isWaitingForSeek = false
+                    sliderValue = progress.totalProgression.toFloat().coerceIn(0f, 1f)
+                }
+            } else {
+                sliderValue = progress.totalProgression.toFloat().coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    val previewChapter = remember(sliderValue, progress.chapterMarkers) {
+        if (progress.chapterMarkers.isEmpty()) currentNavigationPosition
+        else progress.chapterMarkers.indexOfLast { it <= sliderValue }.coerceAtLeast(0) + 1
+    }
+    val previewPage = remember(sliderValue, progress.estimatedTotalBookPages) {
+        if (progress.estimatedTotalBookPages <= 1) 1
+        else (sliderValue.toDouble() * (progress.estimatedTotalBookPages - 1)).roundToInt() + 1
+    }
+    val percent = (sliderValue * 100f).roundToInt().coerceIn(0, 100)
+    val positionText = when (navigationUnit) {
+        ReaderPositionUnit.Chapter ->
+            "Ch $previewChapter/$totalNavigationPositions · Pg ≈$previewPage/${progress.estimatedTotalBookPages} · $percent%"
+        ReaderPositionUnit.Page ->
+            "Page $previewPage/${progress.estimatedTotalBookPages} · $percent%"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = positionText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black,
+                modifier = Modifier.align(Alignment.Center)
+            )
+            if (canGoBack) {
+                IconButton(
+                    onClick = onGoBack,
+                    modifier = Modifier.align(Alignment.CenterEnd).size(28.dp)
+                ) {
+                    Icon(
+                        Icons.Default.History,
+                        contentDescription = "Return to previous position",
+                        tint = Color.Black,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().height(34.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (totalNavigationPositions > 1) {
+                IconButton(
+                    onClick = onPreviousPosition,
+                    enabled = currentNavigationPosition > 1,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Previous ${navigationUnit.name.lowercase()}",
+                        tint = if (currentNavigationPosition > 1) Color.Black else Color.Gray,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Slider(
+                value = sliderValue,
+                onValueChange = {
+                    isDragging = true
+                    sliderValue = it.coerceIn(0f, 1f)
+                },
+                onValueChangeFinished = {
+                    val target = sliderValue.coerceIn(0f, 1f)
+                    isWaitingForSeek = true
+                    onSeekFraction(target)
+                    isDragging = false
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f),
+                thumb = { EInkSliderThumb() },
+                track = { sliderState ->
+                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                        val centerY = size.height / 2f
+                        val fraction = sliderState.value.coerceIn(0f, 1f)
+                        drawLine(Color.Black, Offset(0f, centerY), Offset(size.width, centerY), 1.dp.toPx())
+                        if (fraction > 0f) {
+                            drawLine(Color.Black, Offset(0f, centerY), Offset(size.width * fraction, centerY), 4.dp.toPx())
+                        }
+                        progress.chapterMarkers.forEach { markerPos ->
+                            val x = markerPos.coerceIn(0f, 1f) * size.width
+                            drawLine(Color.White, Offset(x, centerY - 4.dp.toPx()), Offset(x, centerY + 4.dp.toPx()), 2.dp.toPx())
+                        }
+                    }
+                }
+            )
+            if (totalNavigationPositions > 1) {
+                IconButton(
+                    onClick = onNextPosition,
+                    enabled = currentNavigationPosition < totalNavigationPositions,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = "Next ${navigationUnit.name.lowercase()}",
+                        tint = if (currentNavigationPosition < totalNavigationPositions) Color.Black else Color.Gray,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -292,22 +292,88 @@ fun ReaderScreen(
 
         if (isMenuOpen) {
             val isPdf = state is ReaderState.PdfSuccess
-            ReaderMenu(
-                onClose = { viewModel.closeMenu() },
-                onOpenTranslationSettings = { viewModel.openTranslationSettings() },
-                onOpenPagePicker = { viewModel.openPagePicker() },
-                onOpenTOC = { viewModel.openTOC() },
-                onOpenAppearanceSettings = {
-                    if (isPdf) {
-                        viewModel.openPdfSettings()
-                    } else {
-                        viewModel.openFullAppearance()
-                    }
-                },
-                isAutoTranslation = if (isPdf) false else settings.showTranslations,
-                isManualTranslation = if (isPdf) false else settings.manualTranslation,
-                isPdf = isPdf
-            )
+            when (val s = state) {
+                is ReaderState.Success -> {
+                    ReaderMenu(
+                        onClose = { viewModel.closeMenu() },
+                        onOpenTranslationSettings = { viewModel.openTranslationSettings() },
+                        onOpenTOC = { viewModel.openTOC() },
+                        onOpenAppearanceSettings = { viewModel.openFullAppearance() },
+                        isAutoTranslation = settings.showTranslations,
+                        isManualTranslation = settings.manualTranslation,
+                        isPdf = false,
+                        currentNavigationPosition = s.currentChapterIndex + 1,
+                        totalNavigationPositions = s.book.chapters.size,
+                        navigationUnit = ReaderPositionUnit.Chapter,
+                        progress = s.bookProgress,
+                        onPreviousPosition = { viewModel.onPrevChapter() },
+                        onNextPosition = { viewModel.onNextChapter() },
+                        onSeekFraction = { fraction ->
+                            viewModel.onSeekFraction(fraction)
+                            viewModel.onPageTurned(view)
+                        },
+                        isPositionPending = !s.isPaginationStable,
+                        canGoBack = canGoBackToPreviousPosition,
+                        onGoBack = viewModel::goBackToPreviousPosition
+                    )
+                }
+                is ReaderState.PdfSuccess -> {
+                    val pdfProgress = BookProgress(
+                        currentChapterPage = s.currentPage,
+                        totalChapterPages = s.totalPages,
+                        totalProgression = if (s.totalPages > 1) (s.currentPage - 1).toDouble() / (s.totalPages - 1).toDouble() else 0.0,
+                        chapterMarkers = emptyList(),
+                        chapterWeights = emptyList(),
+                        estimatedCurrentBookPage = s.currentPage,
+                        estimatedTotalBookPages = s.totalPages
+                    )
+                    ReaderMenu(
+                        onClose = { viewModel.closeMenu() },
+                        onOpenTranslationSettings = { viewModel.openTranslationSettings() },
+                        onOpenTOC = { viewModel.openTOC() },
+                        onOpenAppearanceSettings = { viewModel.openPdfSettings() },
+                        isAutoTranslation = false,
+                        isManualTranslation = false,
+                        isPdf = true,
+                        currentNavigationPosition = s.currentPage,
+                        totalNavigationPositions = s.totalPages,
+                        navigationUnit = ReaderPositionUnit.Page,
+                        progress = pdfProgress,
+                        onPreviousPosition = { viewModel.onSeekPdfPageSelected(s.currentPage - 1) },
+                        onNextPosition = { viewModel.onSeekPdfPageSelected(s.currentPage + 1) },
+                        onSeekFraction = { fraction ->
+                            val targetPage = if (s.totalPages > 1) (fraction * (s.totalPages - 1)).roundToInt() + 1 else 1
+                            viewModel.onSeekPdfPageSelected(targetPage)
+                            viewModel.onPageTurned(view)
+                        },
+                        isPositionPending = s.isRendering,
+                        canGoBack = canGoBackToPreviousPosition,
+                        onGoBack = viewModel::goBackToPreviousPosition
+                    )
+                }
+                else -> {
+                    val defaultProgress = BookProgress(1, 1, 0.0, emptyList(), emptyList(), 1, 1)
+                    ReaderMenu(
+                        onClose = { viewModel.closeMenu() },
+                        onOpenTranslationSettings = { viewModel.openTranslationSettings() },
+                        onOpenTOC = { viewModel.openTOC() },
+                        onOpenAppearanceSettings = { viewModel.openFullAppearance() },
+                        isAutoTranslation = settings.showTranslations,
+                        isManualTranslation = settings.manualTranslation,
+                        isPdf = false,
+                        currentNavigationPosition = 1,
+                        totalNavigationPositions = 1,
+                        navigationUnit = ReaderPositionUnit.Chapter,
+                        progress = defaultProgress,
+                        onPreviousPosition = {},
+                        onNextPosition = {},
+                        onSeekFraction = {},
+                        isPositionPending = false,
+                        canGoBack = false,
+                        onGoBack = {}
+                    )
+                }
+            }
         }
         
         if (isTOCVisible && (state is ReaderState.Success || state is ReaderState.PdfSuccess)) {
@@ -384,57 +450,7 @@ fun ReaderScreen(
             }
         }
         
-        if (isPagePickerOpen) {
-            when (val s = state) {
-                is ReaderState.Success -> {
-                    ReaderPagePicker(
-                        currentNavigationPosition = s.currentChapterIndex + 1,
-                        totalNavigationPositions = s.book.chapters.size,
-                        navigationUnit = ReaderPositionUnit.Chapter,
-                        progress = s.bookProgress,
-                        onPreviousPosition = { viewModel.onPrevChapter() },
-                        onNextPosition = { viewModel.onNextChapter() },
-                        onSeekFraction = { fraction ->
-                            viewModel.onSeekFraction(fraction)
-                            viewModel.onPageTurned(view)
-                        },
-                        isPositionPending = !s.isPaginationStable,
-                        canGoBack = canGoBackToPreviousPosition,
-                        onGoBack = viewModel::goBackToPreviousPosition,
-                        onClose = { viewModel.closePagePicker() }
-                    )
-                }
-                is ReaderState.PdfSuccess -> {
-                    val pdfProgress = BookProgress(
-                        currentChapterPage = s.currentPage,
-                        totalChapterPages = s.totalPages,
-                        totalProgression = if (s.totalPages > 1) (s.currentPage - 1).toDouble() / (s.totalPages - 1).toDouble() else 0.0,
-                        chapterMarkers = emptyList(),
-                        chapterWeights = emptyList(),
-                        estimatedCurrentBookPage = s.currentPage,
-                        estimatedTotalBookPages = s.totalPages
-                    )
-                    ReaderPagePicker(
-                        currentNavigationPosition = s.currentPage,
-                        totalNavigationPositions = s.totalPages,
-                        navigationUnit = ReaderPositionUnit.Page,
-                        progress = pdfProgress,
-                        onPreviousPosition = { viewModel.onSeekPdfPageSelected(s.currentPage - 1) },
-                        onNextPosition = { viewModel.onSeekPdfPageSelected(s.currentPage + 1) },
-                        onSeekFraction = { fraction ->
-                            val targetPage = if (s.totalPages > 1) (fraction * (s.totalPages - 1)).roundToInt() + 1 else 1
-                            viewModel.onSeekPdfPageSelected(targetPage)
-                            viewModel.onPageTurned(view)
-                        },
-                        isPositionPending = s.isRendering,
-                        canGoBack = canGoBackToPreviousPosition,
-                        onGoBack = viewModel::goBackToPreviousPosition,
-                        onClose = { viewModel.closePagePicker() }
-                    )
-                }
-                else -> Unit
-            }
-        }
+
 
         when (settingsSection) {
             SettingsSection.Appearance -> AppearanceSettingsScreen(

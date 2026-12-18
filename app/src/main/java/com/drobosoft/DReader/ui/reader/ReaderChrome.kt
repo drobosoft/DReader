@@ -165,12 +165,21 @@ fun BatteryIcon(
 fun ReaderMenu(
     onClose: () -> Unit,
     onOpenTranslationSettings: () -> Unit,
-    onOpenPagePicker: () -> Unit,
     onOpenTOC: () -> Unit,
     onOpenAppearanceSettings: () -> Unit,
     isAutoTranslation: Boolean,
     isManualTranslation: Boolean,
     isPdf: Boolean = false,
+    currentNavigationPosition: Int,
+    totalNavigationPositions: Int,
+    navigationUnit: ReaderPositionUnit,
+    progress: BookProgress,
+    onPreviousPosition: () -> Unit,
+    onNextPosition: () -> Unit,
+    onSeekFraction: (Float) -> Unit,
+    isPositionPending: Boolean,
+    canGoBack: Boolean,
+    onGoBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -182,11 +191,10 @@ fun ReaderMenu(
                 onClick = onClose
             )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 26.dp)
                 .background(Color.White)
                 .drawWithContent {
                     drawContent()
@@ -196,57 +204,68 @@ fun ReaderMenu(
                         end = Offset(size.width, 0f),
                         strokeWidth = 1.dp.toPx()
                     )
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(0f, size.height),
-                        end = Offset(size.width, size.height),
-                        strokeWidth = 1.dp.toPx()
-                    )
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {}
                 )
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
-            ReaderMenuIcon(Icons.Default.LinearScale, "Navigation") { onClose(); onOpenPagePicker() }
-
-            // Custom "Aa" Icon for Appearance
-            Box(
+            CompactReaderProgressBar(
+                currentNavigationPosition = currentNavigationPosition,
+                totalNavigationPositions = totalNavigationPositions,
+                navigationUnit = navigationUnit,
+                progress = progress,
+                onPreviousPosition = onPreviousPosition,
+                onNextPosition = onNextPosition,
+                onSeekFraction = onSeekFraction,
+                isPositionPending = isPositionPending,
+                canGoBack = canGoBack,
+                onGoBack = onGoBack
+            )
+            HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+            Row(
                 modifier = Modifier
-                    .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onClose(); onOpenAppearanceSettings() }
-                    ),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("A", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.Black)
-                    Text("a", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black, modifier = Modifier.padding(bottom = 1.dp))
+                ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
+
+                // Custom "Aa" Icon for Appearance
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onClose(); onOpenAppearanceSettings() }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("A", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.Black)
+                        Text("a", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black, modifier = Modifier.padding(bottom = 1.dp))
+                    }
                 }
-            }
 
-            val translationBadge = when {
-                isPdf -> null
-                isAutoTranslation -> "A"
-                isManualTranslation -> "M"
-                else -> null
-            }
-            val isTranslationDisabled = isPdf || (!isAutoTranslation && !isManualTranslation)
+                val translationBadge = when {
+                    isPdf -> null
+                    isAutoTranslation -> "A"
+                    isManualTranslation -> "M"
+                    else -> null
+                }
+                val isTranslationDisabled = isPdf || (!isAutoTranslation && !isManualTranslation)
 
-            ReaderMenuIcon(
-                icon = Icons.Default.Translate,
-                description = "Translation",
-                isCrossedOut = isTranslationDisabled,
-                badgeText = translationBadge,
-                iconSize = 21.dp
-            ) { onClose(); onOpenTranslationSettings() }
+                ReaderMenuIcon(
+                    icon = Icons.Default.Translate,
+                    description = "Translation",
+                    isCrossedOut = isTranslationDisabled,
+                    badgeText = translationBadge,
+                    iconSize = 21.dp
+                ) { onClose(); onOpenTranslationSettings() }
+            }
         }
     }
 }
