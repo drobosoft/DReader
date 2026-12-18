@@ -173,64 +173,6 @@ fun TranslationSettingsScreen(
                                             viewModel.updateSettings { it.copy(fallbackToGoogleTranslate = enabled) }
                                         }
                                     }
-
-                                    if (settings.translationProvider.equals("custom", true)) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = "Custom AI Profile:",
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.Black,
-                                                modifier = Modifier.weight(0.45f)
-                                            )
-                                            Box(modifier = Modifier.weight(0.55f)) {
-                                                var expanded by remember { mutableStateOf(false) }
-                                                val activeProvider = settings.activeCustomAiProvider
-                                                val displayName = activeProvider?.name ?: "Select Profile"
-
-                                                OutlinedButton(
-                                                    onClick = { expanded = true },
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    border = BorderStroke(1.5.dp, Color.Black),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = displayName.uppercase(),
-                                                        color = Color.Black,
-                                                        fontWeight = FontWeight.Black,
-                                                        fontSize = 13.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-
-                                                DropdownMenu(
-                                                    expanded = expanded,
-                                                    onDismissRequest = { expanded = false },
-                                                    modifier = Modifier.background(Color.White).border(1.5.dp, Color.Black)
-                                                ) {
-                                                    settings.customAiProviders.forEach { provider ->
-                                                        DropdownMenuItem(
-                                                            text = { Text(provider.name.uppercase(), color = Color.Black, fontWeight = FontWeight.Bold) },
-                                                            onClick = {
-                                                                viewModel.updateSettings {
-                                                                    val order = (listOf(provider.id) + it.orderedCustomAiProviders.map { item -> item.id }).distinct()
-                                                                    it.copy(activeCustomAiProviderId = provider.id, translationProviderOrder = order)
-                                                                }
-                                                                expanded = false
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
                                 }
                                 HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
                                 DropdownMenuSettingItem(
