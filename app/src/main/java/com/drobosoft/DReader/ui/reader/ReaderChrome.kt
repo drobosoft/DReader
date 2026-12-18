@@ -210,6 +210,8 @@ fun ReaderMenu(
     isPositionPending: Boolean,
     canGoBack: Boolean,
     onGoBack: () -> Unit,
+    showTranslations: Boolean = false,
+    manualTranslation: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -257,14 +259,27 @@ fun ReaderMenu(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
 
                 availableSettingsSections.forEach { section ->
-                    ReaderMenuIcon(icon = section.icon, description = section.label) {
+                    val isTranslation = section == SettingsSection.Translation
+                    val translationBadge = when {
+                        !isTranslation -> null
+                        showTranslations -> "A"
+                        manualTranslation -> "M"
+                        else -> null
+                    }
+                    val translationCrossedOut = isTranslation && !showTranslations && !manualTranslation
+                    ReaderMenuIcon(
+                        icon = section.icon,
+                        description = section.label,
+                        isCrossedOut = translationCrossedOut,
+                        badgeText = translationBadge,
+                    ) {
                         onClose()
                         onOpenSettingsSection(section)
                     }
@@ -281,12 +296,12 @@ private fun ReaderMenuIcon(
     description: String,
     isCrossedOut: Boolean = false,
     badgeText: String? = null,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = 28.dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 42.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -304,12 +319,12 @@ private fun ReaderMenuIcon(
             if (!badgeText.isNullOrEmpty() && !isCrossedOut) {
                 Text(
                     text = badgeText,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.Black,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 6.dp, y = (-2).dp)
+                        .offset(x = 7.dp, y = (-2).dp)
                         .background(Color.Transparent)
                         .padding(horizontal = 1.dp)
                 )
