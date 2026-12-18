@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,9 +37,14 @@ fun PdfSettingsScreen(
         listState = listState,
         availableSections = availableSections
     ) {
-        item { SettingHeader("THIS BOOK · CROP & MARGINS") }
         item {
-            SettingsGroupContainer {
+            SettingsPanelIntro(
+                title = "PDF Layout",
+                description = "Trim page margins and adjust rotation for this document or globally."
+            )
+        }
+        item {
+            SettingsBoxedList(title = "This Book · Crop & Margins") {
                 PdfCropSettings(
                     autoCrop = currentSettings.autoCrop,
                     top = currentSettings.manualCropTopPct,
@@ -55,25 +59,21 @@ fun PdfSettingsScreen(
                 )
             }
         }
-
-        item { SettingHeader("THIS BOOK · PAGE ROTATION") }
         item {
-            SettingsGroupContainer {
-                DropdownMenuSettingItem(
-                    label = "Rotation Angle",
-                    value = "${currentSettings.rotationDegrees}°",
-                    options = listOf("0°", "90°", "180°", "270°"),
+            SettingsBoxedList(title = "This Book · Page Rotation") {
+                SettingsComboRow(
+                    title = "Rotation Angle",
+                    selectedLabel = "${currentSettings.rotationDegrees}°",
+                    options = listOf("0" to "0°", "90" to "90°", "180" to "180°", "270" to "270°"),
                     onOptionSelected = { selected ->
-                        val degrees = selected.removeSuffix("°").toIntOrNull() ?: 0
+                        val degrees = selected.toIntOrNull() ?: 0
                         onSettingsChanged(currentSettings.copy(rotationDegrees = degrees))
                     }
                 )
             }
         }
-
-        item { SettingHeader("GLOBAL PDF DEFAULTS") }
         item {
-            SettingsGroupContainer {
+            SettingsBoxedList(title = "Global PDF Defaults") {
                 PdfCropSettings(
                     autoCrop = globalSettings.pdfAutoCrop,
                     top = globalSettings.pdfCropTopPct,
@@ -98,9 +98,8 @@ fun PdfSettingsScreen(
                 )
             }
         }
-
         item {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             OutlinedButton(
                 onClick = onResetToGlobal,
                 modifier = Modifier.fillMaxWidth(),
@@ -127,19 +126,19 @@ private fun PdfCropSettings(
     onLeftChange: (Float) -> Unit,
     onRightChange: (Float) -> Unit
 ) {
-    SwitchSetting(
-        label = "Auto-Crop Margins",
+    SettingsSwitchRow(
+        title = "Auto-Crop Margins",
+        subtitle = "Automatically trim surrounding white space",
         checked = autoCrop,
         onCheckedChange = onAutoCropChange
     )
-    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
-
+    SettingsRowDivider()
     CropSlider("Top Margin Crop", top, onTopChange)
-    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
+    SettingsRowDivider()
     CropSlider("Bottom Margin Crop", bottom, onBottomChange)
-    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
+    SettingsRowDivider()
     CropSlider("Left Margin Crop", left, onLeftChange)
-    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
+    SettingsRowDivider()
     CropSlider("Right Margin Crop", right, onRightChange)
 }
 

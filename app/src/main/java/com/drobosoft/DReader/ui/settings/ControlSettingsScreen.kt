@@ -1,17 +1,11 @@
 package com.drobosoft.DReader.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.drobosoft.DReader.data.UserSettings
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,25 +25,61 @@ fun ControlSettingsScreen(
         listState = listState,
         availableSections = availableSections
     ) {
-        item { SettingHeader("HARDWARE BUTTONS", onReset = {
-            val defaults = com.drobosoft.DReader.data.UserSettings()
-            viewModel.updateSettings { it.copy(useHwButtons = defaults.useHwButtons, reverseHwButtons = defaults.reverseHwButtons) }
-        }) }
         item {
-            SettingsGroupContainer {
-                SwitchSetting("Use Hardware Buttons", settings.useHwButtons) { value -> viewModel.updateSettings { it.copy(useHwButtons = value) } }
-                HorizontalDivider(color = Color.Black, thickness = 1.dp)
-                SwitchSetting("Reverse Button Direction", settings.reverseHwButtons) { value -> viewModel.updateSettings { it.copy(reverseHwButtons = value) } }
+            SettingsPanelIntro(
+                title = "Controls & Gestures",
+                description = "Configure hardware page-turn keys, tap zones, and long-press behavior."
+            )
+        }
+        item {
+            SettingsBoxedList(
+                title = "Hardware Buttons",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            useHwButtons = defaults.useHwButtons,
+                            reverseHwButtons = defaults.reverseHwButtons
+                        )
+                    }
+                }
+            ) {
+                SettingsSwitchRow(
+                    title = "Use Hardware Buttons",
+                    subtitle = "Turn pages with volume or page-turn keys",
+                    checked = settings.useHwButtons,
+                    onCheckedChange = { value -> viewModel.updateSettings { it.copy(useHwButtons = value) } }
+                )
+                SettingsRowDivider()
+                SettingsSwitchRow(
+                    title = "Reverse Button Direction",
+                    subtitle = "Swap next and previous page actions",
+                    checked = settings.reverseHwButtons,
+                    enabled = settings.useHwButtons,
+                    onCheckedChange = { value -> viewModel.updateSettings { it.copy(reverseHwButtons = value) } }
+                )
             }
         }
-        item { SettingHeader("EDGE TAP ZONES", onReset = {
-            val defaults = com.drobosoft.DReader.data.UserSettings()
-            viewModel.updateSettings { it.copy(useEdgeZones = defaults.useEdgeZones, edgeZoneWidth = defaults.edgeZoneWidth) }
-        }) }
         item {
-            SettingsGroupContainer {
-                SwitchSetting("Enable Edge Zones", settings.useEdgeZones) { value -> viewModel.updateSettings { it.copy(useEdgeZones = value) } }
-                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+            SettingsBoxedList(
+                title = "Edge Tap Zones",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            useEdgeZones = defaults.useEdgeZones,
+                            edgeZoneWidth = defaults.edgeZoneWidth
+                        )
+                    }
+                }
+            ) {
+                SettingsSwitchRow(
+                    title = "Enable Edge Zones",
+                    subtitle = "Tap left or right screen edges to turn pages",
+                    checked = settings.useEdgeZones,
+                    onCheckedChange = { value -> viewModel.updateSettings { it.copy(useEdgeZones = value) } }
+                )
+                SettingsRowDivider()
                 SliderSetting(
                     label = "Edge Zone Width",
                     value = settings.edgeZoneWidth,
@@ -63,12 +93,14 @@ fun ControlSettingsScreen(
                 )
             }
         }
-        item { SettingHeader("LONG PRESS", onReset = {
-            val defaults = com.drobosoft.DReader.data.UserSettings()
-            viewModel.updateSettings { it.copy(longPressDuration = defaults.longPressDuration) }
-        }) }
         item {
-            SettingsGroupContainer {
+            SettingsBoxedList(
+                title = "Long Press",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings { it.copy(longPressDuration = defaults.longPressDuration) }
+                }
+            ) {
                 IntSliderWithDefaultTick(
                     label = "Long-Press Delay",
                     value = settings.longPressDuration.toInt(),
@@ -80,6 +112,7 @@ fun ControlSettingsScreen(
                     defaultDisplayValue = "500 ms"
                 )
             }
+            SettingsTips("Long-pressing a word selects it and triggers Word Explanation.")
         }
     }
 }

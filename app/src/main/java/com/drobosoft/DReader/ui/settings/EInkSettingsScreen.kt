@@ -1,18 +1,11 @@
 package com.drobosoft.DReader.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.drobosoft.DReader.data.UserSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,6 +17,8 @@ fun EInkSettingsScreen(
     availableSections: List<SettingsSection> = SettingsSection.EpubSections
 ) {
     val settings by viewModel.settings.collectAsState()
+    val currentMode = if (settings.refreshMode.equals("QUALITY", true)) "QUALITY" else "FAST"
+
     SettingsScreenFrame(
         SettingsSection.EInk,
         onBack,
@@ -31,19 +26,33 @@ fun EInkSettingsScreen(
         listState = listState,
         availableSections = availableSections
     ) {
-        item { SettingHeader("E-INK REFRESH", onReset = {
-            val defaults = com.drobosoft.DReader.data.UserSettings()
-            viewModel.updateSettings { it.copy(refreshMode = defaults.refreshMode, fullRefreshInterval = defaults.fullRefreshInterval) }
-        }) }
         item {
-            SettingsGroupContainer {
-                DropdownMenuSettingItem(
-                    label = "Page Refresh Mode",
-                    value = if (settings.refreshMode.equals("QUALITY", true)) "QUALITY" else "FAST",
-                    options = listOf("FAST", "QUALITY"),
+            SettingsPanelIntro(
+                title = "E-Ink Display",
+                description = "Balance page-turn speed and ghosting reduction on E-Ink screens."
+            )
+        }
+        item {
+            SettingsBoxedList(
+                title = "Refresh Behavior",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            refreshMode = defaults.refreshMode,
+                            fullRefreshInterval = defaults.fullRefreshInterval
+                        )
+                    }
+                }
+            ) {
+                SettingsComboRow(
+                    title = "Page Refresh Mode",
+                    subtitle = "FAST for quick turns, QUALITY for sharper text",
+                    selectedLabel = currentMode,
+                    options = listOf("FAST" to "FAST", "QUALITY" to "QUALITY"),
                     onOptionSelected = { mode -> viewModel.updateSettings { it.copy(refreshMode = mode) } }
                 )
-                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                SettingsRowDivider()
                 IntSliderWithDefaultTick(
                     label = "Full Refresh Interval",
                     value = settings.fullRefreshInterval,
@@ -55,17 +64,7 @@ fun EInkSettingsScreen(
                     defaultDisplayValue = "5 pages"
                 )
             }
-        }
-        item { SettingHeader("DEVICE OPTIMIZATION") }
-        item {
-            SettingsGroupContainer {
-                Text(
-                    "BOOX refresh integration is enabled automatically on supported devices.",
-                    color = Color.Black,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                )
-            }
+            SettingsTips("BOOX refresh integration is enabled automatically on supported Onyx devices.")
         }
     }
 }
