@@ -22,7 +22,7 @@ interface EInkManager {
 
     companion object {
         fun isEInkDevice(): Boolean {
-            val manufacturer = Build.MANUFACTURER.uppercase()
+            val manufacturer = (Build.MANUFACTURER ?: "").uppercase()
             return manufacturer.contains("ONYX")
         }
 

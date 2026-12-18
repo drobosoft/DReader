@@ -13,145 +13,11 @@ import java.util.UUID
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
-data class CustomAiProvider(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String = "Custom AI",
-    val url: String = "https://api.groq.com/openai/v1/",
-    val model: String = "openai/gpt-oss-120b",
-    val apiKey: String = ""
-) {
-    fun toJSON(includeApiKey: Boolean = false): JSONObject = JSONObject().apply {
-        put("id", id)
-        put("name", name)
-        put("url", url)
-        put("model", model)
-        if (includeApiKey) put("apiKey", apiKey)
-    }
-
-    companion object {
-        fun fromJSON(json: JSONObject): CustomAiProvider = CustomAiProvider(
-            id = json.optString("id", UUID.randomUUID().toString()),
-            name = json.optString("name", "Custom AI"),
-            url = json.optString("url", "https://api.groq.com/openai/v1/"),
-            model = json.optString("model", "openai/gpt-oss-120b"),
-            apiKey = json.optString("apiKey", "")
-        )
-    }
-}
-
-data class SavedReadingPosition(
-    val chapterIndex: Int,
-    val paragraphIndex: Int,
-    val paragraphPageOffset: Int = 0,
-    val paragraphProgress: Float? = null,
-    val segmentIndex: Int = 0,
-)
-
-data class BookTranslationSettings(
-    val showTranslations: Boolean = false,
-    val manualTranslation: Boolean = false
-)
-
-internal fun resolveBookTranslationSettings(
-    savedSettings: BookTranslationSettings?
-): BookTranslationSettings {
-    val settings = savedSettings ?: BookTranslationSettings(showTranslations = false, manualTranslation = false)
-    return if (settings.showTranslations) settings.copy(manualTranslation = false) else settings
-}
-
-data class UserSettings(
-    // Display
-    val fontSize: Int = 20,
-    val lineSpacing: Float = 1.2f,
-    val margin: Int = 16,
-    val leftMargin: Int = 16,
-    val rightMargin: Int = 16,
-    val topMargin: Int = 0,
-    val bottomMargin: Int = 0,
-    val paragraphIndent: Int = 24,
-    val customParagraphIndent: Boolean = false,
-    val textAlignment: String = "book",
-    val hyphenation: String = "book",
-    val bwTheme: Boolean = true,
-    val readingTheme: String = "light",
-    val showTranslations: Boolean = true,
-    val manualTranslation: Boolean = false,
-    val keepTranslationParagraphsTogether: Boolean = true,
-    val translationFontSize: Int = 16,
-    val translationFontFamily: String = "Sans-Serif Font",
-    val overrideBookFont: Boolean = false,
-    val minFontSize: Int = 14,
-    val fontWeight: Int = 400,
-    val fontFamily: String = "Original Book Font",
-    val serifFont: String = "Bitter",
-    val sansSerifFont: String = "Roboto",
-    val monospaceFont: String = "Consolas",
-    
-    // Controls
-    val useHwButtons: Boolean = true,
-    val reverseHwButtons: Boolean = false,
-    val useEdgeZones: Boolean = true,
-    val edgeZoneWidth: Float = 0.15f,
-    val longPressDuration: Long = 500L,
-    
-    // Translation
-    val translationProvider: String = "google",
-    val sourceLanguage: String = "auto",
-    val targetLanguage: String = "Czech",
-    val reasoningEffort: String = "medium",
-    val temperature: Float = 0.2f,
-    val longParagraphThreshold: Int = 50,
-    val deepLServerUrl: String = "",
-    val deepLApiKey: String = "",
-    val fallbackToGoogleTranslate: Boolean = true,
-    val wordExplanationMode: String = "hybrid", // "hybrid" | "ai_only" | "wiktionary_only"
-
-    // Multiple Custom AI Providers
-    val customAiProviders: List<CustomAiProvider> = emptyList(),
-    val activeCustomAiProviderId: String? = null,
-    val translationProviderOrder: List<String> = emptyList(),
-    
-    // Word Explanation settings
-    val termExplanationProviderId: String? = null,
-    val useWiktionaryFallback: Boolean = true,
-    
-    // PDF Global Defaults
-    val pdfAutoCrop: Boolean = false,
-    val pdfCropTopPct: Float = 0f,
-    val pdfCropBottomPct: Float = 0f,
-    val pdfCropLeftPct: Float = 0f,
-    val pdfCropRightPct: Float = 0f,
-
-    // E-ink
-    val booxOptimization: Boolean = true,
-    val refreshMode: String = "FAST",
-    val fullRefreshInterval: Int = 5,
-    val isLoaded: Boolean = false
-) {
-    val activeCustomAiProvider: CustomAiProvider?
-        get() = customAiProviders.find { it.id == activeCustomAiProviderId } ?: customAiProviders.firstOrNull()
-
-    val orderedCustomAiProviders: List<CustomAiProvider>
-        get() {
-            val providersById = customAiProviders.associateBy { it.id }
-            val orderedIds = (listOfNotNull(activeCustomAiProviderId) + translationProviderOrder + customAiProviders.map { it.id })
-                .distinct()
-                .filter { it in providersById }
-            return orderedIds.mapNotNull { providersById[it] }.take(3)
-        }
-
-    val termExplanationProvider: CustomAiProvider?
-        get() = when (termExplanationProviderId) {
-            "none" -> null
-            null -> activeCustomAiProvider
-            else -> customAiProviders.find { it.id == termExplanationProviderId } ?: activeCustomAiProvider
-        }
-}
-
 class UserPreferencesRepository(
     private val context: Context,
     private val apiKeyStore: ApiKeyStore = ApiKeySecretStore(context),
 ) {
+    private val bookStore = BookPreferencesStore(context, context.dataStore)
 
     private object Keys {
         val LAST_BOOK_URI = stringPreferencesKey("last_book_uri")
@@ -473,103 +339,32 @@ class UserPreferencesRepository(
         emptyList()
     }
     
-    suspend fun saveBookmarks(bookId: String, bookmarksJson: String) {
-        context.dataStore.edit { prefs ->
-            val allBookmarks = try {
-                JSONObject(prefs[Keys.BOOKMARKS] ?: "{}")
-            } catch (e: Exception) {
-                JSONObject()
-            }
-            allBookmarks.put(bookId, bookmarksJson)
-            prefs[Keys.BOOKMARKS] = allBookmarks.toString()
-        }
-    }
+    suspend fun saveBookmarks(bookId: String, bookmarksJson: String) = bookStore.saveBookmarks(bookId, bookmarksJson)
 
-    fun getBookmarks(bookId: String): Flow<String?> = context.dataStore.data.map { prefs ->
-        try {
-            val allBookmarks = JSONObject(prefs[Keys.BOOKMARKS] ?: "{}")
-            allBookmarks.optString(bookId, null)
-        } catch (e: Exception) {
-            null
-        }
-    }
+    fun getBookmarks(bookId: String): Flow<String?> = bookStore.getBookmarks(bookId)
 
-    suspend fun saveLastBookUri(uri: String) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.LAST_BOOK_URI] = uri
-        }
-    }
+    suspend fun saveLastBookUri(uri: String) = bookStore.saveLastBookUri(uri)
 
-    fun getLastBookUri(): Flow<String?> = context.dataStore.data.map { prefs ->
-        prefs[Keys.LAST_BOOK_URI]
-    }
+    fun getLastBookUri(): Flow<String?> = bookStore.getLastBookUri()
 
-    suspend fun saveDetectedSourceLanguage(bookId: String, language: String) {
-        context.dataStore.edit { prefs ->
-            prefs[stringPreferencesKey("source_language_$bookId")] = language
-        }
-    }
+    suspend fun saveDetectedSourceLanguage(bookId: String, language: String) = bookStore.saveDetectedSourceLanguage(bookId, language)
 
-    fun getDetectedSourceLanguage(bookId: String): Flow<String?> = context.dataStore.data.map { prefs ->
-        prefs[stringPreferencesKey("source_language_$bookId")]
-    }
+    fun getDetectedSourceLanguage(bookId: String): Flow<String?> = bookStore.getDetectedSourceLanguage(bookId)
 
-    suspend fun saveBookTranslationSettings(bookId: String, settings: BookTranslationSettings) {
-        val automaticKey = booleanPreferencesKey("book_show_translations_$bookId")
-        val manualKey = booleanPreferencesKey("book_manual_translation_$bookId")
-        context.dataStore.edit { prefs ->
-            prefs[automaticKey] = settings.showTranslations
-            prefs[manualKey] = settings.manualTranslation
-        }
-    }
+    suspend fun saveBookTranslationSettings(bookId: String, settings: BookTranslationSettings) = bookStore.saveBookTranslationSettings(bookId, settings)
 
-    fun getBookTranslationSettings(bookId: String): Flow<BookTranslationSettings?> =
-        context.dataStore.data.map { prefs ->
-            val automaticKey = booleanPreferencesKey("book_show_translations_$bookId")
-            val manualKey = booleanPreferencesKey("book_manual_translation_$bookId")
-            if (!prefs.contains(automaticKey) && !prefs.contains(manualKey)) {
-                null
-            } else {
-                BookTranslationSettings(
-                    showTranslations = prefs[automaticKey] ?: false,
-                    manualTranslation = prefs[manualKey] ?: false
-                )
-            }
-        }
+    fun getBookTranslationSettings(bookId: String): Flow<BookTranslationSettings?> = bookStore.getBookTranslationSettings(bookId)
 
-    suspend fun saveBookTitleOverride(bookId: String, title: String) {
-        val normalizedTitle = title.trim()
-        require(normalizedTitle.isNotEmpty()) { "Book title cannot be blank." }
-        val key = stringPreferencesKey("book_title_override_$bookId")
-        context.dataStore.edit { prefs -> prefs[key] = normalizedTitle }
-    }
+    suspend fun saveBookTitleOverride(bookId: String, title: String) = bookStore.saveBookTitleOverride(bookId, title)
 
-    fun getBookTitleOverride(bookId: String): Flow<String?> {
-        val key = stringPreferencesKey("book_title_override_$bookId")
-        return context.dataStore.data.map { prefs -> prefs[key]?.takeIf { it.isNotBlank() } }
-    }
+    fun getBookTitleOverride(bookId: String): Flow<String?> = bookStore.getBookTitleOverride(bookId)
 
     suspend fun saveLastChapter(
         bookId: String,
         chapter: Int,
         scrollFraction: Float = 0f,
         segmentIndex: Int = 0,
-    ) {
-        val chapterKey = intPreferencesKey("chapter_$bookId")
-        val segmentKey = intPreferencesKey("reading_segment_$bookId")
-        val paragraphKey = intPreferencesKey("reading_paragraph_$bookId")
-        val paragraphPageOffsetKey = intPreferencesKey("reading_paragraph_page_offset_$bookId")
-        val paragraphProgressKey = floatPreferencesKey("reading_paragraph_progress_$bookId")
-        val scrollKey = floatPreferencesKey("scroll_$bookId")
-        context.dataStore.edit { prefs ->
-            prefs[chapterKey] = chapter
-            prefs[segmentKey] = segmentIndex.coerceAtLeast(0)
-            prefs.remove(paragraphKey)
-            prefs.remove(paragraphPageOffsetKey)
-            prefs.remove(paragraphProgressKey)
-            prefs[scrollKey] = scrollFraction.coerceIn(0f, 1f)
-        }
-    }
+    ) = bookStore.saveLastChapter(bookId, chapter, scrollFraction, segmentIndex)
 
     suspend fun saveReadingPosition(
         bookId: String,
@@ -578,74 +373,19 @@ class UserPreferencesRepository(
         paragraphPageOffset: Int = 0,
         paragraphProgress: Float? = null,
         segmentIndex: Int = 0,
-    ) {
-        val chapterKey = intPreferencesKey("chapter_$bookId")
-        val segmentKey = intPreferencesKey("reading_segment_$bookId")
-        val paragraphKey = intPreferencesKey("reading_paragraph_$bookId")
-        val paragraphPageOffsetKey = intPreferencesKey("reading_paragraph_page_offset_$bookId")
-        val paragraphProgressKey = floatPreferencesKey("reading_paragraph_progress_$bookId")
-        context.dataStore.edit { prefs ->
-            prefs[chapterKey] = chapterIndex
-            prefs[segmentKey] = segmentIndex.coerceAtLeast(0)
-            prefs[paragraphKey] = paragraphIndex
-            prefs[paragraphPageOffsetKey] = paragraphPageOffset.coerceAtLeast(0)
-            if (paragraphProgress != null && paragraphProgress.isFinite()) {
-                prefs[paragraphProgressKey] = paragraphProgress.coerceIn(0f, 1f)
-            } else {
-                prefs.remove(paragraphProgressKey)
-            }
-        }
-    }
+    ) = bookStore.saveReadingPosition(bookId, chapterIndex, paragraphIndex, paragraphPageOffset, paragraphProgress, segmentIndex)
 
-    fun getReadingPosition(bookId: String): Flow<SavedReadingPosition?> = context.dataStore.data.map { prefs ->
-        val chapterIndex = prefs[intPreferencesKey("chapter_$bookId")]
-        val paragraphIndex = prefs[intPreferencesKey("reading_paragraph_$bookId")]
-        if (chapterIndex != null && paragraphIndex != null) {
-            SavedReadingPosition(
-                chapterIndex = chapterIndex,
-                paragraphIndex = paragraphIndex,
-                paragraphPageOffset = prefs[intPreferencesKey("reading_paragraph_page_offset_$bookId")]?.coerceAtLeast(0) ?: 0,
-                paragraphProgress = prefs[floatPreferencesKey("reading_paragraph_progress_$bookId")]
-                    ?.takeIf { it.isFinite() }
-                    ?.coerceIn(0f, 1f),
-                segmentIndex = prefs[intPreferencesKey("reading_segment_$bookId")]?.coerceAtLeast(0) ?: 0,
-            )
-        } else {
-            null
-        }
-    }
+    fun getReadingPosition(bookId: String): Flow<SavedReadingPosition?> = bookStore.getReadingPosition(bookId)
 
-    fun getLastChapter(bookId: String): Flow<Int?> = context.dataStore.data.map { 
-        it[intPreferencesKey("chapter_$bookId")]
-    }
+    fun getLastChapter(bookId: String): Flow<Int?> = bookStore.getLastChapter(bookId)
 
-    fun getLastSegmentIndex(bookId: String): Flow<Int?> = context.dataStore.data.map { prefs ->
-        prefs[intPreferencesKey("reading_segment_$bookId")]?.coerceAtLeast(0)
-    }
+    fun getLastSegmentIndex(bookId: String): Flow<Int?> = bookStore.getLastSegmentIndex(bookId)
 
-    suspend fun saveLastScroll(bookId: String, progress: Float) {
-        val key = floatPreferencesKey("scroll_$bookId")
-        context.dataStore.edit { it[key] = progress }
-    }
+    suspend fun saveLastScroll(bookId: String, progress: Float) = bookStore.saveLastScroll(bookId, progress)
 
-    fun getLastScroll(bookId: String): Flow<Float?> = context.dataStore.data.map { 
-        it[floatPreferencesKey("scroll_$bookId")]
-    }
+    fun getLastScroll(bookId: String): Flow<Float?> = bookStore.getLastScroll(bookId)
 
-    suspend fun savePdfSettings(bookId: String, pdfSettings: PdfSettings) {
-        val key = stringPreferencesKey("pdf_settings_$bookId")
-        context.dataStore.edit { prefs ->
-            prefs[key] = pdfSettings.toJSON().toString()
-        }
-    }
+    suspend fun savePdfSettings(bookId: String, pdfSettings: PdfSettings) = bookStore.savePdfSettings(bookId, pdfSettings)
 
-    fun getPdfSettings(bookId: String): Flow<PdfSettings?> = context.dataStore.data.map { prefs ->
-        val key = stringPreferencesKey("pdf_settings_$bookId")
-        val jsonStr = prefs[key] ?: return@map null
-        try {
-            PdfSettings.fromJSON(JSONObject(jsonStr))
-        } catch (_: Exception) {
-            null
-        }
-    }
+    fun getPdfSettings(bookId: String): Flow<PdfSettings?> = bookStore.getPdfSettings(bookId)
 }
