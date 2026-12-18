@@ -1,9 +1,6 @@
 package com.drobosoft.DReader.ui.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.drobosoft.DReader.data.UserSettings
 
 internal fun LazyListScope.fontSettingsSection(
@@ -11,69 +8,78 @@ internal fun LazyListScope.fontSettingsSection(
     viewModel: SettingsViewModel
 ) {
     item {
-        SettingHeader("FONT FAMILY", onReset = {
-            val defaults = UserSettings()
-            viewModel.updateSettings {
-                it.copy(
-                    fontFamily = defaults.fontFamily,
-                    translationFontFamily = defaults.translationFontFamily,
-                    serifFont = defaults.serifFont,
-                    sansSerifFont = defaults.sansSerifFont,
-                    monospaceFont = defaults.monospaceFont
-                )
+        SettingsBoxedList(
+            title = "Font Family",
+            onReset = {
+                val defaults = UserSettings()
+                viewModel.updateSettings {
+                    it.copy(
+                        fontFamily = defaults.fontFamily,
+                        translationFontFamily = defaults.translationFontFamily,
+                        serifFont = defaults.serifFont,
+                        sansSerifFont = defaults.sansSerifFont,
+                        monospaceFont = defaults.monospaceFont
+                    )
+                }
             }
-        })
-    }
-    item {
-        SettingsGroupContainer {
-            DropdownMenuSettingItem(
-                label = "Default Font",
-                value = settings.fontFamily,
-                options = listOf("Original Book Font", "Sans-Serif Font", "Serif Font", "Monospace Font"),
+        ) {
+            SettingsComboRow(
+                title = "Default Font",
+                selectedLabel = settings.fontFamily,
+                options = listOf(
+                    "Original Book Font" to "Original Book Font",
+                    "Sans-Serif Font" to "Sans-Serif Font",
+                    "Serif Font" to "Serif Font",
+                    "Monospace Font" to "Monospace Font"
+                ),
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(fontFamily = font) } }
             )
-            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
-            DropdownMenuSettingItem(
-                label = "Translation Font",
-                value = settings.translationFontFamily,
-                options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font"),
+            SettingsRowDivider()
+            SettingsComboRow(
+                title = "Translation Font",
+                selectedLabel = settings.translationFontFamily,
+                options = listOf(
+                    "Sans-Serif Font" to "Sans-Serif Font",
+                    "Serif Font" to "Serif Font",
+                    "Monospace Font" to "Monospace Font"
+                ),
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(translationFontFamily = font) } }
             )
         }
     }
 
     item {
-        SettingHeader("FONT FACE", onReset = {
-            val defaults = UserSettings()
-            viewModel.updateSettings {
-                it.copy(
-                    serifFont = defaults.serifFont,
-                    sansSerifFont = defaults.sansSerifFont,
-                    monospaceFont = defaults.monospaceFont
-                )
+        SettingsBoxedList(
+            title = "Font Face",
+            onReset = {
+                val defaults = UserSettings()
+                viewModel.updateSettings {
+                    it.copy(
+                        serifFont = defaults.serifFont,
+                        sansSerifFont = defaults.sansSerifFont,
+                        monospaceFont = defaults.monospaceFont
+                    )
+                }
             }
-        })
-    }
-    item {
-        SettingsGroupContainer {
-            DropdownMenuSettingItem(
-                label = "Serif Font",
-                value = settings.serifFont,
-                options = listOf("Bitter", "Georgia", "Merriweather", "Times New Roman", "Lora"),
+        ) {
+            SettingsComboRow(
+                title = "Serif Font",
+                selectedLabel = settings.serifFont,
+                options = listOf("Bitter", "Georgia", "Merriweather", "Times New Roman", "Lora").map { it to it },
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(serifFont = font) } }
             )
-            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
-            DropdownMenuSettingItem(
-                label = "Sans-Serif Font",
-                value = settings.sansSerifFont,
-                options = listOf("Roboto", "Open Sans", "Arial", "Helvetica", "Lato"),
+            SettingsRowDivider()
+            SettingsComboRow(
+                title = "Sans-Serif Font",
+                selectedLabel = settings.sansSerifFont,
+                options = listOf("Roboto", "Open Sans", "Arial", "Helvetica", "Lato").map { it to it },
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(sansSerifFont = font) } }
             )
-            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)
-            DropdownMenuSettingItem(
-                label = "Monospace Font",
-                value = settings.monospaceFont,
-                options = listOf("Consolas", "Courier New", "Fira Code", "Monaco"),
+            SettingsRowDivider()
+            SettingsComboRow(
+                title = "Monospace Font",
+                selectedLabel = settings.monospaceFont,
+                options = listOf("Consolas", "Courier New", "Fira Code", "Monaco").map { it to it },
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(monospaceFont = font) } }
             )
         }
