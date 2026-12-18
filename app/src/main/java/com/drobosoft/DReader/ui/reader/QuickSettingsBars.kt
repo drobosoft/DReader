@@ -64,8 +64,8 @@ fun QuickTranslationBar(
             onMoreSettings = onMoreSettings,
         )
         SettingsSwitchRow(
-            title = "Show Translations",
-            subtitle = "Automatically translate paragraphs while reading",
+            title = "Automatic Translation",
+            subtitle = "Translate paragraphs automatically while reading",
             checked = showTranslations,
             onCheckedChange = onToggleAutoTranslation,
         )
