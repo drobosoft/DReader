@@ -594,14 +594,14 @@ fun ModeSelectorSetting(
 
 enum class SettingsSection(val label: String, val icon: ImageVector) {
     Appearance("Type & Layout", Icons.Default.FormatSize),
+    Display("Display", Icons.Default.Tune),
     Translation("Translation", Icons.Default.Translate),
     Controls("Controls", Icons.Default.TouchApp),
-    EInk("E-Ink", Icons.Default.Contrast),
     Pdf("PDF", Icons.Default.PictureAsPdf);
 
     companion object {
-        val EpubSections = listOf(Appearance, Translation, Controls, EInk)
-        val PdfSections = listOf(Pdf, Controls, EInk)
+        val EpubSections = listOf(Appearance, Display, Translation, Controls)
+        val PdfSections = listOf(Pdf, Display, Controls)
     }
 }
 

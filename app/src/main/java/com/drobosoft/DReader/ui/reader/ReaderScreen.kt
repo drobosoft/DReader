@@ -28,7 +28,7 @@ import com.drobosoft.DReader.ui.settings.PdfSettingsScreen
 import com.drobosoft.DReader.ui.utils.RefreshMode
 import com.drobosoft.DReader.ui.settings.AppearanceSettingsScreen
 import com.drobosoft.DReader.ui.settings.ControlSettingsScreen
-import com.drobosoft.DReader.ui.settings.EInkSettingsScreen
+import com.drobosoft.DReader.ui.settings.DisplaySettingsScreen
 import com.drobosoft.DReader.ui.settings.TranslationSettingsScreen
 import com.drobosoft.DReader.ui.settings.SettingsViewModel
 import com.drobosoft.DReader.ui.settings.SettingsSection
@@ -331,17 +331,13 @@ fun ReaderScreen(
         }
 
         if (isMenuOpen) {
-            val isPdf = state is ReaderState.PdfSuccess
             when (val s = state) {
                 is ReaderState.Success -> {
                     ReaderMenu(
                         onClose = { viewModel.closeMenu() },
-                        onOpenTranslationSettings = { viewModel.openTranslationSettings() },
                         onOpenTOC = { viewModel.openTOC() },
-                        onOpenAppearanceSettings = { viewModel.openFullAppearance() },
-                        isAutoTranslation = settings.showTranslations,
-                        isManualTranslation = settings.manualTranslation,
-                        isPdf = false,
+                        availableSettingsSections = SettingsSection.EpubSections,
+                        onOpenSettingsSection = viewModel::openSettingsSection,
                         currentNavigationPosition = s.currentChapterIndex + 1,
                         totalNavigationPositions = s.book.chapters.size,
                         navigationUnit = ReaderPositionUnit.Chapter,
@@ -369,12 +365,9 @@ fun ReaderScreen(
                     )
                     ReaderMenu(
                         onClose = { viewModel.closeMenu() },
-                        onOpenTranslationSettings = { viewModel.openTranslationSettings() },
                         onOpenTOC = { viewModel.openTOC() },
-                        onOpenAppearanceSettings = { viewModel.openPdfSettings() },
-                        isAutoTranslation = false,
-                        isManualTranslation = false,
-                        isPdf = true,
+                        availableSettingsSections = SettingsSection.PdfSections,
+                        onOpenSettingsSection = viewModel::openSettingsSection,
                         currentNavigationPosition = s.currentPage,
                         totalNavigationPositions = s.totalPages,
                         navigationUnit = ReaderPositionUnit.Page,
@@ -395,12 +388,9 @@ fun ReaderScreen(
                     val defaultProgress = BookProgress(1, 1, 0.0, emptyList(), emptyList(), 1, 1)
                     ReaderMenu(
                         onClose = { viewModel.closeMenu() },
-                        onOpenTranslationSettings = { viewModel.openTranslationSettings() },
                         onOpenTOC = { viewModel.openTOC() },
-                        onOpenAppearanceSettings = { viewModel.openFullAppearance() },
-                        isAutoTranslation = settings.showTranslations,
-                        isManualTranslation = settings.manualTranslation,
-                        isPdf = false,
+                        availableSettingsSections = SettingsSection.EpubSections,
+                        onOpenSettingsSection = viewModel::openSettingsSection,
                         currentNavigationPosition = 1,
                         totalNavigationPositions = 1,
                         navigationUnit = ReaderPositionUnit.Chapter,
@@ -500,6 +490,13 @@ fun ReaderScreen(
                 listState = settingsListState,
                 availableSections = if (state is ReaderState.PdfSuccess) SettingsSection.PdfSections else SettingsSection.EpubSections
             )
+            SettingsSection.Display -> DisplaySettingsScreen(
+                viewModel = settingsViewModel,
+                onBack = viewModel::closeSettings,
+                onNavigateSection = viewModel::openSettingsSection,
+                listState = settingsListState,
+                availableSections = if (state is ReaderState.PdfSuccess) SettingsSection.PdfSections else SettingsSection.EpubSections
+            )
             SettingsSection.Translation -> TranslationSettingsScreen(
                 viewModel = settingsViewModel,
                 onBack = viewModel::closeSettings,
@@ -509,13 +506,6 @@ fun ReaderScreen(
                 availableSections = if (state is ReaderState.PdfSuccess) SettingsSection.PdfSections else SettingsSection.EpubSections
             )
             SettingsSection.Controls -> ControlSettingsScreen(
-                viewModel = settingsViewModel,
-                onBack = viewModel::closeSettings,
-                onNavigateSection = viewModel::openSettingsSection,
-                listState = settingsListState,
-                availableSections = if (state is ReaderState.PdfSuccess) SettingsSection.PdfSections else SettingsSection.EpubSections
-            )
-            SettingsSection.EInk -> EInkSettingsScreen(
                 viewModel = settingsViewModel,
                 onBack = viewModel::closeSettings,
                 onNavigateSection = viewModel::openSettingsSection,

@@ -37,6 +37,7 @@ import java.util.*
 import java.util.Locale
 import androidx.lifecycle.Lifecycle
 import com.drobosoft.DReader.data.UserSettings
+import com.drobosoft.DReader.ui.settings.SettingsSection
 
 @Composable
 fun ReaderBottomBar(
@@ -196,12 +197,9 @@ fun BatteryIcon(
 @Composable
 fun ReaderMenu(
     onClose: () -> Unit,
-    onOpenTranslationSettings: () -> Unit,
     onOpenTOC: () -> Unit,
-    onOpenAppearanceSettings: () -> Unit,
-    isAutoTranslation: Boolean,
-    isManualTranslation: Boolean,
-    isPdf: Boolean = false,
+    availableSettingsSections: List<SettingsSection>,
+    onOpenSettingsSection: (SettingsSection) -> Unit,
     currentNavigationPosition: Int,
     totalNavigationPositions: Int,
     navigationUnit: ReaderPositionUnit,
@@ -265,38 +263,12 @@ fun ReaderMenu(
             ) {
                 ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
 
-                // Custom "Aa" Icon for Appearance
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 44.dp, minHeight = 32.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onClose(); onOpenAppearanceSettings() }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("A", fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.Black)
-                        Text("a", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.Black, modifier = Modifier.padding(bottom = 1.dp))
+                availableSettingsSections.forEach { section ->
+                    ReaderMenuIcon(icon = section.icon, description = section.label) {
+                        onClose()
+                        onOpenSettingsSection(section)
                     }
                 }
-
-                val translationBadge = when {
-                    isPdf -> null
-                    isAutoTranslation -> "A"
-                    isManualTranslation -> "M"
-                    else -> null
-                }
-                val isTranslationDisabled = isPdf || (!isAutoTranslation && !isManualTranslation)
-
-                ReaderMenuIcon(
-                    icon = Icons.Default.Translate,
-                    description = "Translation",
-                    isCrossedOut = isTranslationDisabled,
-                    badgeText = translationBadge,
-                    iconSize = 21.dp
-                ) { onClose(); onOpenTranslationSettings() }
             }
         }
     }

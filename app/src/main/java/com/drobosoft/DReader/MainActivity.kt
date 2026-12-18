@@ -39,7 +39,7 @@ import com.drobosoft.DReader.ui.reader.ReaderScreen
 import com.drobosoft.DReader.ui.reader.ReaderViewModel
 import com.drobosoft.DReader.ui.settings.AppearanceSettingsScreen
 import com.drobosoft.DReader.ui.settings.ControlSettingsScreen
-import com.drobosoft.DReader.ui.settings.EInkSettingsScreen
+import com.drobosoft.DReader.ui.settings.DisplaySettingsScreen
 import com.drobosoft.DReader.ui.settings.SettingsViewModel
 import com.drobosoft.DReader.ui.settings.SettingsSection
 import com.drobosoft.DReader.ui.settings.TranslationSettingsScreen
@@ -56,7 +56,7 @@ sealed class NavRoute : NavKey {
     @Serializable object TranslationSettings : NavRoute()
     @Serializable object AppearanceSettings : NavRoute()
     @Serializable object ControlSettings : NavRoute()
-    @Serializable object EInkSettings : NavRoute()
+    @Serializable object DisplaySettings : NavRoute()
 }
 
 class MainActivity : ComponentActivity() {
@@ -327,9 +327,9 @@ fun DReaderApp(
                         onNavigateSection = { section -> section.toNavRoute()?.let { backStack.add(it) } }
                     )
                 }
-                is NavRoute.EInkSettings -> NavEntry(route) {
+                is NavRoute.DisplaySettings -> NavEntry(route) {
                     toggleImmersive(false)
-                    EInkSettingsScreen(
+                    DisplaySettingsScreen(
                         viewModel = settingsViewModel,
                         onBack = { backStack.removeLastOrNull() },
                         onNavigateSection = { section -> section.toNavRoute()?.let { backStack.add(it) } }
@@ -342,8 +342,8 @@ fun DReaderApp(
 
 private fun SettingsSection.toNavRoute(): NavRoute? = when (this) {
     SettingsSection.Appearance -> NavRoute.AppearanceSettings
+    SettingsSection.Display -> NavRoute.DisplaySettings
     SettingsSection.Translation -> NavRoute.TranslationSettings
     SettingsSection.Controls -> NavRoute.ControlSettings
-    SettingsSection.EInk -> NavRoute.EInkSettings
     SettingsSection.Pdf -> null
 }
