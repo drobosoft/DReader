@@ -78,6 +78,14 @@ data class UserSettings(
     val sansSerifFont: String = "Roboto",
     val monospaceFont: String = "Consolas",
 
+    // Status Bar
+    val showStatusBar: Boolean = true,
+    val statusBarShowClock: Boolean = true,
+    val statusBarShowBattery: Boolean = true,
+    val statusBarShowChapter: Boolean = true,
+    val statusBarShowPageProgress: Boolean = true,
+    val statusBarShowPercentage: Boolean = true,
+
     // Controls & Device
     val useHwButtons: Boolean = true,
     val reverseHwButtons: Boolean = false,

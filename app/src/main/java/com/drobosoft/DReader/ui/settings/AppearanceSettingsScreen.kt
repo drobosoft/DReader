@@ -31,7 +31,7 @@ fun AppearanceSettingsScreen(
         item {
             SettingsPanelIntro(
                 title = "Type & Layout",
-                description = "Customize fonts, spacing, margins, and paragraph flow for comfortable reading."
+                description = "Customize fonts, spacing, margins, paragraph flow, and reading status bar."
             )
         }
         if (!isEInk) {
@@ -260,6 +260,64 @@ fun AppearanceSettingsScreen(
                         viewModel.updateSettings { it.copy(hyphenation = mode) }
                     }
                 )
+            }
+        }
+
+        item {
+            SettingsBoxedList(
+                title = "Status Bar",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            showStatusBar = defaults.showStatusBar,
+                            statusBarShowClock = defaults.statusBarShowClock,
+                            statusBarShowBattery = defaults.statusBarShowBattery,
+                            statusBarShowChapter = defaults.statusBarShowChapter,
+                            statusBarShowPageProgress = defaults.statusBarShowPageProgress,
+                            statusBarShowPercentage = defaults.statusBarShowPercentage
+                        )
+                    }
+                }
+            ) {
+                SettingsSwitchRow(
+                    title = "Show Status Bar",
+                    subtitle = "Display reading progress bar at the edge of the page",
+                    checked = settings.showStatusBar,
+                    onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(showStatusBar = enabled) } }
+                )
+                if (settings.showStatusBar) {
+                    SettingsRowDivider()
+                    SettingsSwitchRow(
+                        title = "Clock",
+                        checked = settings.statusBarShowClock,
+                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowClock = enabled) } }
+                    )
+                    SettingsRowDivider()
+                    SettingsSwitchRow(
+                        title = "Battery Level",
+                        checked = settings.statusBarShowBattery,
+                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowBattery = enabled) } }
+                    )
+                    SettingsRowDivider()
+                    SettingsSwitchRow(
+                        title = "Chapter Title",
+                        checked = settings.statusBarShowChapter,
+                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowChapter = enabled) } }
+                    )
+                    SettingsRowDivider()
+                    SettingsSwitchRow(
+                        title = "Page Numbers",
+                        checked = settings.statusBarShowPageProgress,
+                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowPageProgress = enabled) } }
+                    )
+                    SettingsRowDivider()
+                    SettingsSwitchRow(
+                        title = "Reading Percentage",
+                        checked = settings.statusBarShowPercentage,
+                        onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(statusBarShowPercentage = enabled) } }
+                    )
+                }
             }
         }
     }
