@@ -101,6 +101,10 @@ data class UserSettings(
     val reasoningEffort: String = "medium",
     val temperature: Float = 0.2f,
     val longParagraphThreshold: Int = 50,
+    val deepLServerUrl: String = "",
+    val deepLApiKey: String = "",
+    val fallbackToGoogleTranslate: Boolean = true,
+    val wordExplanationMode: String = "hybrid", // "hybrid" | "ai_only" | "wiktionary_only"
 
     // Multiple Custom AI Providers
     val customAiProviders: List<CustomAiProvider> = emptyList(),
@@ -189,6 +193,9 @@ class UserPreferencesRepository(
         val REASONING_EFFORT = stringPreferencesKey("reasoning_effort")
         val TEMPERATURE = floatPreferencesKey("temperature")
         val LONG_PARAGRAPH_THRESHOLD = intPreferencesKey("long_paragraph_threshold")
+        val DEEPL_SERVER_URL = stringPreferencesKey("deepl_server_url")
+        val FALLBACK_TO_GOOGLE_TRANSLATE = booleanPreferencesKey("fallback_to_google_translate")
+        val WORD_EXPLANATION_MODE = stringPreferencesKey("word_explanation_mode")
         
         val BOOX_OPTIMIZATION = booleanPreferencesKey("boox_optimization")
         val REFRESH_MODE = stringPreferencesKey("refresh_mode")
@@ -295,6 +302,13 @@ class UserPreferencesRepository(
             reasoningEffort = prefs[Keys.REASONING_EFFORT] ?: "medium",
             temperature = prefs[Keys.TEMPERATURE] ?: 0.2f,
             longParagraphThreshold = prefs[Keys.LONG_PARAGRAPH_THRESHOLD] ?: 50,
+            deepLServerUrl = prefs[Keys.DEEPL_SERVER_URL] ?: "",
+            deepLApiKey = apiKeyStore.readAll()["__deepl_api_key__"].orEmpty(),
+            fallbackToGoogleTranslate = prefs[Keys.FALLBACK_TO_GOOGLE_TRANSLATE] ?: true,
+            wordExplanationMode = prefs[Keys.WORD_EXPLANATION_MODE]
+                ?: if (prefs[Keys.TERM_EXPLANATION_PROVIDER_ID] == "none") "wiktionary_only"
+                   else if (prefs[Keys.USE_WIKTIONARY_FALLBACK] == false) "ai_only"
+                   else "hybrid",
             customAiProviders = providers,
             activeCustomAiProviderId = prefs[Keys.ACTIVE_CUSTOM_AI_PROVIDER_ID],
             translationProviderOrder = parseProviderOrder(prefs[Keys.TRANSLATION_PROVIDER_ORDER]),
@@ -353,6 +367,13 @@ class UserPreferencesRepository(
                 reasoningEffort = prefs[Keys.REASONING_EFFORT] ?: "medium",
                 temperature = prefs[Keys.TEMPERATURE] ?: 0.2f,
                 longParagraphThreshold = prefs[Keys.LONG_PARAGRAPH_THRESHOLD] ?: 50,
+                deepLServerUrl = prefs[Keys.DEEPL_SERVER_URL] ?: "",
+                deepLApiKey = apiKeyStore.readAll()["__deepl_api_key__"].orEmpty(),
+                fallbackToGoogleTranslate = prefs[Keys.FALLBACK_TO_GOOGLE_TRANSLATE] ?: true,
+                wordExplanationMode = prefs[Keys.WORD_EXPLANATION_MODE]
+                    ?: if (prefs[Keys.TERM_EXPLANATION_PROVIDER_ID] == "none") "wiktionary_only"
+                       else if (prefs[Keys.USE_WIKTIONARY_FALLBACK] == false) "ai_only"
+                       else "hybrid",
                 customAiProviders = providers,
                 activeCustomAiProviderId = prefs[Keys.ACTIVE_CUSTOM_AI_PROVIDER_ID],
                 translationProviderOrder = parseProviderOrder(prefs[Keys.TRANSLATION_PROVIDER_ORDER]),
@@ -407,12 +428,18 @@ class UserPreferencesRepository(
             prefs[Keys.BOOX_OPTIMIZATION] = true // Force save as true
             prefs[Keys.REFRESH_MODE] = updated.refreshMode
             prefs[Keys.FULL_REFRESH_INTERVAL] = updated.fullRefreshInterval
+            prefs[Keys.DEEPL_SERVER_URL] = updated.deepLServerUrl.trim()
+            prefs[Keys.FALLBACK_TO_GOOGLE_TRANSLATE] = updated.fallbackToGoogleTranslate
+            prefs[Keys.WORD_EXPLANATION_MODE] = updated.wordExplanationMode
 
-            apiKeyStore.writeAll(
-                updated.customAiProviders
-                    .filter { it.apiKey.isNotBlank() }
-                    .associate { it.id to it.apiKey }
-            )
+            val secrets = updated.customAiProviders
+                .filter { it.apiKey.isNotBlank() }
+                .associate { it.id to it.apiKey }
+                .toMutableMap()
+            if (updated.deepLApiKey.isNotBlank()) {
+                secrets["__deepl_api_key__"] = updated.deepLApiKey.trim()
+            }
+            apiKeyStore.writeAll(secrets)
 
             val updatedProvidersArr = JSONArray()
             updated.customAiProviders.forEach {

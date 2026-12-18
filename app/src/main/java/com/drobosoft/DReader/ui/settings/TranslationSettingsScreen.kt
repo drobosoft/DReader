@@ -167,6 +167,27 @@ fun TranslationSettingsScreen(
                                         }
                                     }
 
+                                    if (settings.translationProvider.equals("deepl", true)) {
+                                        Spacer(Modifier.height(8.dp))
+                                        TextFieldSetting(
+                                            label = "DeepL / DeepLX Server (empty = default)",
+                                            value = settings.deepLServerUrl,
+                                            onValueChange = { url -> viewModel.updateSettings { it.copy(deepLServerUrl = url) } },
+                                        )
+                                        HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                        TextFieldSetting(
+                                            label = "DeepL API Key (optional)",
+                                            value = settings.deepLApiKey,
+                                            onValueChange = { key -> viewModel.updateSettings { it.copy(deepLApiKey = key) } },
+                                        )
+                                    }
+                                    if (!settings.translationProvider.equals("google", true)) {
+                                        HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                        SwitchSetting("Fallback to Google Translate", settings.fallbackToGoogleTranslate) { enabled ->
+                                            viewModel.updateSettings { it.copy(fallbackToGoogleTranslate = enabled) }
+                                        }
+                                    }
+
                                     if (settings.translationProvider.equals("custom", true)) {
                                         Spacer(Modifier.height(8.dp))
                                         Row(
@@ -263,72 +284,88 @@ fun TranslationSettingsScreen(
 
                     item { SettingHeader("WORD EXPLANATION", onReset = {
                         val defaults = com.drobosoft.DReader.data.UserSettings()
-                        viewModel.updateSettings { it.copy(termExplanationProviderId = defaults.termExplanationProviderId, useWiktionaryFallback = defaults.useWiktionaryFallback) }
+                        viewModel.updateSettings { it.copy(termExplanationProviderId = defaults.termExplanationProviderId, wordExplanationMode = defaults.wordExplanationMode) }
                     }) }
                     item {
                         SettingsGroupContainer {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text("AI Provider:", modifier = Modifier.weight(0.4f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                    Box(modifier = Modifier.weight(0.6f)) {
-                                        var expanded by remember { mutableStateOf(false) }
-                                        val selectedId = settings.termExplanationProviderId
-                                        
-                                        val displayName = when {
-                                            selectedId == "none" -> "NONE (Wiktionary)"
-                                            selectedId == null -> settings.activeCustomAiProvider?.name ?: "DEFAULT AI"
-                                            else -> settings.customAiProviders.find { it.id == selectedId }?.name ?: "UNKNOWN"
-                                        }
-                                        
-                                        OutlinedButton(
-                                            onClick = { expanded = true },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            border = BorderStroke(1.5.dp, Color.Black),
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp)
-                                        ) {
-                                            Text(
-                                                text = displayName.uppercase(), 
-                                                color = Color.Black,
-                                                fontWeight = FontWeight.Black,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        
-                                        DropdownMenu(
-                                            expanded = expanded,
-                                            onDismissRequest = { expanded = false },
-                                            modifier = Modifier.background(Color.White).border(1.5.dp, Color.Black)
-                                        ) {
-                                            DropdownMenuItem(
-                                                text = { Text("NONE (Wiktionary only)", color = Color.Black, fontWeight = FontWeight.Bold) },
-                                                onClick = {
-                                                    viewModel.updateSettings { it.copy(termExplanationProviderId = "none") }
-                                                    expanded = false
-                                                }
-                                            )
-                                            HorizontalDivider(color = Color.Black, thickness = 1.dp)
-                                            settings.customAiProviders.forEach { provider ->
+                            ModeSelectorSetting(
+                                label = "Explanation Mode",
+                                options = listOf("Hybrid", "AI Only", "Wiktionary Only"),
+                                selectedOption = when (settings.wordExplanationMode) {
+                                    "ai_only" -> "AI Only"
+                                    "wiktionary_only" -> "Wiktionary Only"
+                                    else -> "Hybrid"
+                                },
+                                onOptionSelected = { mode ->
+                                    val value = when (mode) {
+                                        "AI Only" -> "ai_only"
+                                        "Wiktionary Only" -> "wiktionary_only"
+                                        else -> "hybrid"
+                                    }
+                                    viewModel.updateSettings { it.copy(wordExplanationMode = value) }
+                                }
+                            )
+                            if (settings.wordExplanationMode != "wiktionary_only") {
+                                HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("AI Provider:", modifier = Modifier.weight(0.4f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                        Box(modifier = Modifier.weight(0.6f)) {
+                                            var expanded by remember { mutableStateOf(false) }
+                                            val selectedId = settings.termExplanationProviderId
+                                            
+                                            val displayName = when {
+                                                selectedId == "none" -> "NONE (Wiktionary)"
+                                                selectedId == null -> settings.activeCustomAiProvider?.name ?: "DEFAULT AI"
+                                                else -> settings.customAiProviders.find { it.id == selectedId }?.name ?: "UNKNOWN"
+                                            }
+                                            
+                                            OutlinedButton(
+                                                onClick = { expanded = true },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                border = BorderStroke(1.5.dp, Color.Black),
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp)
+                                            ) {
+                                                Text(
+                                                    text = displayName.uppercase(), 
+                                                    color = Color.Black,
+                                                    fontWeight = FontWeight.Black,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            
+                                            DropdownMenu(
+                                                expanded = expanded,
+                                                onDismissRequest = { expanded = false },
+                                                modifier = Modifier.background(Color.White).border(1.5.dp, Color.Black)
+                                            ) {
                                                 DropdownMenuItem(
-                                                    text = { Text(provider.name.uppercase(), color = Color.Black, fontWeight = FontWeight.Bold) },
+                                                    text = { Text("NONE (Wiktionary only)", color = Color.Black, fontWeight = FontWeight.Bold) },
                                                     onClick = {
-                                                        viewModel.updateSettings { it.copy(termExplanationProviderId = provider.id) }
+                                                        viewModel.updateSettings { it.copy(termExplanationProviderId = "none") }
                                                         expanded = false
                                                     }
                                                 )
+                                                HorizontalDivider(color = Color.Black, thickness = 1.dp)
+                                                settings.customAiProviders.forEach { provider ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(provider.name.uppercase(), color = Color.Black, fontWeight = FontWeight.Bold) },
+                                                        onClick = {
+                                                            viewModel.updateSettings { it.copy(termExplanationProviderId = provider.id) }
+                                                            expanded = false
+                                                        }
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                            SwitchSetting("Fallback to Wiktionary", settings.useWiktionaryFallback) { enabled ->
-                                viewModel.updateSettings { it.copy(useWiktionaryFallback = enabled) }
                             }
                         }
                     }

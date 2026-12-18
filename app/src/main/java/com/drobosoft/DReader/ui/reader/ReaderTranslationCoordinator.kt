@@ -7,6 +7,7 @@ import com.drobosoft.DReader.data.CustomAiProvider
 import com.drobosoft.DReader.data.UserSettings
 import com.drobosoft.DReader.data.api.CronetManager
 import com.drobosoft.DReader.data.api.CustomAiTranslationProvider
+import com.drobosoft.DReader.data.api.DeepLOfficialEndpointProvider
 import com.drobosoft.DReader.data.api.DeepLOneshotProvider
 import com.drobosoft.DReader.data.api.GoogleTranslateProvider
 import com.drobosoft.DReader.data.api.LemmaResolver
@@ -136,17 +137,24 @@ internal class ReaderTranslationCoordinator(
         _selectedText.value = termStr
 
         val settings = currentSettings()
-        val activeProvider = settings.termExplanationProvider
-        val aiProvider = activeProvider?.takeIf {
-            settings.termExplanationProviderId != "none" && it.apiKey.isNotBlank()
+        val mode = settings.wordExplanationMode.lowercase()
+        val useWiktionary = mode != "ai_only"
+        val useAi = mode != "wiktionary_only"
+
+        val aiCandidates = if (useAi) {
+            val preferred = settings.termExplanationProvider
+            (listOfNotNull(preferred) + settings.orderedCustomAiProviders)
+                .distinctBy { it.id }
+                .filter { it.apiKey.isNotBlank() }
+        } else {
+            emptyList()
         }
-        val useWiktionary = settings.useWiktionaryFallback || aiProvider == null
         val sourceLanguage =
             currentBookLanguage()?.ifBlank { null } ?: settings.sourceLanguage
         val targetLanguage = settings.targetLanguage
         val effectiveContext = contextText.ifBlank { currentChapterTitle() }.take(1200)
         val wordCount = termStr.trim().split(Regex("\\s+")).size
-        val shouldTryWiktionary = useWiktionary && wordCount <= 2
+        val shouldTryWiktionary = useWiktionary && (wordCount <= 2 || aiCandidates.isEmpty())
 
         termExplanationJob?.cancel()
         termExplanationJob = scope.launch {
@@ -176,17 +184,25 @@ internal class ReaderTranslationCoordinator(
                     null
                 }
 
-                val aiDeferred = aiProvider?.let { provider ->
+                val aiDeferred = if (aiCandidates.isNotEmpty()) {
                     async(Dispatchers.IO) {
-                        fetchAiExplanationWithRetry(
-                            provider = provider,
-                            termStr = termStr,
-                            contextText = effectiveContext,
-                            sourceLanguage = sourceLanguage,
-                            targetLanguage = targetLanguage,
-                            settings = settings,
-                        )
+                        var lastRes: Result<TermExplanation>? = null
+                        for (candidate in aiCandidates) {
+                            val res = fetchAiExplanationWithRetry(
+                                provider = candidate,
+                                termStr = termStr,
+                                contextText = effectiveContext,
+                                sourceLanguage = sourceLanguage,
+                                targetLanguage = targetLanguage,
+                                settings = settings,
+                            )
+                            if (res.isSuccess) return@async res
+                            lastRes = res
+                        }
+                        lastRes ?: Result.failure(Exception("AI lookup failed"))
                     }
+                } else {
+                    null
                 }
 
                 val wikiEntry = wikiDeferred?.await()
@@ -430,7 +446,7 @@ internal class ReaderTranslationCoordinator(
                             it.copy(providerStarts = it.providerStarts + 1)
                         }
                         val texts = batch.map { it.text }
-                        val results =
+                        val results = try {
                             if (
                                 settings.translationProvider
                                     .equals("custom", true) &&
@@ -448,6 +464,18 @@ internal class ReaderTranslationCoordinator(
                                     reasoningEffort = settings.reasoningEffort,
                                 )
                             }
+                        } catch (e: Exception) {
+                            if (settings.fallbackToGoogleTranslate && !settings.translationProvider.equals("google", true)) {
+                                GoogleTranslateProvider().translateBatch(
+                                    texts = texts,
+                                    sourceLanguage = settings.sourceLanguage,
+                                    targetLanguage = settings.targetLanguage,
+                                    reasoningEffort = settings.reasoningEffort,
+                                )
+                            } else {
+                                throw e
+                            }
+                        }
                         if (
                             cacheIdentity !=
                             TranslationCacheKey.settingsIdentity(currentSettings())
@@ -630,7 +658,7 @@ internal class ReaderTranslationCoordinator(
                         null,
                     )
                 }
-                val rawTranslated =
+                val rawTranslated = try {
                     if (
                         settings.translationProvider
                             .equals("custom", true) &&
@@ -644,6 +672,17 @@ internal class ReaderTranslationCoordinator(
                             targetLanguage = settings.targetLanguage,
                         )
                     }
+                } catch (e: Exception) {
+                    if (settings.fallbackToGoogleTranslate && !settings.translationProvider.equals("google", true)) {
+                        GoogleTranslateProvider().translate(
+                            text = text,
+                            sourceLanguage = settings.sourceLanguage,
+                            targetLanguage = settings.targetLanguage,
+                        )
+                    } else {
+                        throw e
+                    }
+                }
                 if (
                     cacheIdentity !=
                     TranslationCacheKey.settingsIdentity(currentSettings())
@@ -717,9 +756,16 @@ internal class ReaderTranslationCoordinator(
     ): TranslationProvider =
         when (settings.translationProvider.lowercase()) {
             "google" -> GoogleTranslateProvider()
-            "deepl" -> DeepLOneshotProvider(
-                client = CronetManager.getCallFactory(context)
-            )
+            "deepl" -> if (settings.deepLServerUrl.isNotBlank()) {
+                DeepLOfficialEndpointProvider(
+                    serverUrl = settings.deepLServerUrl,
+                    apiKey = settings.deepLApiKey,
+                )
+            } else {
+                DeepLOneshotProvider(
+                    client = CronetManager.getCallFactory(context)
+                )
+            }
             "custom" -> {
                 val active = settings.activeCustomAiProvider
                 if (active != null) {
