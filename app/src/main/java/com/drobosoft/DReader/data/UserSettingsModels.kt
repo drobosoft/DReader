@@ -53,6 +53,7 @@ data class UserSettings(
     // Display
     val fontSize: Int = 20,
     val lineSpacing: Float = 1.2f,
+    val paragraphSpacing: Int = 8,
     val margin: Int = 16,
     val leftMargin: Int = 16,
     val rightMargin: Int = 16,
@@ -77,12 +78,15 @@ data class UserSettings(
     val sansSerifFont: String = "Roboto",
     val monospaceFont: String = "Consolas",
 
-    // Controls
+    // Controls & Device
     val useHwButtons: Boolean = true,
     val reverseHwButtons: Boolean = false,
     val useEdgeZones: Boolean = true,
+    val oneHandedTapMode: Boolean = false,
     val edgeZoneWidth: Float = 0.15f,
     val longPressDuration: Long = 500L,
+    val keepScreenOn: Boolean = false,
+    val screenOrientation: String = "auto", // "auto" | "portrait" | "landscape"
 
     // Translation
     val translationProvider: String = "google",

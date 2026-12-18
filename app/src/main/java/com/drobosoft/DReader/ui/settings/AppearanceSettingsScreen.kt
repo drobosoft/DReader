@@ -175,6 +175,7 @@ fun AppearanceSettingsScreen(
                     viewModel.updateSettings {
                         it.copy(
                             lineSpacing = defaults.lineSpacing,
+                            paragraphSpacing = defaults.paragraphSpacing,
                             paragraphIndent = defaults.paragraphIndent,
                             customParagraphIndent = defaults.customParagraphIndent,
                             textAlignment = defaults.textAlignment,
@@ -193,6 +194,17 @@ fun AppearanceSettingsScreen(
                     steps = 21,
                     stepSize = 0.1f,
                     defaultDisplayValue = "1.2"
+                )
+                SettingsRowDivider()
+                IntSliderWithDefaultTick(
+                    label = "Paragraph Spacing",
+                    value = settings.paragraphSpacing,
+                    valueRange = 0f..24f,
+                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(paragraphSpacing = v) } },
+                    displayValue = "${settings.paragraphSpacing} px",
+                    defaultValue = 8,
+                    step = 2,
+                    defaultDisplayValue = "8 px"
                 )
                 SettingsRowDivider()
                 SettingsSwitchRow(

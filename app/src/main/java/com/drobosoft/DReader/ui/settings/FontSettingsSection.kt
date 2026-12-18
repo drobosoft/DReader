@@ -15,6 +15,7 @@ internal fun LazyListScope.fontSettingsSection(
                 viewModel.updateSettings {
                     it.copy(
                         fontFamily = defaults.fontFamily,
+                        overrideBookFont = defaults.overrideBookFont,
                         translationFontFamily = defaults.translationFontFamily,
                         serifFont = defaults.serifFont,
                         sansSerifFont = defaults.sansSerifFont,
@@ -33,6 +34,13 @@ internal fun LazyListScope.fontSettingsSection(
                     "Monospace Font" to "Monospace Font"
                 ),
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(fontFamily = font) } }
+            )
+            SettingsRowDivider()
+            SettingsSwitchRow(
+                title = "Override Book Font",
+                subtitle = "Force selected font even if EPUB specifies its own",
+                checked = settings.overrideBookFont,
+                onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(overrideBookFont = enabled) } }
             )
             SettingsRowDivider()
             SettingsComboRow(

@@ -18,6 +18,15 @@ fun ControlSettingsScreen(
     availableSections: List<SettingsSection> = SettingsSection.EpubSections
 ) {
     val settings by viewModel.settings.collectAsState()
+    val orientationOptions = listOf(
+        "auto" to "Auto",
+        "portrait" to "Portrait",
+        "landscape" to "Landscape"
+    )
+    val selectedOrientationLabel = orientationOptions
+        .firstOrNull { it.first.equals(settings.screenOrientation, ignoreCase = true) }
+        ?.second ?: "Auto"
+
     SettingsScreenFrame(
         SettingsSection.Controls,
         onBack,
@@ -28,7 +37,7 @@ fun ControlSettingsScreen(
         item {
             SettingsPanelIntro(
                 title = "Controls & Gestures",
-                description = "Configure hardware page-turn keys, tap zones, and long-press behavior."
+                description = "Configure hardware page-turn keys, tap zones, long-press, and screen behavior."
             )
         }
         item {
@@ -68,6 +77,7 @@ fun ControlSettingsScreen(
                     viewModel.updateSettings {
                         it.copy(
                             useEdgeZones = defaults.useEdgeZones,
+                            oneHandedTapMode = defaults.oneHandedTapMode,
                             edgeZoneWidth = defaults.edgeZoneWidth
                         )
                     }
@@ -80,6 +90,14 @@ fun ControlSettingsScreen(
                     onCheckedChange = { value -> viewModel.updateSettings { it.copy(useEdgeZones = value) } }
                 )
                 SettingsRowDivider()
+                SettingsSwitchRow(
+                    title = "One-Handed Tap Mode",
+                    subtitle = "Both left and right edges advance to the next page",
+                    checked = settings.oneHandedTapMode,
+                    enabled = settings.useEdgeZones,
+                    onCheckedChange = { value -> viewModel.updateSettings { it.copy(oneHandedTapMode = value) } }
+                )
+                SettingsRowDivider()
                 SliderSetting(
                     label = "Edge Zone Width",
                     value = settings.edgeZoneWidth,
@@ -90,6 +108,34 @@ fun ControlSettingsScreen(
                     steps = 6,
                     stepSize = 0.05f,
                     defaultDisplayValue = "15%"
+                )
+            }
+        }
+        item {
+            SettingsBoxedList(
+                title = "Display & Power",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            keepScreenOn = defaults.keepScreenOn,
+                            screenOrientation = defaults.screenOrientation
+                        )
+                    }
+                }
+            ) {
+                SettingsSwitchRow(
+                    title = "Keep Screen On",
+                    subtitle = "Prevent display sleep while reading",
+                    checked = settings.keepScreenOn,
+                    onCheckedChange = { value -> viewModel.updateSettings { it.copy(keepScreenOn = value) } }
+                )
+                SettingsRowDivider()
+                SettingsComboRow(
+                    title = "Screen Orientation",
+                    selectedLabel = selectedOrientationLabel,
+                    options = orientationOptions,
+                    onOptionSelected = { value -> viewModel.updateSettings { it.copy(screenOrientation = value) } }
                 )
             }
         }
