@@ -76,6 +76,7 @@ data class UserSettings(
     val overrideBookFont: Boolean = false,
     val minFontSize: Int = 14,
     val fontWeight: Int = 500,
+    val fontContrast: Int = 0,
     val fontFamily: String = "Original Book Font",
     val serifFont: String = "Bitter",
     val sansSerifFont: String = "Roboto",
@@ -129,7 +130,7 @@ data class UserSettings(
 
     // E-ink
     val booxOptimization: Boolean = true,
-    val refreshMode: String = "FAST",
+    val refreshMode: String = "QUALITY",
     val fullRefreshInterval: Int = 5,
     val isLoaded: Boolean = false
 ) {

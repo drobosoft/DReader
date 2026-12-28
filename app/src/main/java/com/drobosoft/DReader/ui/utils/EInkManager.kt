@@ -1,15 +1,8 @@
 package com.drobosoft.DReader.ui.utils
 
 import android.os.Build
-import android.util.Log
 import android.view.View
 import java.lang.reflect.Method
-
-internal fun epdModeCandidates(mode: RefreshMode): List<String> = when (mode) {
-    RefreshMode.FAST -> listOf("GU", "MODE_A2")
-    RefreshMode.QUALITY -> listOf("REGAL", "MODE_REGAL")
-    RefreshMode.FULL -> listOf("GC", "MODE_GC")
-}
 
 enum class RefreshMode {
     FAST,
@@ -21,13 +14,23 @@ interface EInkManager {
     fun requestRefresh(view: View, mode: RefreshMode)
 
     companion object {
+        private val EINK_MANUFACTURERS = listOf(
+            "ONYX", "BOOX", "BOYUE", "MEEBOOK", "BIGME", "HISENSE", "SUPERNOTE", "POCKETBOOK", "KINDLE"
+        )
+
         fun isEInkDevice(): Boolean {
-            val manufacturer = (Build.MANUFACTURER ?: "").uppercase()
-            return manufacturer.contains("ONYX")
+            val id = "${Build.MANUFACTURER} ${Build.BRAND} ${Build.MODEL}".uppercase()
+            return EINK_MANUFACTURERS.any { id.contains(it) }
         }
 
-        fun create(): EInkManager =
-            if (isEInkDevice()) BooxEInkManager() else DummyEInkManager()
+        fun create(): EInkManager {
+            val manufacturer = Build.MANUFACTURER.uppercase()
+            return if (manufacturer.contains("ONYX")) {
+                BooxEInkManager()
+            } else {
+                DummyEInkManager()
+            }
+        }
     }
 }
 
@@ -40,82 +43,41 @@ class DummyEInkManager : EInkManager {
  */
 class BooxEInkManager : EInkManager {
 
-    private data class EpdApi(
-        val modeClass: Class<*>,
-        val setDefaultMode: Method,
-        val invalidateWithMode: Method?
-    )
+    private var epdControllerClass: Class<*>? = null
+    private var setUpdateModeMethod: Method? = null
+    private var epdModeEnum: Class<*>? = null
 
-    private val epdApi: EpdApi? = loadEpdApi()
-
-    private fun loadEpdApi(): EpdApi? {
-        val apiVariants = listOf(
-            Triple(
-                "com.onyx.android.sdk.api.device.epd.EpdController",
-                "com.onyx.android.sdk.api.device.epd.UpdateMode",
-                "setViewDefaultUpdateMode"
-            ),
-            Triple(
-                "com.onyx.android.sdk.api.device.EPDController",
-                "com.onyx.android.sdk.api.device.epd.EPDMode",
-                "setUpdateMode"
-            )
-        )
-        var lastFailure: Exception? = null
-
-        for ((controllerName, modeName, setterName) in apiVariants) {
-            try {
-                val controllerClass = Class.forName(controllerName)
-                val modeClass = Class.forName(modeName)
-                val setter = controllerClass.getMethod(setterName, View::class.java, modeClass)
-                val invalidate = try {
-                    controllerClass.getMethod("invalidate", View::class.java, modeClass)
-                } catch (_: NoSuchMethodException) {
-                    null
-                }
-                Log.i(TAG, "Using Onyx EPD API $controllerName.$setterName")
-                return EpdApi(modeClass, setter, invalidate)
-            } catch (failure: ReflectiveOperationException) {
-                lastFailure = failure
-            } catch (failure: LinkageError) {
-                Log.w(TAG, "Could not load Onyx EPD API $controllerName", failure)
-            }
+    init {
+        try {
+            epdControllerClass = Class.forName("com.onyx.android.sdk.api.device.EPDController")
+            epdModeEnum = Class.forName("com.onyx.android.sdk.api.device.epd.EPDMode")
+            setUpdateModeMethod = epdControllerClass?.getMethod("setUpdateMode", View::class.java, epdModeEnum)
+        } catch (e: Exception) {
+            // Onyx SDK not bundled; Boox E-Ink Center controls refresh mode externally
         }
-
-        Log.w(TAG, "Onyx EPD API unavailable; using Android invalidate() fallback", lastFailure)
-        return null
     }
 
     override fun requestRefresh(view: View, mode: RefreshMode) {
-        val api = epdApi
-        if (api == null) {
-            view.invalidate()
-            return
-        }
-
         try {
-            val candidates = epdModeCandidates(mode)
-            val onyxMode = api.modeClass.enumConstants
-                ?.firstOrNull { it.toString() in candidates }
-            if (onyxMode == null) {
-                Log.w(TAG, "Onyx EPD mode unavailable for $mode; expected one of $candidates")
+            val onyxMode = mapToOnyxMode(mode)
+            if (onyxMode != null && setUpdateModeMethod != null) {
+                setUpdateModeMethod?.invoke(null, view, onyxMode)
                 view.invalidate()
-                return
-            }
-
-            if (mode == RefreshMode.FULL && api.invalidateWithMode != null) {
-                api.invalidateWithMode.invoke(null, view, onyxMode)
             } else {
-                api.setDefaultMode.invoke(null, view, onyxMode)
                 view.invalidate()
             }
-        } catch (failure: Exception) {
-            Log.e(TAG, "Onyx EPD refresh failed for $mode; using Android invalidate() fallback", failure)
+        } catch (e: Exception) {
             view.invalidate()
         }
     }
 
-    private companion object {
-        const val TAG = "BooxEInkManager"
+    private fun mapToOnyxMode(mode: RefreshMode): Any? {
+        val enumConstants = epdModeEnum?.enumConstants ?: return null
+        val modeName = when (mode) {
+            RefreshMode.FAST -> "MODE_A2"
+            RefreshMode.QUALITY -> "MODE_REGAL"
+            RefreshMode.FULL -> "MODE_GC"
+        }
+        return enumConstants.firstOrNull { it.toString() == modeName }
     }
 }

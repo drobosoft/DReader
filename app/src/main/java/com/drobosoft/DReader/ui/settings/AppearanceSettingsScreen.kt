@@ -5,7 +5,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import com.drobosoft.DReader.data.UserSettings
+import com.drobosoft.DReader.ui.utils.EInkManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -17,6 +19,7 @@ fun AppearanceSettingsScreen(
     availableSections: List<SettingsSection> = SettingsSection.EpubSections
 ) {
     val settings by viewModel.settings.collectAsState()
+    val isEInk = remember { EInkManager.isEInkDevice() }
 
     SettingsScreenFrame(
         SettingsSection.Appearance,
@@ -41,6 +44,7 @@ fun AppearanceSettingsScreen(
                             fontSize = defaults.fontSize,
                             minFontSize = defaults.minFontSize,
                             fontWeight = defaults.fontWeight,
+                            fontContrast = defaults.fontContrast,
                             translationFontSize = defaults.translationFontSize
                         )
                     }
@@ -78,6 +82,19 @@ fun AppearanceSettingsScreen(
                     step = 10,
                     defaultDisplayValue = "500"
                 )
+                if (isEInk) {
+                    SettingsRowDivider()
+                    IntSliderWithDefaultTick(
+                        label = "Contrast",
+                        value = settings.fontContrast,
+                        valueRange = 0f..10f,
+                        onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(fontContrast = v) } },
+                        displayValue = if (settings.fontContrast == 0) "Off" else "+${settings.fontContrast}",
+                        defaultValue = 0,
+                        step = 1,
+                        defaultDisplayValue = "Off"
+                    )
+                }
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
                     label = "Translation",
