@@ -10,6 +10,12 @@ enum class RefreshMode {
     FULL
 }
 
+internal fun epdModeName(mode: RefreshMode): String = when (mode) {
+    RefreshMode.FAST -> "MODE_A2"
+    RefreshMode.QUALITY -> "MODE_REGAL"
+    RefreshMode.FULL -> "MODE_GC"
+}
+
 interface EInkManager {
     fun requestRefresh(view: View, mode: RefreshMode)
 
@@ -73,11 +79,7 @@ class BooxEInkManager : EInkManager {
 
     private fun mapToOnyxMode(mode: RefreshMode): Any? {
         val enumConstants = epdModeEnum?.enumConstants ?: return null
-        val modeName = when (mode) {
-            RefreshMode.FAST -> "MODE_A2"
-            RefreshMode.QUALITY -> "MODE_REGAL"
-            RefreshMode.FULL -> "MODE_GC"
-        }
+        val modeName = epdModeName(mode)
         return enumConstants.firstOrNull { it.toString() == modeName }
     }
 }

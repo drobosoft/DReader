@@ -16,6 +16,7 @@ import org.jsoup.nodes.Entities
 import org.jsoup.parser.Parser
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import java.util.zip.ZipFile
 
 private const val EpubArchiveFileName = "book.epub"
@@ -255,6 +256,16 @@ object EpubEngine {
         } else {
             ""
         }
+        val fontContrastCss = if (settings.fontContrast > 0) {
+            """
+                body, p, div, span, li, h1, h2, h3, h4, h5, h6 {
+                    -webkit-text-stroke: ${"%.2f".format(Locale.US, settings.fontContrast.coerceIn(0, 10) * 0.05f)}px #000000 !important;
+                    text-rendering: optimizeLegibility !important;
+                }
+            """.trimIndent()
+        } else {
+            ""
+        }
 
         return """
             $customFontFaceCss
@@ -294,6 +305,7 @@ object EpubEngine {
                 font-weight: var(--dreader-font-weight) !important;
                 ${if (settings.overrideBookFont && fontFamilyName != "inherit") "font-family: var(--dreader-font-family) !important;" else ""}
             }
+            $fontContrastCss
             #dreader-paginator {
                 box-sizing: border-box !important;
                 position: absolute !important;

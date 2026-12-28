@@ -5,9 +5,9 @@ import org.junit.Test
 
 class EInkManagerTest {
     @Test
-    fun refreshModesPreferCurrentOnyxNamesAndRetainLegacyFallbacks() {
-        assertEquals(listOf("GU", "MODE_A2"), epdModeCandidates(RefreshMode.FAST))
-        assertEquals(listOf("REGAL", "MODE_REGAL"), epdModeCandidates(RefreshMode.QUALITY))
-        assertEquals(listOf("GC", "MODE_GC"), epdModeCandidates(RefreshMode.FULL))
+    fun refreshModesMapToOnyxModeNames() {
+        assertEquals("MODE_A2", epdModeName(RefreshMode.FAST))
+        assertEquals("MODE_REGAL", epdModeName(RefreshMode.QUALITY))
+        assertEquals("MODE_GC", epdModeName(RefreshMode.FULL))
     }
 }

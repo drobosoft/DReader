@@ -42,6 +42,7 @@ class UserPreferencesRepository(
         val OVERRIDE_BOOK_FONT = booleanPreferencesKey("override_book_font")
         val MIN_FONT_SIZE = intPreferencesKey("min_font_size")
         val FONT_WEIGHT = intPreferencesKey("font_weight")
+        val FONT_CONTRAST = intPreferencesKey("font_contrast")
         val FONT_FAMILY = stringPreferencesKey("font_family")
         val SERIF_FONT = stringPreferencesKey("serif_font")
         val SANS_SERIF_FONT = stringPreferencesKey("sans_serif_font")
@@ -176,6 +177,7 @@ class UserPreferencesRepository(
             overrideBookFont = prefs[Keys.OVERRIDE_BOOK_FONT] ?: false,
             minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 14,
             fontWeight = prefs[Keys.FONT_WEIGHT] ?: 500,
+            fontContrast = prefs[Keys.FONT_CONTRAST] ?: 0,
             customSpacing = prefs[Keys.CUSTOM_SPACING] ?: false,
             characterSpacing = prefs[Keys.CHARACTER_SPACING] ?: 0,
             wordSpacing = prefs[Keys.WORD_SPACING] ?: 0,
@@ -212,7 +214,7 @@ class UserPreferencesRepository(
             pdfCropLeftPct = prefs[Keys.PDF_CROP_LEFT_PCT] ?: 0f,
             pdfCropRightPct = prefs[Keys.PDF_CROP_RIGHT_PCT] ?: 0f,
             booxOptimization = true, // Forced Boox optimization
-            refreshMode = prefs[Keys.REFRESH_MODE] ?: "FAST",
+            refreshMode = prefs[Keys.REFRESH_MODE] ?: "QUALITY",
             fullRefreshInterval = prefs[Keys.FULL_REFRESH_INTERVAL] ?: 5,
             isLoaded = true
         )
@@ -254,6 +256,7 @@ class UserPreferencesRepository(
                 overrideBookFont = prefs[Keys.OVERRIDE_BOOK_FONT] ?: false,
                 minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 8,
                 fontWeight = prefs[Keys.FONT_WEIGHT] ?: 500,
+                fontContrast = prefs[Keys.FONT_CONTRAST] ?: 0,
                 customSpacing = prefs[Keys.CUSTOM_SPACING] ?: false,
                 characterSpacing = prefs[Keys.CHARACTER_SPACING] ?: 0,
                 wordSpacing = prefs[Keys.WORD_SPACING] ?: 0,
@@ -290,7 +293,7 @@ class UserPreferencesRepository(
                 pdfCropLeftPct = prefs[Keys.PDF_CROP_LEFT_PCT] ?: 0f,
                 pdfCropRightPct = prefs[Keys.PDF_CROP_RIGHT_PCT] ?: 0f,
                 booxOptimization = true,
-                refreshMode = prefs[Keys.REFRESH_MODE] ?: "FAST",
+                refreshMode = prefs[Keys.REFRESH_MODE] ?: "QUALITY",
                 fullRefreshInterval = prefs[Keys.FULL_REFRESH_INTERVAL] ?: 5
             )
             val updated = update(current)
@@ -325,6 +328,7 @@ class UserPreferencesRepository(
             prefs[Keys.OVERRIDE_BOOK_FONT] = updated.overrideBookFont
             prefs[Keys.MIN_FONT_SIZE] = updated.minFontSize
             prefs[Keys.FONT_WEIGHT] = updated.fontWeight
+            prefs[Keys.FONT_CONTRAST] = updated.fontContrast
             prefs[Keys.CUSTOM_SPACING] = updated.customSpacing
             prefs[Keys.CHARACTER_SPACING] = updated.characterSpacing
             prefs[Keys.WORD_SPACING] = updated.wordSpacing

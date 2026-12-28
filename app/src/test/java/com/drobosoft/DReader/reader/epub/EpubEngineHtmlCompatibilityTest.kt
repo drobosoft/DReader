@@ -117,4 +117,16 @@ class EpubEngineHtmlCompatibilityTest {
         assertFalse(disabledCss.contains("letter-spacing:"))
         assertFalse(disabledCss.contains("word-spacing:"))
     }
+
+    @Test
+    fun fontContrastCssIsOnlyAppliedWhenEnabledAndIsClamped() {
+        val enabledCss = EpubEngine.buildReaderCss(UserSettings(fontContrast = 7))
+        val clampedCss = EpubEngine.buildReaderCss(UserSettings(fontContrast = 100))
+        val disabledCss = EpubEngine.buildReaderCss(UserSettings(fontContrast = 0))
+
+        assertTrue(enabledCss.contains("-webkit-text-stroke: 0.35px #000000 !important;"))
+        assertTrue(enabledCss.contains("text-rendering: optimizeLegibility !important;"))
+        assertTrue(clampedCss.contains("-webkit-text-stroke: 0.50px #000000 !important;"))
+        assertFalse(disabledCss.contains("-webkit-text-stroke:"))
+    }
 }
