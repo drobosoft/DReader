@@ -46,6 +46,9 @@ class UserPreferencesRepository(
         val SERIF_FONT = stringPreferencesKey("serif_font")
         val SANS_SERIF_FONT = stringPreferencesKey("sans_serif_font")
         val MONOSPACE_FONT = stringPreferencesKey("monospace_font")
+        val CUSTOM_SPACING = booleanPreferencesKey("custom_spacing")
+        val CHARACTER_SPACING = intPreferencesKey("character_spacing")
+        val WORD_SPACING = intPreferencesKey("word_spacing")
         
         val USE_HW_BUTTONS = booleanPreferencesKey("use_hw_buttons")
         val REVERSE_HW_BUTTONS = booleanPreferencesKey("reverse_hw_buttons")
@@ -172,7 +175,10 @@ class UserPreferencesRepository(
             translationFontFamily = prefs[Keys.TRANSLATION_FONT_FAMILY] ?: "Sans-Serif Font",
             overrideBookFont = prefs[Keys.OVERRIDE_BOOK_FONT] ?: false,
             minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 14,
-            fontWeight = prefs[Keys.FONT_WEIGHT] ?: 400,
+            fontWeight = prefs[Keys.FONT_WEIGHT] ?: 500,
+            customSpacing = prefs[Keys.CUSTOM_SPACING] ?: false,
+            characterSpacing = prefs[Keys.CHARACTER_SPACING] ?: 0,
+            wordSpacing = prefs[Keys.WORD_SPACING] ?: 0,
             fontFamily = prefs[Keys.FONT_FAMILY] ?: "Original Book Font",
             serifFont = prefs[Keys.SERIF_FONT] ?: "Bitter",
             sansSerifFont = prefs[Keys.SANS_SERIF_FONT] ?: "Roboto",
@@ -247,7 +253,10 @@ class UserPreferencesRepository(
                 translationFontFamily = prefs[Keys.TRANSLATION_FONT_FAMILY] ?: "Sans-Serif Font",
                 overrideBookFont = prefs[Keys.OVERRIDE_BOOK_FONT] ?: false,
                 minFontSize = prefs[Keys.MIN_FONT_SIZE] ?: 8,
-                fontWeight = prefs[Keys.FONT_WEIGHT] ?: 400,
+                fontWeight = prefs[Keys.FONT_WEIGHT] ?: 500,
+                customSpacing = prefs[Keys.CUSTOM_SPACING] ?: false,
+                characterSpacing = prefs[Keys.CHARACTER_SPACING] ?: 0,
+                wordSpacing = prefs[Keys.WORD_SPACING] ?: 0,
                 fontFamily = prefs[Keys.FONT_FAMILY] ?: "Original Book Font",
                 serifFont = prefs[Keys.SERIF_FONT] ?: "Bitter",
                 sansSerifFont = prefs[Keys.SANS_SERIF_FONT] ?: "Roboto",
@@ -316,6 +325,9 @@ class UserPreferencesRepository(
             prefs[Keys.OVERRIDE_BOOK_FONT] = updated.overrideBookFont
             prefs[Keys.MIN_FONT_SIZE] = updated.minFontSize
             prefs[Keys.FONT_WEIGHT] = updated.fontWeight
+            prefs[Keys.CUSTOM_SPACING] = updated.customSpacing
+            prefs[Keys.CHARACTER_SPACING] = updated.characterSpacing
+            prefs[Keys.WORD_SPACING] = updated.wordSpacing
             prefs[Keys.FONT_FAMILY] = updated.fontFamily
             prefs[Keys.SERIF_FONT] = updated.serifFont
             prefs[Keys.SANS_SERIF_FONT] = updated.sansSerifFont

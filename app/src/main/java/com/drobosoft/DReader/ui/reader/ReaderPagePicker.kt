@@ -2,11 +2,13 @@ package com.drobosoft.DReader.ui.reader
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
@@ -87,7 +89,7 @@ internal fun CompactReaderProgressBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -101,33 +103,33 @@ internal fun CompactReaderProgressBar(
             if (canGoBack) {
                 IconButton(
                     onClick = onGoBack,
-                    modifier = Modifier.align(Alignment.CenterEnd).size(28.dp)
+                    modifier = Modifier.align(Alignment.CenterEnd).size(30.dp)
                 ) {
                     Icon(
                         Icons.Default.History,
                         contentDescription = "Return to previous position",
                         tint = Color.Black,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().height(34.dp),
+            modifier = Modifier.fillMaxWidth().height(38.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (totalNavigationPositions > 1) {
                 IconButton(
                     onClick = onPreviousPosition,
                     enabled = currentNavigationPosition > 1,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(38.dp)
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Previous ${navigationUnit.name.lowercase()}",
                         tint = if (currentNavigationPosition > 1) Color.Black else Color.Gray,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -145,23 +147,28 @@ internal fun CompactReaderProgressBar(
                 },
                 valueRange = 0f..1f,
                 modifier = Modifier.weight(1f),
-                thumb = { EInkSliderThumb() },
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 14.dp, height = 24.dp)
+                            .background(Color.White, RoundedCornerShape(2.dp))
+                            .border(1.5.dp, Color.Black, RoundedCornerShape(2.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.fillMaxHeight(0.55f).width(2.dp).background(Color.Black))
+                    }
+                },
                 track = { sliderState ->
-                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(28.dp)) {
                         val centerY = size.height / 2f
                         val fraction = sliderState.value.coerceIn(0f, 1f)
-                        drawLine(Color.Black, Offset(0f, centerY), Offset(size.width, centerY), 1.dp.toPx())
+                        drawLine(Color.Black, Offset(0f, centerY), Offset(size.width, centerY), 1.5.dp.toPx())
                         if (fraction > 0f) {
-                            drawLine(Color.Black, Offset(0f, centerY), Offset(size.width * fraction, centerY), 4.dp.toPx())
+                            drawLine(Color.Black, Offset(0f, centerY), Offset(size.width * fraction, centerY), 5.dp.toPx())
                         }
                         progress.chapterMarkers.forEach { markerPos ->
                             val x = markerPos.coerceIn(0f, 1f) * size.width
-                            drawLine(
-                                color = Color.Black,
-                                start = Offset(x, centerY - 5.dp.toPx()),
-                                end = Offset(x, centerY + 5.dp.toPx()),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
+                            drawLine(Color.White, Offset(x, centerY - 5.dp.toPx()), Offset(x, centerY + 5.dp.toPx()), 2.5.dp.toPx())
                         }
                     }
                 }
@@ -170,13 +177,13 @@ internal fun CompactReaderProgressBar(
                 IconButton(
                     onClick = onNextPosition,
                     enabled = currentNavigationPosition < totalNavigationPositions,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(38.dp)
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = "Next ${navigationUnit.name.lowercase()}",
                         tint = if (currentNavigationPosition < totalNavigationPositions) Color.Black else Color.Gray,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -316,12 +323,7 @@ internal fun ReaderPagePicker(
                         }
                         progress.chapterMarkers.forEach { markerPos ->
                             val x = markerPos.coerceIn(0f, 1f) * size.width
-                            drawLine(
-                                color = Color.Black,
-                                start = Offset(x, centerY - 5.dp.toPx()),
-                                end = Offset(x, centerY + 5.dp.toPx()),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
+                            drawLine(color = Color.White, start = Offset(x, centerY - 5.dp.toPx()), end = Offset(x, centerY + 5.dp.toPx()), strokeWidth = 2.dp.toPx())
                         }
                     }
                 }

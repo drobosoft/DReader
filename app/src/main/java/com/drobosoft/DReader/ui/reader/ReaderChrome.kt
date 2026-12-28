@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
@@ -200,6 +201,12 @@ fun ReaderMenu(
     onOpenTOC: () -> Unit,
     availableSettingsSections: List<SettingsSection>,
     onOpenSettingsSection: (SettingsSection) -> Unit,
+    settings: UserSettings,
+    showTranslations: Boolean,
+    manualTranslation: Boolean,
+    activeQuickBar: QuickSettingsBarType,
+    onActiveQuickBarChange: (QuickSettingsBarType) -> Unit,
+    onUpdateSettings: ((UserSettings) -> UserSettings) -> Unit,
     currentNavigationPosition: Int,
     totalNavigationPositions: Int,
     navigationUnit: ReaderPositionUnit,
@@ -210,8 +217,6 @@ fun ReaderMenu(
     isPositionPending: Boolean,
     canGoBack: Boolean,
     onGoBack: () -> Unit,
-    showTranslations: Boolean = false,
-    manualTranslation: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -243,18 +248,62 @@ fun ReaderMenu(
                     onClick = {}
                 )
         ) {
-            CompactReaderProgressBar(
-                currentNavigationPosition = currentNavigationPosition,
-                totalNavigationPositions = totalNavigationPositions,
-                navigationUnit = navigationUnit,
-                progress = progress,
-                onPreviousPosition = onPreviousPosition,
-                onNextPosition = onNextPosition,
-                onSeekFraction = onSeekFraction,
-                isPositionPending = isPositionPending,
-                canGoBack = canGoBack,
-                onGoBack = onGoBack
-            )
+            when (activeQuickBar) {
+                QuickSettingsBarType.NONE -> CompactReaderProgressBar(
+                    currentNavigationPosition = currentNavigationPosition,
+                    totalNavigationPositions = totalNavigationPositions,
+                    navigationUnit = navigationUnit,
+                    progress = progress,
+                    onPreviousPosition = onPreviousPosition,
+                    onNextPosition = onNextPosition,
+                    onSeekFraction = onSeekFraction,
+                    isPositionPending = isPositionPending,
+                    canGoBack = canGoBack,
+                    onGoBack = onGoBack
+                )
+                QuickSettingsBarType.TYPE_LAYOUT -> QuickTypeLayoutBar(
+                    fontSize = settings.fontSize,
+                    minFontSize = settings.minFontSize,
+                    fontWeight = settings.fontWeight,
+                    onFontSizeChange = { fontSize ->
+                        onUpdateSettings { it.copy(fontSize = fontSize) }
+                    },
+                    onMinFontSizeChange = { minFontSize ->
+                        onUpdateSettings { it.copy(minFontSize = minFontSize) }
+                    },
+                    onFontWeightChange = { fontWeight ->
+                        onUpdateSettings { it.copy(fontWeight = fontWeight) }
+                    },
+                    onMoreSettings = {
+                        onClose()
+                        onOpenSettingsSection(SettingsSection.Appearance)
+                    }
+                )
+                QuickSettingsBarType.TRANSLATION -> QuickTranslationBar(
+                    showTranslations = showTranslations,
+                    manualTranslation = manualTranslation,
+                    onToggleAutoTranslation = { enabled ->
+                        onUpdateSettings {
+                            it.copy(
+                                showTranslations = enabled,
+                                manualTranslation = if (enabled) false else it.manualTranslation
+                            )
+                        }
+                    },
+                    onToggleManualTranslation = { enabled ->
+                        onUpdateSettings {
+                            it.copy(
+                                manualTranslation = enabled,
+                                showTranslations = if (enabled) false else it.showTranslations
+                            )
+                        }
+                    },
+                    onMoreSettings = {
+                        onClose()
+                        onOpenSettingsSection(SettingsSection.Translation)
+                    }
+                )
+            }
             HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
             Row(
                 modifier = Modifier
@@ -266,22 +315,33 @@ fun ReaderMenu(
                 ReaderMenuIcon(Icons.AutoMirrored.Default.List, "Table of contents") { onClose(); onOpenTOC() }
 
                 availableSettingsSections.forEach { section ->
-                    val isTranslation = section == SettingsSection.Translation
-                    val translationBadge = when {
-                        !isTranslation -> null
-                        showTranslations -> "A"
-                        manualTranslation -> "M"
-                        else -> null
-                    }
-                    val translationCrossedOut = isTranslation && !showTranslations && !manualTranslation
                     ReaderMenuIcon(
                         icon = section.icon,
                         description = section.label,
-                        isCrossedOut = translationCrossedOut,
-                        badgeText = translationBadge,
+                        isActive = section == SettingsSection.Translation &&
+                            (showTranslations || manualTranslation),
+                        badgeText = when {
+                            section != SettingsSection.Translation -> null
+                            showTranslations -> "A"
+                            manualTranslation -> "M"
+                            else -> null
+                        },
+                        isCrossedOut = section == SettingsSection.Translation &&
+                            !showTranslations && !manualTranslation
                     ) {
-                        onClose()
-                        onOpenSettingsSection(section)
+                        val quickBar = when (section) {
+                            SettingsSection.Appearance -> QuickSettingsBarType.TYPE_LAYOUT
+                            SettingsSection.Translation -> QuickSettingsBarType.TRANSLATION
+                            else -> null
+                        }
+                        if (quickBar != null) {
+                            onActiveQuickBarChange(
+                                if (activeQuickBar == quickBar) QuickSettingsBarType.NONE else quickBar
+                            )
+                        } else {
+                            onClose()
+                            onOpenSettingsSection(section)
+                        }
                     }
                 }
             }
@@ -296,12 +356,17 @@ private fun ReaderMenuIcon(
     description: String,
     isCrossedOut: Boolean = false,
     badgeText: String? = null,
+    isActive: Boolean = false,
     iconSize: Dp = 28.dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .sizeIn(minWidth = 48.dp, minHeight = 42.dp)
+            .size(48.dp)
+            .background(
+                color = if (isActive) Color.Black else Color.Transparent,
+                shape = RoundedCornerShape(8.dp)
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -310,7 +375,12 @@ private fun ReaderMenuIcon(
         contentAlignment = Alignment.Center
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(imageVector = icon, contentDescription = description, tint = Color.Black, modifier = Modifier.size(iconSize))
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = if (isActive) Color.White else Color.Black,
+                modifier = Modifier.size(iconSize)
+            )
             if (isCrossedOut) {
                 Canvas(modifier = Modifier.size(iconSize)) {
                     drawLine(color = Color.Black, start = Offset(0f, 0f), end = Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
@@ -319,12 +389,12 @@ private fun ReaderMenuIcon(
             if (!badgeText.isNullOrEmpty() && !isCrossedOut) {
                 Text(
                     text = badgeText,
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Black,
+                    color = if (isActive) Color.White else Color.Black,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 7.dp, y = (-2).dp)
+                        .offset(x = 6.dp, y = (-2).dp)
                         .background(Color.Transparent)
                         .padding(horizontal = 1.dp)
                 )

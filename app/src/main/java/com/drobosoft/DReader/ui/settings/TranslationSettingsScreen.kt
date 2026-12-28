@@ -215,7 +215,6 @@ fun TranslationSettingsScreen(
                     displayValue = "${settings.translationFontSize} px",
                     defaultValue = 16,
                     step = 1,
-                    defaultDisplayValue = "16 px"
                 )
                 SettingsRowDivider()
                 SliderSetting(
@@ -227,7 +226,6 @@ fun TranslationSettingsScreen(
                     defaultValue = 50f,
                     steps = 9,
                     stepSize = 5f,
-                    defaultDisplayValue = "50 words"
                 )
             }
         }

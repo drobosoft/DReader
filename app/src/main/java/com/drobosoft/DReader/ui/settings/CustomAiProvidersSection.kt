@@ -209,7 +209,6 @@ fun CustomAiProvidersSection(
                 defaultValue = 0.2f,
                 steps = 9,
                 stepSize = 0.1f,
-                defaultDisplayValue = "0.2"
             )
             if (settings.customAiProviders.size > 1) {
                 SettingsRowDivider()

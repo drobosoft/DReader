@@ -34,12 +34,69 @@ import java.util.*
 import androidx.lifecycle.Lifecycle
 
 @Composable
+private fun RelatedTermsChips(
+    terms: List<String>,
+    onLookupRelatedTerm: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        terms.filter(String::isNotBlank).distinct().forEach { term ->
+            RelatedTermChip(term, onClick = { onLookupRelatedTerm(term) })
+        }
+    }
+}
+
+@Composable
+private fun RelatedTermChip(
+    term: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        color = Color.White,
+        contentColor = Color.Black,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color.Black)
+    ) {
+        Text(
+            text = term,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.Black
+        )
+    }
+}
+
+@Composable
+private fun RetryButton(onRetry: () -> Unit) {
+    OutlinedButton(
+        onClick = onRetry,
+        border = BorderStroke(1.dp, Color.Black),
+        shape = RoundedCornerShape(4.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color.White,
+            contentColor = Color.Black
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color.Black)
+    }
+}
+
+@Composable
 fun TermExplanationPopup(
     explanation: TermExplanation?,
     isLoading: Boolean,
     errorMessage: String? = null,
     selectedText: String = explanation?.term.orEmpty(),
     speechLanguage: String? = null,
+    canGoBack: Boolean = false,
+    onGoBack: () -> Unit = {},
+    onLookupRelatedTerm: (String) -> Unit = {},
+    onRetry: () -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -71,8 +128,30 @@ fun TermExplanationPopup(
                 modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.Start
             ) {
+                if (canGoBack) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onGoBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.Black
+                            )
+                        }
+                        Text(
+                            text = "WORD EXPLANATION",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.Black
+                        )
+                    }
+                }
                 if (isLoading || errorMessage?.contains("Retrying") == true) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -87,24 +166,28 @@ fun TermExplanationPopup(
                         }
                     }
                 } else if (errorMessage != null) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color.Black, modifier = Modifier.size(40.dp))
-                            Text(
-                                text = errorMessage.uppercase(),
-                                color = Color.Black,
-                                textAlign = TextAlign.Center,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp
-                            )
-                            SelectedTextSpeechButton(
-                                text = selectedText,
-                                playback = speechPlayback
-                            )
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color.Black, modifier = Modifier.size(40.dp))
+                                Text(
+                                    text = errorMessage.uppercase(),
+                                    color = Color.Black,
+                                    textAlign = TextAlign.Center,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp,
+                                    lineHeight = 18.sp
+                                )
+                                SelectedTextSpeechButton(
+                                    text = selectedText,
+                                    playback = speechPlayback
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            RetryButton(onRetry)
                         }
                     }
                 } else if (explanation != null) {
@@ -114,29 +197,22 @@ fun TermExplanationPopup(
                     var showInflectionTables by remember(explanation.term) { mutableStateOf(false) }
 
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         horizontalAlignment = Alignment.Start
                     ) {
                         item {
-                            // 1. Hlavička: slovo (+ šipka na lemma), typ slova, IPA a tlačítko výslovnosti
+                            // 1. Hlavička: slovo, typ slova, IPA a tlačítko výslovnosti
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    val titleText = if (explanation.lemma.isNotBlank() &&
-                                        !explanation.lemma.equals(explanation.term, ignoreCase = true)
-                                    ) {
-                                        "${explanation.term} → ${explanation.lemma}"
-                                    } else {
-                                        explanation.term
-                                    }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            text = titleText,
+                                            text = explanation.term,
                                             modifier = Modifier.weight(1f),
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.Black,
@@ -169,6 +245,15 @@ fun TermExplanationPopup(
                                             fontStyle = FontStyle.Italic,
                                             fontWeight = FontWeight.Medium,
                                             color = Color.Black
+                                        )
+                                    }
+                                    if (explanation.lemma.isNotBlank() &&
+                                        !explanation.lemma.equals(explanation.term, ignoreCase = true)
+                                    ) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        RelatedTermChip(
+                                            term = explanation.lemma,
+                                            onClick = { onLookupRelatedTerm(explanation.lemma) }
                                         )
                                     }
                                 }
@@ -232,6 +317,8 @@ fun TermExplanationPopup(
                                     fontStyle = FontStyle.Italic,
                                     color = Color.Black,
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                RetryButton(onRetry)
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -266,13 +353,20 @@ fun TermExplanationPopup(
                                     color = Color.Black
                                 )
                                 explanation.wordBreakdown.forEach { item ->
-                                    Text(
-                                        text = "${item.word} — ${item.translation}",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color.Black,
-                                        modifier = Modifier.padding(start = 8.dp, top = 2.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onLookupRelatedTerm(item.word) }
+                                            .padding(start = 8.dp, top = 4.dp, bottom = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${item.word} — ${item.translation}",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color.Black
+                                        )
+                                    }
                                 }
                             }
 
@@ -373,21 +467,17 @@ fun TermExplanationPopup(
                             if (explanation.synonyms.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text("SYNONYMA", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color.Black)
-                                Text(
-                                    text = explanation.synonyms.joinToString(", "),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.Black
+                                RelatedTermsChips(
+                                    terms = explanation.synonyms,
+                                    onLookupRelatedTerm = onLookupRelatedTerm
                                 )
                             }
                             if (explanation.antonyms.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text("ANTONYMA", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color.Black)
-                                Text(
-                                    text = explanation.antonyms.joinToString(", "),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.Black
+                                RelatedTermsChips(
+                                    terms = explanation.antonyms,
+                                    onLookupRelatedTerm = onLookupRelatedTerm
                                 )
                             }
 
@@ -442,6 +532,7 @@ fun TermExplanationPopup(
                                                             )
                                                         }
                                                     }
+
                                                 }
                                             }
                                         }
@@ -453,6 +544,7 @@ fun TermExplanationPopup(
                         }
                     }
                 }
+
             }
         }
     }

@@ -116,6 +116,8 @@ class ReaderViewModel(
         translationCoordinator.explanationError
     val selectedText: StateFlow<String> =
         translationCoordinator.selectedText
+    val canGoBackInTermExplanation: StateFlow<Boolean> =
+        translationCoordinator.canGoBackInTermExplanation
 
     fun toggleTranslations() {
         updateSettings {
@@ -1206,6 +1208,15 @@ class ReaderViewModel(
 
     fun explainTerm(rawInput: String) =
         translationCoordinator.explainTerm(rawInput)
+
+    fun lookupRelatedTerm(term: String) =
+        translationCoordinator.lookupRelatedTerm(term)
+
+    fun goBackInTermExplanation() =
+        translationCoordinator.goBackInTermExplanation()
+
+    fun retryTermExplanation() =
+        translationCoordinator.retryTermExplanation()
 
     data class ReaderSelection(val text: String, val isDragging: Boolean = false)
     

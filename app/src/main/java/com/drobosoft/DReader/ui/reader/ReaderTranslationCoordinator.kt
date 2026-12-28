@@ -73,6 +73,7 @@ internal class ReaderTranslationCoordinator(
     val isExplainingTerm get() = termCoordinator.isExplainingTerm
     val explanationError get() = termCoordinator.explanationError
     val selectedText get() = termCoordinator.selectedText
+    val canGoBackInTermExplanation get() = termCoordinator.canGoBack
 
     private val diagnosticsRecorder = TranslationDiagnosticsRecorder()
     private val _translationDiagnostics =
@@ -108,6 +109,12 @@ internal class ReaderTranslationCoordinator(
     fun explainTerm(rawInput: String) = termCoordinator.explainTerm(rawInput)
 
     fun closeTermExplanation() = termCoordinator.closeTermExplanation()
+
+    fun lookupRelatedTerm(term: String) = termCoordinator.lookupRelatedTerm(term)
+
+    fun goBackInTermExplanation() = termCoordinator.goBack()
+
+    fun retryTermExplanation() = termCoordinator.retryExplanation()
 
     fun onVisibleParagraphsScan(
         scan: VisibleParagraphScan,

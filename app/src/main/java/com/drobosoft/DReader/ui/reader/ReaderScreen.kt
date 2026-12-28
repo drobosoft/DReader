@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.net.Uri
 import android.os.Handler
@@ -57,6 +58,7 @@ fun ReaderScreen(
     val isTOCVisible by viewModel.isTOCVisible.collectAsState()
     val settingsSection by viewModel.settingsSection.collectAsState()
     val settings by viewModel.settings.collectAsState()
+    var activeQuickBar by remember { mutableStateOf(QuickSettingsBarType.NONE) }
     val settingsListState = remember(settingsSection) { LazyListState() }
     val tocListState = rememberLazyListState()
     val pageKeyScope = rememberCoroutineScope()
@@ -153,14 +155,18 @@ fun ReaderScreen(
     LaunchedEffect(isMenuOpen) {
         if (isMenuOpen) {
             viewModel.requestRefresh(view, RefreshMode.FULL)
+        } else {
+            activeQuickBar = QuickSettingsBarType.NONE
         }
     }
 
-    BackHandler(enabled = isMenuOpen || isPagePickerOpen || isTOCVisible || settingsSection != null || activeFootnote != null || isTermExplanationOpen) {
+    BackHandler(enabled = isMenuOpen || isPagePickerOpen || isTOCVisible || settingsSection != null || activeFootnote != null || isTermExplanationOpen || activeQuickBar != QuickSettingsBarType.NONE) {
         if (activeFootnote != null) {
             viewModel.closeFootnote()
         } else if (isTermExplanationOpen) {
             viewModel.closeTermExplanation()
+        } else if (activeQuickBar != QuickSettingsBarType.NONE) {
+            activeQuickBar = QuickSettingsBarType.NONE
         } else if (isMenuOpen) {
             viewModel.closeMenu()
         } else if (isPagePickerOpen) {
@@ -170,6 +176,11 @@ fun ReaderScreen(
         } else if (settingsSection != null) {
             viewModel.closeSettings()
         }
+    }
+
+    val closeReaderMenu = {
+        activeQuickBar = QuickSettingsBarType.NONE
+        viewModel.closeMenu()
     }
 
     Box(modifier = modifier.fillMaxSize().background(Color.White)) {
@@ -334,10 +345,16 @@ fun ReaderScreen(
             when (val s = state) {
                 is ReaderState.Success -> {
                     ReaderMenu(
-                        onClose = { viewModel.closeMenu() },
+                        onClose = closeReaderMenu,
                         onOpenTOC = { viewModel.openTOC() },
                         availableSettingsSections = SettingsSection.EpubSections,
                         onOpenSettingsSection = viewModel::openSettingsSection,
+                        settings = settings,
+                        showTranslations = settings.showTranslations,
+                        manualTranslation = settings.manualTranslation,
+                        activeQuickBar = activeQuickBar,
+                        onActiveQuickBarChange = { activeQuickBar = it },
+                        onUpdateSettings = viewModel::updateSettings,
                         currentNavigationPosition = s.currentChapterIndex + 1,
                         totalNavigationPositions = s.book.chapters.size,
                         navigationUnit = ReaderPositionUnit.Chapter,
@@ -364,10 +381,16 @@ fun ReaderScreen(
                         estimatedTotalBookPages = s.totalPages
                     )
                     ReaderMenu(
-                        onClose = { viewModel.closeMenu() },
+                        onClose = closeReaderMenu,
                         onOpenTOC = { viewModel.openTOC() },
                         availableSettingsSections = SettingsSection.PdfSections,
                         onOpenSettingsSection = viewModel::openSettingsSection,
+                        settings = settings,
+                        showTranslations = settings.showTranslations,
+                        manualTranslation = settings.manualTranslation,
+                        activeQuickBar = activeQuickBar,
+                        onActiveQuickBarChange = { activeQuickBar = it },
+                        onUpdateSettings = viewModel::updateSettings,
                         currentNavigationPosition = s.currentPage,
                         totalNavigationPositions = s.totalPages,
                         navigationUnit = ReaderPositionUnit.Page,
@@ -387,10 +410,16 @@ fun ReaderScreen(
                 else -> {
                     val defaultProgress = BookProgress(1, 1, 0.0, emptyList(), emptyList(), 1, 1)
                     ReaderMenu(
-                        onClose = { viewModel.closeMenu() },
+                        onClose = closeReaderMenu,
                         onOpenTOC = { viewModel.openTOC() },
                         availableSettingsSections = SettingsSection.EpubSections,
                         onOpenSettingsSection = viewModel::openSettingsSection,
+                        settings = settings,
+                        showTranslations = settings.showTranslations,
+                        manualTranslation = settings.manualTranslation,
+                        activeQuickBar = activeQuickBar,
+                        onActiveQuickBarChange = { activeQuickBar = it },
+                        onUpdateSettings = viewModel::updateSettings,
                         currentNavigationPosition = 1,
                         totalNavigationPositions = 1,
                         navigationUnit = ReaderPositionUnit.Chapter,
@@ -405,7 +434,7 @@ fun ReaderScreen(
                 }
             }
         }
-        
+
         if (isTOCVisible && (state is ReaderState.Success || state is ReaderState.PdfSuccess)) {
             val bookmarks by viewModel.bookmarks.collectAsState()
             when (val tocState = state) {
@@ -529,6 +558,7 @@ fun ReaderScreen(
         }
 
         val selectedText by viewModel.selectedText.collectAsState()
+        val canGoBackInTermExplanation by viewModel.canGoBackInTermExplanation.collectAsState()
         val speechLanguage = (state as? ReaderState.Success)?.book?.language
 
         LaunchedEffect(termExplanation, isExplaining, explanationError) {
@@ -550,6 +580,10 @@ fun ReaderScreen(
                 errorMessage = explanationError,
                 selectedText = selectedText,
                 speechLanguage = speechLanguage,
+                canGoBack = canGoBackInTermExplanation,
+                onGoBack = viewModel::goBackInTermExplanation,
+                onLookupRelatedTerm = viewModel::lookupRelatedTerm,
+                onRetry = viewModel::retryTermExplanation,
                 onClose = { viewModel.closeTermExplanation() }
             )
         }

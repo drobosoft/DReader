@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -149,8 +150,7 @@ fun SliderSetting(
     displayValue: String,
     defaultValue: Float,
     steps: Int = 0,
-    stepSize: Float? = null,
-    defaultDisplayValue: String = defaultValue.toString()
+    stepSize: Float? = null
 ) {
     SliderWithDefaultTick(
         label = label,
@@ -160,8 +160,7 @@ fun SliderSetting(
         displayValue = displayValue,
         defaultValue = defaultValue,
         steps = steps,
-        stepSize = stepSize,
-        defaultDisplayValue = defaultDisplayValue
+        stepSize = stepSize
     )
 }
 
@@ -175,89 +174,91 @@ fun SliderWithDefaultTick(
     displayValue: String,
     defaultValue: Float,
     steps: Int = 0,
-    stepSize: Float? = null,
-    defaultDisplayValue: String = defaultValue.toString()
+    stepSize: Float? = null
 ) {
     val interval = stepSize ?: if (steps > 0) {
         (valueRange.endInclusive - valueRange.start) / (steps + 1)
     } else {
         (valueRange.endInclusive - valueRange.start) / 100f
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(text = label, color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = displayValue,
-                color = Color.Black,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Black
-            )
-        }
-        
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Text("APP DEFAULT  $defaultDisplayValue", color = Color.DarkGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            color = Color.Black,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(78.dp)
+        )
+        IconButton(
+            onClick = { onValueChange(stepSettingValue(value, -1, valueRange, interval, defaultValue)) },
+            enabled = value > valueRange.start,
+            modifier = Modifier.size(32.dp)
         ) {
-            IconButton(
-                onClick = { onValueChange(stepSettingValue(value, -1, valueRange, interval, defaultValue)) },
-                enabled = value > valueRange.start,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Icon(Icons.Default.Remove, contentDescription = "Decrease $label", tint = Color.Black)
-            }
-            Slider(
-                value = value,
-                onValueChange = { rawValue ->
-                    onValueChange(snapSettingValue(rawValue, valueRange, interval, defaultValue))
-                },
-                valueRange = valueRange,
-                steps = steps.coerceAtLeast(0),
-                modifier = Modifier.weight(1f).height(40.dp),
-                thumb = { EInkSliderThumb() },
-                track = { sliderState ->
-                    Canvas(Modifier.fillMaxWidth().height(28.dp)) {
-                        val centerY = size.height / 2f
-                        val fraction = ((sliderState.value - valueRange.start) /
-                            (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
-                        val defaultFraction = ((defaultValue - valueRange.start) /
-                            (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+            Icon(Icons.Default.Remove, contentDescription = "Decrease $label", tint = Color.Black, modifier = Modifier.size(18.dp))
+        }
+        Slider(
+            value = value,
+            onValueChange = { rawValue ->
+                onValueChange(snapSettingValue(rawValue, valueRange, interval, defaultValue))
+            },
+            valueRange = valueRange,
+            steps = steps.coerceAtLeast(0),
+            modifier = Modifier.weight(1f).height(40.dp),
+            thumb = { EInkSliderThumb() },
+            track = { sliderState ->
+                Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+                    val centerY = size.height / 2f
+                    val fraction = ((sliderState.value - valueRange.start) /
+                        (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+                    val defaultFraction = ((defaultValue - valueRange.start) /
+                        (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+                    drawLine(
+                        color = Color.Black,
+                        start = Offset(0f, centerY),
+                        end = Offset(size.width, centerY),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                    if (fraction > 0f) {
                         drawLine(
                             color = Color.Black,
                             start = Offset(0f, centerY),
-                            end = Offset(size.width, centerY),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        if (fraction > 0f) {
-                            drawLine(
-                                color = Color.Black,
-                                start = Offset(0f, centerY),
-                                end = Offset(size.width * fraction, centerY),
-                                strokeWidth = 5.dp.toPx()
-                            )
-                        }
-                        val defaultX = size.width * defaultFraction
-                        drawLine(
-                            color = Color.Black,
-                            start = Offset(defaultX, centerY - 5.dp.toPx()),
-                            end = Offset(defaultX, centerY + 5.dp.toPx()),
-                            strokeWidth = 1.5.dp.toPx()
+                            end = Offset(size.width * fraction, centerY),
+                            strokeWidth = 5.dp.toPx()
                         )
                     }
+                    val defaultX = size.width * defaultFraction
+                    drawLine(
+                        color = Color.Black,
+                        start = Offset(defaultX, centerY - 5.dp.toPx()),
+                        end = Offset(defaultX, centerY + 5.dp.toPx()),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
                 }
-            )
-            IconButton(
-                onClick = { onValueChange(stepSettingValue(value, 1, valueRange, interval, defaultValue)) },
-                enabled = value < valueRange.endInclusive,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Increase $label", tint = Color.Black)
             }
+        )
+        IconButton(
+            onClick = { onValueChange(stepSettingValue(value, 1, valueRange, interval, defaultValue)) },
+            enabled = value < valueRange.endInclusive,
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Increase $label", tint = Color.Black, modifier = Modifier.size(18.dp))
         }
+        Text(
+            text = displayValue,
+            color = Color.Black,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(48.dp)
+        )
     }
 }
 
@@ -282,8 +283,7 @@ fun IntSliderWithDefaultTick(
     onValueChange: (Int) -> Unit,
     displayValue: String = value.toString(),
     defaultValue: Int,
-    step: Int = 1,
-    defaultDisplayValue: String = defaultValue.toString()
+    step: Int = 1
 ) {
     val safeStep = step.coerceAtLeast(1)
     val steps = (((valueRange.endInclusive - valueRange.start) / safeStep).roundToInt() - 1).coerceAtLeast(0)
@@ -298,8 +298,7 @@ fun IntSliderWithDefaultTick(
         displayValue = displayValue,
         defaultValue = defaultValue.toFloat(),
         steps = steps,
-        stepSize = stepSize,
-        defaultDisplayValue = defaultDisplayValue
+        stepSize = stepSize
     )
 }
 
@@ -594,7 +593,7 @@ fun ModeSelectorSetting(
 
 enum class SettingsSection(val label: String, val icon: ImageVector) {
     Appearance("Type & Layout", Icons.Default.FormatSize),
-    Display("Display", Icons.Default.Tune),
+    Display("Display", Icons.Default.DisplaySettings),
     Translation("Translation", Icons.Default.Translate),
     Controls("Controls", Icons.Default.TouchApp),
     Pdf("PDF", Icons.Default.PictureAsPdf);

@@ -68,6 +68,7 @@ object EpubEngine {
         val preparedHtml = buildPreparedHtml(
             rawHtml = rawHtml,
             baseUrl = baseUrl,
+            book = book,
             chapter = chapter,
             chapterIndex = chapterIndex,
             segment = segment,
@@ -120,6 +121,7 @@ object EpubEngine {
         )
         val preparedHtml = buildPreparedHtmlFromDoc(
             sourceDoc = sourceDoc,
+            book = book,
             chapter = chapter,
             chapterIndex = chapterIndex,
             segment = segment,
@@ -243,6 +245,16 @@ object EpubEngine {
             ""
         }
         val spacingCss = "#dreader-paginator p { margin-bottom: ${settings.paragraphSpacing.coerceIn(0, 48)}px !important; }"
+        val customSpacingCss = if (settings.customSpacing) {
+            """
+                #dreader-paginator, #dreader-paginator p {
+                    letter-spacing: ${settings.characterSpacing / 100f}em !important;
+                    word-spacing: ${settings.wordSpacing / 100f}em !important;
+                }
+            """.trimIndent()
+        } else {
+            ""
+        }
 
         return """
             $customFontFaceCss
@@ -299,9 +311,13 @@ object EpubEngine {
                 word-wrap: break-word !important;
                 $hyphenCss
             }
+            #dreader-paginator p {
+                $hyphenCss
+            }
             $alignCss
             $indentCss
             $spacingCss
+            $customSpacingCss
             #dreader-paginator > *, #dreader-paginator p, #dreader-paginator div, #dreader-paginator section, #dreader-paginator blockquote, #dreader-paginator pre, #dreader-paginator table, #dreader-paginator figure {
                 max-width: 100% !important;
             }
@@ -404,6 +420,7 @@ object EpubEngine {
     private fun buildPreparedHtml(
         rawHtml: String,
         baseUrl: String,
+        book: EpubBook,
         chapter: EpubChapter,
         chapterIndex: Int,
         segment: EpubChapterSegment,
@@ -414,6 +431,7 @@ object EpubEngine {
         val sourceDoc = Jsoup.parse(rawHtml, baseUrl, Parser.xmlParser())
         return buildPreparedHtmlFromDoc(
             sourceDoc = sourceDoc,
+            book = book,
             chapter = chapter,
             chapterIndex = chapterIndex,
             segment = segment,
@@ -425,6 +443,7 @@ object EpubEngine {
 
     private fun buildPreparedHtmlFromDoc(
         sourceDoc: Document,
+        book: EpubBook,
         chapter: EpubChapter,
         chapterIndex: Int,
         segment: EpubChapterSegment,
@@ -432,6 +451,11 @@ object EpubEngine {
         includeExternalCssLink: Boolean,
         initialNavJson: String?,
     ): String {
+        val htmlEl = sourceDoc.selectFirst("html")
+        if (htmlEl != null && htmlEl.attr("lang").isBlank() && !book.language.isNullOrBlank()) {
+            htmlEl.attr("lang", book.language)
+        }
+
         val isFrontMatter = EpubFrontMatterLayout.isFrontMatter(chapter, chapterIndex, sourceDoc)
         if (isFrontMatter) {
             EpubFrontMatterLayout.normalizeInlineLayout(sourceDoc)

@@ -34,6 +34,7 @@ class EpubEngineHtmlCompatibilityTest {
             val chapter = EpubChapter("Chapter", chapterFile, chapterPath)
             val book = EpubBook(
                 "Book",
+                language = "cs",
                 extractedRoot = root,
                 chapters = listOf(chapter),
                 archiveFile = archive,
@@ -43,6 +44,7 @@ class EpubEngineHtmlCompatibilityTest {
             val htmlDocument = Jsoup.parse(rendered.html)
 
             assertTrue(htmlDocument.body().text().contains("Chapter text remains visible"))
+            assertEquals("cs", htmlDocument.selectFirst("html")?.attr("lang"))
             assertEquals(1, htmlDocument.body().select("#dreader-paginator").size)
             assertEquals(1, htmlDocument.head().select("#$ReaderCssElementId").size)
             val paginationScript = htmlDocument.select("script").last()?.data().orEmpty()
@@ -63,7 +65,7 @@ class EpubEngineHtmlCompatibilityTest {
             val chapterFile = File(root, chapterPath).apply {
                 parentFile?.mkdirs()
                 writeText(
-                    """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter title</title></head><body><p>Chapter text</p></body></html>"""
+                    """<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>Chapter title</title></head><body><p>Chapter text</p></body></html>"""
                 )
             }
             ZipOutputStream(archive.outputStream()).use { zip ->
@@ -75,6 +77,7 @@ class EpubEngineHtmlCompatibilityTest {
             val chapter = EpubChapter("Chapter", chapterFile, chapterPath)
             val book = EpubBook(
                 "Book",
+                language = "cs",
                 extractedRoot = root,
                 chapters = listOf(chapter),
                 archiveFile = archive,
@@ -84,9 +87,34 @@ class EpubEngineHtmlCompatibilityTest {
             val htmlDocument = Jsoup.parse(rendered.html)
 
             assertEquals("Chapter title", htmlDocument.head().selectFirst("title")?.text())
+            assertEquals("en", htmlDocument.selectFirst("html")?.attr("lang"))
             assertTrue(htmlDocument.body().text().contains("Chapter text"))
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun autoHyphenationTargetsParagraphsInsidePaginator() {
+        val css = EpubEngine.buildReaderCss(UserSettings(hyphenation = "auto"))
+        val paragraphRule = Regex("""#dreader-paginator p\s*\{[^}]*hyphens: auto !important;[^}]*}""")
+
+        assertTrue(paragraphRule.containsMatchIn(css))
+    }
+
+    @Test
+    fun customSpacingCssIsOnlyAppliedWhenEnabled() {
+        val enabledCss = EpubEngine.buildReaderCss(
+            UserSettings(customSpacing = true, characterSpacing = 12, wordSpacing = -5)
+        )
+        val disabledCss = EpubEngine.buildReaderCss(
+            UserSettings(customSpacing = false, characterSpacing = 12, wordSpacing = -5)
+        )
+
+        assertTrue(enabledCss.contains("#dreader-paginator, #dreader-paginator p"))
+        assertTrue(enabledCss.contains("letter-spacing: 0.12em !important;"))
+        assertTrue(enabledCss.contains("word-spacing: -0.05em !important;"))
+        assertFalse(disabledCss.contains("letter-spacing:"))
+        assertFalse(disabledCss.contains("word-spacing:"))
     }
 }

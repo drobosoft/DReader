@@ -27,7 +27,11 @@ enum class QuickSettingsBarType {
 @Composable
 fun QuickTypeLayoutBar(
     fontSize: Int,
+    minFontSize: Int,
+    fontWeight: Int,
     onFontSizeChange: (Int) -> Unit,
+    onMinFontSizeChange: (Int) -> Unit,
+    onFontWeightChange: (Int) -> Unit,
     onMoreSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -44,7 +48,26 @@ fun QuickTypeLayoutBar(
             displayValue = "$fontSize px",
             defaultValue = 18,
             step = 1,
-            defaultDisplayValue = "18 px",
+        )
+        SettingsRowDivider()
+        IntSliderWithDefaultTick(
+            label = "Minimum Font Size",
+            value = minFontSize,
+            valueRange = 8f..24f,
+            onValueChange = onMinFontSizeChange,
+            displayValue = "$minFontSize px",
+            defaultValue = 8,
+            step = 1,
+        )
+        SettingsRowDivider()
+        IntSliderWithDefaultTick(
+            label = "Font Weight",
+            value = fontWeight,
+            valueRange = 100f..900f,
+            onValueChange = onFontWeightChange,
+            displayValue = fontWeight.toString(),
+            defaultValue = 400,
+            step = 100,
         )
     }
 }
@@ -65,16 +88,15 @@ fun QuickTranslationBar(
         )
         SettingsSwitchRow(
             title = "Automatic Translation",
-            subtitle = "Translate paragraphs automatically while reading",
+            subtitle = "Translate visible paragraphs automatically",
             checked = showTranslations,
             onCheckedChange = onToggleAutoTranslation,
         )
         SettingsRowDivider()
         SettingsSwitchRow(
-            title = "Manual Translation",
-            subtitle = "Tap paragraphs to translate on demand",
+            title = "Manual Translation (Swipe)",
+            subtitle = "Translate individual paragraphs on demand",
             checked = manualTranslation,
-            enabled = !showTranslations,
             onCheckedChange = onToggleManualTranslation,
         )
     }

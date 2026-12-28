@@ -100,7 +100,6 @@ fun ControlSettingsScreen(
                     defaultValue = 0.15f,
                     steps = 6,
                     stepSize = 0.05f,
-                    defaultDisplayValue = "15%"
                 )
             }
         }
@@ -120,7 +119,6 @@ fun ControlSettingsScreen(
                     displayValue = "${settings.longPressDuration} ms",
                     defaultValue = 500,
                     step = 100,
-                    defaultDisplayValue = "500 ms"
                 )
             }
             SettingsTips("Long-pressing a word selects it and triggers Word Explanation.")
@@ -154,7 +152,6 @@ fun ControlSettingsScreen(
                     displayValue = "${settings.fullRefreshInterval} pages",
                     defaultValue = 5,
                     step = 1,
-                    defaultDisplayValue = "5 pages"
                 )
             }
             SettingsTips("BOOX refresh integration is enabled automatically on supported Onyx devices.")
