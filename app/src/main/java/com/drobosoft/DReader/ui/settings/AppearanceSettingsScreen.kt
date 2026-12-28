@@ -31,7 +31,7 @@ fun AppearanceSettingsScreen(
         item {
             SettingsPanelIntro(
                 title = "Type & Layout",
-                description = "Customize book typography, fonts, margins, spacing, and paragraph flow."
+                description = "Global typography, margins, spacing, and text flow. Enabled overrides apply to all books."
             )
         }
         item {
@@ -190,7 +190,8 @@ fun AppearanceSettingsScreen(
                 }
             ) {
                 SettingsSwitchRow(
-                    title = "Custom Spacing",
+                    title = "Override Book Spacing",
+                    subtitle = "Replace the book's character, word, line, and paragraph spacing",
                     checked = settings.customSpacing,
                     onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(customSpacing = enabled) } }
                 )
@@ -260,8 +261,8 @@ fun AppearanceSettingsScreen(
                 }
             ) {
                 SettingsSwitchRow(
-                    title = "Custom First-Line Indent",
-                    subtitle = "Override the book's paragraph indentation",
+                    title = "Override First-Line Indent",
+                    subtitle = "Replace the book's paragraph first-line indentation",
                     checked = settings.customParagraphIndent,
                     onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(customParagraphIndent = enabled) } }
                 )
@@ -281,6 +282,7 @@ fun AppearanceSettingsScreen(
                 SettingsRowDivider()
                 SettingsComboRow(
                     title = "Justification",
+                    subtitle = "Book default preserves the publisher's text alignment",
                     selectedLabel = when (settings.textAlignment) {
                         "justify" -> "Justified"
                         "left" -> "Left"
@@ -298,6 +300,7 @@ fun AppearanceSettingsScreen(
                 SettingsRowDivider()
                 SettingsComboRow(
                     title = "Hyphenation",
+                    subtitle = "Book default preserves the publisher's word hyphenation",
                     selectedLabel = when (settings.hyphenation) {
                         "auto" -> "Automatic"
                         "none" -> "Off"

@@ -24,27 +24,31 @@ internal fun LazyListScope.fontSettingsSection(
                 }
             }
         ) {
-            SettingsComboRow(
-                title = "Default Font",
-                selectedLabel = settings.fontFamily,
-                options = listOf(
-                    "Original Book Font" to "Original Book Font",
-                    "Sans-Serif Font" to "Sans-Serif Font",
-                    "Serif Font" to "Serif Font",
-                    "Monospace Font" to "Monospace Font"
-                ),
-                onOptionSelected = { font -> viewModel.updateSettings { it.copy(fontFamily = font) } }
-            )
-            SettingsRowDivider()
             SettingsSwitchRow(
                 title = "Override Book Font",
-                subtitle = "Force selected font even if EPUB specifies its own",
+                subtitle = "Use your selected font instead of the book's embedded font",
                 checked = settings.overrideBookFont,
                 onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(overrideBookFont = enabled) } }
             )
+            if (settings.overrideBookFont) {
+                SettingsRowDivider()
+                SettingsComboRow(
+                    title = "Default Font",
+                    subtitle = "Global font family applied to body text",
+                    selectedLabel = settings.fontFamily,
+                    options = listOf(
+                        "Original Book Font" to "Original Book Font",
+                        "Sans-Serif Font" to "Sans-Serif Font",
+                        "Serif Font" to "Serif Font",
+                        "Monospace Font" to "Monospace Font"
+                    ),
+                    onOptionSelected = { font -> viewModel.updateSettings { it.copy(fontFamily = font) } }
+                )
+            }
             SettingsRowDivider()
             SettingsComboRow(
                 title = "Translation Font",
+                subtitle = "Font family used for inline translations",
                 selectedLabel = settings.translationFontFamily,
                 options = listOf(
                     "Sans-Serif Font" to "Sans-Serif Font",
@@ -91,5 +95,6 @@ internal fun LazyListScope.fontSettingsSection(
                 onOptionSelected = { font -> viewModel.updateSettings { it.copy(monospaceFont = font) } }
             )
         }
+        SettingsTips("Applies globally when Override Book Font is enabled or when a book uses a generic font family.")
     }
 }
