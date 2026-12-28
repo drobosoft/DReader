@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.drobosoft.DReader.data.UserSettings
 import com.drobosoft.DReader.ui.utils.EInkManager
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -202,10 +201,10 @@ fun AppearanceSettingsScreen(
                         value = settings.characterSpacing,
                         valueRange = -5f..20f,
                         onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(characterSpacing = v) } },
-                        displayValue = "${settings.characterSpacing}%",
+                        displayValue = "${settings.characterSpacing} px",
                         defaultValue = 0,
                         step = 1,
-                        defaultDisplayValue = "0%"
+                        defaultDisplayValue = "0 px"
                     )
                     SettingsRowDivider()
                     IntSliderWithDefaultTick(
@@ -213,10 +212,10 @@ fun AppearanceSettingsScreen(
                         value = settings.wordSpacing,
                         valueRange = -5f..20f,
                         onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(wordSpacing = v) } },
-                        displayValue = "${settings.wordSpacing}%",
+                        displayValue = "${settings.wordSpacing} px",
                         defaultValue = 0,
                         step = 1,
-                        defaultDisplayValue = "0%"
+                        defaultDisplayValue = "0 px"
                     )
                     SettingsRowDivider()
                     SliderWithDefaultTick(
@@ -224,11 +223,11 @@ fun AppearanceSettingsScreen(
                         value = settings.lineSpacing,
                         onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(lineSpacing = v) } },
                         valueRange = 0.8f..3.0f,
-                        displayValue = "${(settings.lineSpacing * 100f).roundToInt()}%",
+                        displayValue = "%.1f".format(settings.lineSpacing),
                         defaultValue = 1.2f,
-                        steps = 43,
-                        stepSize = 0.05f,
-                        defaultDisplayValue = "120%"
+                        steps = 21,
+                        stepSize = 0.1f,
+                        defaultDisplayValue = "1.2"
                     )
                     SettingsRowDivider()
                     IntSliderWithDefaultTick(
