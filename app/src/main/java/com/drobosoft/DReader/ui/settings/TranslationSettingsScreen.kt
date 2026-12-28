@@ -105,8 +105,7 @@ fun TranslationSettingsScreen(
                             keepTranslationParagraphsTogether = defaults.keepTranslationParagraphsTogether,
                             translationProvider = defaults.translationProvider,
                             fallbackToGoogleTranslate = defaults.fallbackToGoogleTranslate,
-                            longParagraphThreshold = defaults.longParagraphThreshold,
-                            translationFontSize = defaults.translationFontSize
+                            longParagraphThreshold = defaults.longParagraphThreshold
                         )
                     }
                 })
@@ -199,23 +198,6 @@ fun TranslationSettingsScreen(
                     )
                 }
 
-                SettingsRowDivider()
-                SettingsComboRow(
-                    title = "Translation Font",
-                    selectedLabel = settings.translationFontFamily,
-                    options = listOf("Sans-Serif Font", "Serif Font", "Monospace Font").map { it to it },
-                    onOptionSelected = { font -> viewModel.updateSettings { it.copy(translationFontFamily = font) } }
-                )
-                SettingsRowDivider()
-                IntSliderWithDefaultTick(
-                    label = "Translation Font Size",
-                    value = settings.translationFontSize,
-                    valueRange = 10f..36f,
-                    onValueChange = { size -> viewModel.updateSettingsFromSlider { it.copy(translationFontSize = size) } },
-                    displayValue = "${settings.translationFontSize} px",
-                    defaultValue = 16,
-                    step = 1,
-                )
                 SettingsRowDivider()
                 SliderSetting(
                     label = "Long Paragraph Split Threshold",

@@ -40,7 +40,8 @@ fun AppearanceSettingsScreen(
                         it.copy(
                             fontSize = defaults.fontSize,
                             minFontSize = defaults.minFontSize,
-                            fontWeight = defaults.fontWeight
+                            fontWeight = defaults.fontWeight,
+                            translationFontSize = defaults.translationFontSize
                         )
                     }
                 }
@@ -53,6 +54,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.fontSize} px",
                     defaultValue = 18,
                     step = 1,
+                    defaultDisplayValue = "18 px"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -63,6 +65,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.minFontSize} px",
                     defaultValue = 8,
                     step = 1,
+                    defaultDisplayValue = "8 px"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -73,6 +76,18 @@ fun AppearanceSettingsScreen(
                     displayValue = settings.fontWeight.toString(),
                     defaultValue = 500,
                     step = 10,
+                    defaultDisplayValue = "500"
+                )
+                SettingsRowDivider()
+                IntSliderWithDefaultTick(
+                    label = "Translation",
+                    value = settings.translationFontSize,
+                    valueRange = 10f..36f,
+                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(translationFontSize = v) } },
+                    displayValue = "${settings.translationFontSize} px",
+                    defaultValue = 16,
+                    step = 1,
+                    defaultDisplayValue = "16 px"
                 )
             }
         }
@@ -103,6 +118,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.topMargin} px",
                     defaultValue = 0,
                     step = 2,
+                    defaultDisplayValue = "0 px"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -113,6 +129,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.bottomMargin} px",
                     defaultValue = 0,
                     step = 2,
+                    defaultDisplayValue = "0 px"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -123,6 +140,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.leftMargin} px",
                     defaultValue = 16,
                     step = 2,
+                    defaultDisplayValue = "16 px"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -133,6 +151,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.rightMargin} px",
                     defaultValue = 16,
                     step = 2,
+                    defaultDisplayValue = "16 px"
                 )
             }
         }
@@ -168,6 +187,7 @@ fun AppearanceSettingsScreen(
                         displayValue = "${settings.characterSpacing}%",
                         defaultValue = 0,
                         step = 1,
+                        defaultDisplayValue = "0%"
                     )
                     SettingsRowDivider()
                     IntSliderWithDefaultTick(
@@ -178,6 +198,7 @@ fun AppearanceSettingsScreen(
                         displayValue = "${settings.wordSpacing}%",
                         defaultValue = 0,
                         step = 1,
+                        defaultDisplayValue = "0%"
                     )
                 }
                 SettingsRowDivider()
@@ -190,6 +211,7 @@ fun AppearanceSettingsScreen(
                     defaultValue = 1.2f,
                     steps = 21,
                     stepSize = 0.1f,
+                    defaultDisplayValue = "1.2"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -200,6 +222,7 @@ fun AppearanceSettingsScreen(
                     displayValue = "${settings.paragraphSpacing} px",
                     defaultValue = 8,
                     step = 2,
+                    defaultDisplayValue = "8 px"
                 )
             }
         }
@@ -235,6 +258,7 @@ fun AppearanceSettingsScreen(
                         displayValue = "${settings.paragraphIndent} px",
                         defaultValue = 24,
                         step = 2,
+                        defaultDisplayValue = "24 px"
                     )
                 }
                 SettingsRowDivider()
