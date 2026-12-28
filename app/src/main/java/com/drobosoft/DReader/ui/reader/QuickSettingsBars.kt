@@ -40,35 +40,41 @@ fun QuickTypeLayoutBar(
             title = "Type & Layout",
             onMoreSettings = onMoreSettings,
         )
-        IntSliderWithDefaultTick(
-            label = "Default Font Size",
-            value = fontSize,
-            valueRange = 12f..48f,
-            onValueChange = onFontSizeChange,
-            displayValue = "$fontSize px",
-            defaultValue = 18,
-            step = 1,
-        )
+        Box(modifier = Modifier.padding(vertical = 6.dp)) {
+            IntSliderWithDefaultTick(
+                label = "Font Size",
+                value = fontSize,
+                valueRange = 12f..48f,
+                onValueChange = onFontSizeChange,
+                displayValue = "$fontSize px",
+                defaultValue = 18,
+                step = 1,
+            )
+        }
         SettingsRowDivider()
-        IntSliderWithDefaultTick(
-            label = "Minimum Font Size",
-            value = minFontSize,
-            valueRange = 8f..24f,
-            onValueChange = onMinFontSizeChange,
-            displayValue = "$minFontSize px",
-            defaultValue = 8,
-            step = 1,
-        )
+        Box(modifier = Modifier.padding(vertical = 6.dp)) {
+            IntSliderWithDefaultTick(
+                label = "Min Size",
+                value = minFontSize,
+                valueRange = 8f..24f,
+                onValueChange = onMinFontSizeChange,
+                displayValue = "$minFontSize px",
+                defaultValue = 8,
+                step = 1,
+            )
+        }
         SettingsRowDivider()
-        IntSliderWithDefaultTick(
-            label = "Font Weight",
-            value = fontWeight,
-            valueRange = 100f..900f,
-            onValueChange = onFontWeightChange,
-            displayValue = fontWeight.toString(),
-            defaultValue = 400,
-            step = 100,
-        )
+        Box(modifier = Modifier.padding(vertical = 6.dp)) {
+            IntSliderWithDefaultTick(
+                label = "Weight",
+                value = fontWeight,
+                valueRange = 100f..900f,
+                onValueChange = onFontWeightChange,
+                displayValue = fontWeight.toString(),
+                defaultValue = 500,
+                step = 10,
+            )
+        }
     }
 }
 
@@ -86,19 +92,23 @@ fun QuickTranslationBar(
             title = "Translation",
             onMoreSettings = onMoreSettings,
         )
-        SettingsSwitchRow(
-            title = "Automatic Translation",
-            subtitle = "Translate visible paragraphs automatically",
-            checked = showTranslations,
-            onCheckedChange = onToggleAutoTranslation,
-        )
+        Box(modifier = Modifier.padding(vertical = 4.dp)) {
+            SettingsSwitchRow(
+                title = "Automatic Translation",
+                subtitle = "Translate visible paragraphs automatically",
+                checked = showTranslations,
+                onCheckedChange = onToggleAutoTranslation,
+            )
+        }
         SettingsRowDivider()
-        SettingsSwitchRow(
-            title = "Manual Translation (Swipe)",
-            subtitle = "Translate individual paragraphs on demand",
-            checked = manualTranslation,
-            onCheckedChange = onToggleManualTranslation,
-        )
+        Box(modifier = Modifier.padding(vertical = 4.dp)) {
+            SettingsSwitchRow(
+                title = "Manual Translation (Swipe)",
+                subtitle = "Translate individual paragraphs on demand",
+                checked = manualTranslation,
+                onCheckedChange = onToggleManualTranslation,
+            )
+        }
     }
 }
 
@@ -110,7 +120,7 @@ private fun QuickPanelHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

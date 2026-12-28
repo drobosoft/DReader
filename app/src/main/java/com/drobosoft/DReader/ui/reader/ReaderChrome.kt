@@ -318,16 +318,12 @@ fun ReaderMenu(
                     ReaderMenuIcon(
                         icon = section.icon,
                         description = section.label,
-                        isActive = section == SettingsSection.Translation &&
-                            (showTranslations || manualTranslation),
                         badgeText = when {
                             section != SettingsSection.Translation -> null
                             showTranslations -> "A"
                             manualTranslation -> "M"
-                            else -> null
-                        },
-                        isCrossedOut = section == SettingsSection.Translation &&
-                            !showTranslations && !manualTranslation
+                            else -> "×"
+                        }
                     ) {
                         val quickBar = when (section) {
                             SettingsSection.Appearance -> QuickSettingsBarType.TYPE_LAYOUT
@@ -354,19 +350,13 @@ fun ReaderMenu(
 private fun ReaderMenuIcon(
     icon: ImageVector,
     description: String,
-    isCrossedOut: Boolean = false,
     badgeText: String? = null,
-    isActive: Boolean = false,
     iconSize: Dp = 28.dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .background(
-                color = if (isActive) Color.Black else Color.Transparent,
-                shape = RoundedCornerShape(8.dp)
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -378,20 +368,15 @@ private fun ReaderMenuIcon(
             Icon(
                 imageVector = icon,
                 contentDescription = description,
-                tint = if (isActive) Color.White else Color.Black,
+                tint = Color.Black,
                 modifier = Modifier.size(iconSize)
             )
-            if (isCrossedOut) {
-                Canvas(modifier = Modifier.size(iconSize)) {
-                    drawLine(color = Color.Black, start = Offset(0f, 0f), end = Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
-                }
-            }
-            if (!badgeText.isNullOrEmpty() && !isCrossedOut) {
+            if (!badgeText.isNullOrEmpty()) {
                 Text(
                     text = badgeText,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isActive) Color.White else Color.Black,
+                    color = Color.Black,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 6.dp, y = (-2).dp)
