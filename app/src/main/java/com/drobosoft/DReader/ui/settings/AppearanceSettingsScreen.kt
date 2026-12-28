@@ -28,7 +28,7 @@ fun AppearanceSettingsScreen(
         item {
             SettingsPanelIntro(
                 title = "Type & Layout",
-                description = "Customize book typography, fonts, margins, and paragraph flow."
+                description = "Customize book typography, fonts, margins, spacing, and paragraph flow."
             )
         }
         item {
@@ -46,7 +46,7 @@ fun AppearanceSettingsScreen(
                 }
             ) {
                 IntSliderWithDefaultTick(
-                    label = "Default Font Size",
+                    label = "Font Size",
                     value = settings.fontSize,
                     valueRange = 12f..48f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(fontSize = v) } },
@@ -57,7 +57,7 @@ fun AppearanceSettingsScreen(
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
-                    label = "Minimum Font Size",
+                    label = "Min Size",
                     value = settings.minFontSize,
                     valueRange = 8f..24f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(minFontSize = v) } },
@@ -68,14 +68,14 @@ fun AppearanceSettingsScreen(
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
-                    label = "Font Weight",
+                    label = "Weight",
                     value = settings.fontWeight,
                     valueRange = 100f..900f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(fontWeight = v) } },
                     displayValue = settings.fontWeight.toString(),
-                    defaultValue = 400,
-                    step = 100,
-                    defaultDisplayValue = "400"
+                    defaultValue = 500,
+                    step = 10,
+                    defaultDisplayValue = "500"
                 )
             }
         }
@@ -99,29 +99,7 @@ fun AppearanceSettingsScreen(
                 }
             ) {
                 IntSliderWithDefaultTick(
-                    label = "Left Margin",
-                    value = settings.leftMargin,
-                    valueRange = 0f..100f,
-                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(leftMargin = v) } },
-                    displayValue = "${settings.leftMargin} px",
-                    defaultValue = 16,
-                    step = 2,
-                    defaultDisplayValue = "16 px"
-                )
-                SettingsRowDivider()
-                IntSliderWithDefaultTick(
-                    label = "Right Margin",
-                    value = settings.rightMargin,
-                    valueRange = 0f..100f,
-                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(rightMargin = v) } },
-                    displayValue = "${settings.rightMargin} px",
-                    defaultValue = 16,
-                    step = 2,
-                    defaultDisplayValue = "16 px"
-                )
-                SettingsRowDivider()
-                IntSliderWithDefaultTick(
-                    label = "Top Margin",
+                    label = "Top",
                     value = settings.topMargin,
                     valueRange = 0f..100f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(topMargin = v) } },
@@ -132,7 +110,7 @@ fun AppearanceSettingsScreen(
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
-                    label = "Bottom Margin",
+                    label = "Bottom",
                     value = settings.bottomMargin,
                     valueRange = 0f..100f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(bottomMargin = v) } },
@@ -141,28 +119,79 @@ fun AppearanceSettingsScreen(
                     step = 2,
                     defaultDisplayValue = "0 px"
                 )
+                SettingsRowDivider()
+                IntSliderWithDefaultTick(
+                    label = "Left",
+                    value = settings.leftMargin,
+                    valueRange = 0f..100f,
+                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(leftMargin = v) } },
+                    displayValue = "${settings.leftMargin} px",
+                    defaultValue = 16,
+                    step = 2,
+                    defaultDisplayValue = "16 px"
+                )
+                SettingsRowDivider()
+                IntSliderWithDefaultTick(
+                    label = "Right",
+                    value = settings.rightMargin,
+                    valueRange = 0f..100f,
+                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(rightMargin = v) } },
+                    displayValue = "${settings.rightMargin} px",
+                    defaultValue = 16,
+                    step = 2,
+                    defaultDisplayValue = "16 px"
+                )
             }
         }
 
         item {
             SettingsBoxedList(
-                title = "Text Flow",
+                title = "Spacing",
                 onReset = {
                     val defaults = UserSettings()
                     viewModel.updateSettings {
                         it.copy(
+                            customSpacing = defaults.customSpacing,
+                            characterSpacing = defaults.characterSpacing,
+                            wordSpacing = defaults.wordSpacing,
                             lineSpacing = defaults.lineSpacing,
-                            paragraphSpacing = defaults.paragraphSpacing,
-                            paragraphIndent = defaults.paragraphIndent,
-                            customParagraphIndent = defaults.customParagraphIndent,
-                            textAlignment = defaults.textAlignment,
-                            hyphenation = defaults.hyphenation
+                            paragraphSpacing = defaults.paragraphSpacing
                         )
                     }
                 }
             ) {
+                SettingsSwitchRow(
+                    title = "Custom Spacing",
+                    checked = settings.customSpacing,
+                    onCheckedChange = { enabled -> viewModel.updateSettings { it.copy(customSpacing = enabled) } }
+                )
+                if (settings.customSpacing) {
+                    SettingsRowDivider()
+                    IntSliderWithDefaultTick(
+                        label = "Character",
+                        value = settings.characterSpacing,
+                        valueRange = -5f..20f,
+                        onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(characterSpacing = v) } },
+                        displayValue = "${settings.characterSpacing}%",
+                        defaultValue = 0,
+                        step = 1,
+                        defaultDisplayValue = "0%"
+                    )
+                    SettingsRowDivider()
+                    IntSliderWithDefaultTick(
+                        label = "Word",
+                        value = settings.wordSpacing,
+                        valueRange = -5f..20f,
+                        onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(wordSpacing = v) } },
+                        displayValue = "${settings.wordSpacing}%",
+                        defaultValue = 0,
+                        step = 1,
+                        defaultDisplayValue = "0%"
+                    )
+                }
+                SettingsRowDivider()
                 SliderWithDefaultTick(
-                    label = "Line Spacing",
+                    label = "Line",
                     value = settings.lineSpacing,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(lineSpacing = v) } },
                     valueRange = 0.8f..3.0f,
@@ -174,7 +203,7 @@ fun AppearanceSettingsScreen(
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
-                    label = "Paragraph Spacing",
+                    label = "Paragraph",
                     value = settings.paragraphSpacing,
                     valueRange = 0f..24f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(paragraphSpacing = v) } },
@@ -183,7 +212,24 @@ fun AppearanceSettingsScreen(
                     step = 2,
                     defaultDisplayValue = "8 px"
                 )
-                SettingsRowDivider()
+            }
+        }
+
+        item {
+            SettingsBoxedList(
+                title = "Text Flow",
+                onReset = {
+                    val defaults = UserSettings()
+                    viewModel.updateSettings {
+                        it.copy(
+                            paragraphIndent = defaults.paragraphIndent,
+                            customParagraphIndent = defaults.customParagraphIndent,
+                            textAlignment = defaults.textAlignment,
+                            hyphenation = defaults.hyphenation
+                        )
+                    }
+                }
+            ) {
                 SettingsSwitchRow(
                     title = "Custom First-Line Indent",
                     subtitle = "Override the book's paragraph indentation",
@@ -193,7 +239,7 @@ fun AppearanceSettingsScreen(
                 if (settings.customParagraphIndent) {
                     SettingsRowDivider()
                     IntSliderWithDefaultTick(
-                        label = "Paragraph Indent",
+                        label = "Indent",
                         value = settings.paragraphIndent,
                         valueRange = 0f..48f,
                         onValueChange = { value -> viewModel.updateSettingsFromSlider { it.copy(paragraphIndent = value) } },

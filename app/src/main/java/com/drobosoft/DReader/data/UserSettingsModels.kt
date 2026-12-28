@@ -52,6 +52,9 @@ internal fun resolveBookTranslationSettings(
 data class UserSettings(
     // Display
     val fontSize: Int = 20,
+    val customSpacing: Boolean = false,
+    val characterSpacing: Int = 0,
+    val wordSpacing: Int = 0,
     val lineSpacing: Float = 1.2f,
     val paragraphSpacing: Int = 8,
     val margin: Int = 16,
@@ -72,7 +75,7 @@ data class UserSettings(
     val translationFontFamily: String = "Sans-Serif Font",
     val overrideBookFont: Boolean = false,
     val minFontSize: Int = 14,
-    val fontWeight: Int = 400,
+    val fontWeight: Int = 500,
     val fontFamily: String = "Original Book Font",
     val serifFont: String = "Bitter",
     val sansSerifFont: String = "Roboto",
