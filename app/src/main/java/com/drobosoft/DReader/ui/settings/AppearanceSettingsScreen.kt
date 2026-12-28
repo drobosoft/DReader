@@ -155,9 +155,9 @@ fun AppearanceSettingsScreen(
                     valueRange = 0f..100f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(leftMargin = v) } },
                     displayValue = "${settings.leftMargin} px",
-                    defaultValue = 16,
+                    defaultValue = 0,
                     step = 2,
-                    defaultDisplayValue = "16 px"
+                    defaultDisplayValue = "0 px"
                 )
                 SettingsRowDivider()
                 IntSliderWithDefaultTick(
@@ -166,11 +166,12 @@ fun AppearanceSettingsScreen(
                     valueRange = 0f..100f,
                     onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(rightMargin = v) } },
                     displayValue = "${settings.rightMargin} px",
-                    defaultValue = 16,
+                    defaultValue = 0,
                     step = 2,
-                    defaultDisplayValue = "16 px"
+                    defaultDisplayValue = "0 px"
                 )
             }
+            SettingsTips("Adds extra global padding around the page viewport. Set to 0 px to use only the book's own margins.")
         }
 
         item {
