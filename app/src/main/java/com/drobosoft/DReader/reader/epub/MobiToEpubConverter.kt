@@ -38,24 +38,34 @@ object MobiToEpubConverter {
         uri: Uri,
         fallbackTitle: String
     ): File = withContext(Dispatchers.IO) {
-        val cacheDir = File(context.cacheDir, "dreader_mobi_epub")
-        cacheDir.mkdirs()
+        val storeDir = File(context.filesDir, "dreader_mobi_epub")
+        storeDir.mkdirs()
 
-        val sig = sourceSignature(context, uri) ?: uri.toString().hashCode().toString()
-        val key = "${uri}_${sig}".hashCode().toUInt().toString(16)
-        val outFile = File(cacheDir, "mobi_$key.epub")
+        val uriKey = uri.toString().hashCode().toUInt().toString(16)
+        val outFile = File(storeDir, "mobi_$uriKey.epub")
+        val sigFile = File(storeDir, "mobi_$uriKey.sig")
+
+        val currentSig = sourceSignature(context, uri)
         if (outFile.isFile && outFile.length() > 0L) {
-            return@withContext outFile
+            val savedSig = runCatching { if (sigFile.isFile) sigFile.readText().trim() else null }.getOrNull()
+            // Reuse converted EPUB if source signature matches OR if temporary provider permission
+            // (e.g. OnyxFileProvider on Boox) expired after app restart.
+            if (currentSig == null || savedSig == null || currentSig == savedSig) {
+                return@withContext outFile
+            }
         }
 
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalArgumentException("Unable to read MOBI file.")
 
         val parsed = parseMobi(bytes, fallbackTitle)
-        val tmpFile = File(cacheDir, "mobi_$key.epub.tmp")
+        val tmpFile = File(storeDir, "mobi_$uriKey.epub.tmp")
         writeEpub(tmpFile, parsed)
         if (outFile.exists()) outFile.delete()
-        check(tmpFile.renameTo(outFile)) { "Failed to finalize converted MOBI cache file." }
+        check(tmpFile.renameTo(outFile)) { "Failed to finalize converted MOBI file." }
+        if (currentSig != null) {
+            runCatching { sigFile.writeText(currentSig) }
+        }
         outFile
     }
 
