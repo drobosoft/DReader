@@ -37,6 +37,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.drobosoft.DReader.ui.reader.ReaderScreen
 import com.drobosoft.DReader.ui.reader.ReaderViewModel
+import com.drobosoft.DReader.reader.epub.MobiToEpubConverter
 import com.drobosoft.DReader.ui.settings.AppearanceSettingsScreen
 import com.drobosoft.DReader.ui.settings.ControlSettingsScreen
 import com.drobosoft.DReader.ui.settings.DisplaySettingsScreen
@@ -143,7 +144,15 @@ class MainActivity : ComponentActivity() {
                                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                                     addCategory(Intent.CATEGORY_OPENABLE)
                                     type = "*/*"
-                                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/epub+zip", "application/pdf"))
+                                    putExtra(
+                                        Intent.EXTRA_MIME_TYPES,
+                                        arrayOf(
+                                            "application/epub+zip",
+                                            "application/pdf",
+                                            "application/x-mobipocket-ebook",
+                                            "application/vnd.amazon.mobi8-ebook",
+                                        )
+                                    )
                                 }
                                 bookPickerLauncher.launch(intent)
                             }
@@ -224,8 +233,12 @@ class MainActivity : ComponentActivity() {
         return uri.takeIf {
             mimeType == "application/epub+zip" ||
                 mimeType == "application/pdf" ||
+                mimeType == "application/x-mobipocket-ebook" ||
+                mimeType == "application/vnd.amazon.mobi8-ebook" ||
                 path.endsWith(".epub") ||
-                path.endsWith(".pdf")
+                path.endsWith(".pdf") ||
+                MobiToEpubConverter.isMobiName(path) ||
+                MobiToEpubConverter.isMobiName(uri.toString())
         }
     }
 

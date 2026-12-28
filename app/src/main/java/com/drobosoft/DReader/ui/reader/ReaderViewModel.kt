@@ -17,6 +17,7 @@ import com.drobosoft.DReader.reader.pdf.PdfSettings
 import com.drobosoft.DReader.reader.epub.ChapterPageInfo
 import com.drobosoft.DReader.reader.epub.EpubBook
 import com.drobosoft.DReader.reader.epub.EpubEngine
+import com.drobosoft.DReader.reader.epub.MobiToEpubConverter
 import com.drobosoft.DReader.reader.epub.EpubTarget
 import com.drobosoft.DReader.reader.epub.RenderedChapter
 import com.drobosoft.DReader.data.resolveBookTranslationSettings
@@ -389,7 +390,26 @@ class ReaderViewModel(
                 previousPdfRenderJob?.join()
                 previousPdfEngine?.close()
                 if (openGeneration != bookOpenGeneration || currentBookUri != uriString) return@launch
-                val parsedBook = EpubEngine.parse(readerRepository.context, uri, uri.lastPathSegment ?: "Unknown")
+                val (_, resolvedFileName) = readerRepository.resolveBookPathAndFileName(null, uriString)
+                val fileName = resolvedFileName
+                    .takeIf { it.isNotBlank() && it != uriString }
+                    ?: uri.lastPathSegment
+                    ?: "Unknown"
+                val fallbackTitle = fileName
+                val parseUri = if (
+                    MobiToEpubConverter.isMobiName(fileName) ||
+                    MobiToEpubConverter.isMobiName(uriString)
+                ) {
+                    val converted = MobiToEpubConverter.convertToEpub(
+                        readerRepository.context,
+                        uri,
+                        fallbackTitle,
+                    )
+                    Uri.fromFile(converted)
+                } else {
+                    uri
+                }
+                val parsedBook = EpubEngine.parse(readerRepository.context, parseUri, fallbackTitle)
                 if (openGeneration != bookOpenGeneration || currentBookUri != uriString) {
                     parsedBook.archive?.close()
                     return@launch
