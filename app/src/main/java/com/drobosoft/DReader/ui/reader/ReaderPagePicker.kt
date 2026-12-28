@@ -168,7 +168,12 @@ internal fun CompactReaderProgressBar(
                         }
                         progress.chapterMarkers.forEach { markerPos ->
                             val x = markerPos.coerceIn(0f, 1f) * size.width
-                            drawLine(Color.White, Offset(x, centerY - 5.dp.toPx()), Offset(x, centerY + 5.dp.toPx()), 2.5.dp.toPx())
+                            drawLine(
+                                color = Color.Black,
+                                start = Offset(x, centerY - 5.dp.toPx()),
+                                end = Offset(x, centerY + 5.dp.toPx()),
+                                strokeWidth = 1.5.dp.toPx()
+                            )
                         }
                     }
                 }
@@ -323,7 +328,12 @@ internal fun ReaderPagePicker(
                         }
                         progress.chapterMarkers.forEach { markerPos ->
                             val x = markerPos.coerceIn(0f, 1f) * size.width
-                            drawLine(color = Color.White, start = Offset(x, centerY - 5.dp.toPx()), end = Offset(x, centerY + 5.dp.toPx()), strokeWidth = 2.dp.toPx())
+                            drawLine(
+                                color = Color.Black,
+                                start = Offset(x, centerY - 5.dp.toPx()),
+                                end = Offset(x, centerY + 5.dp.toPx()),
+                                strokeWidth = 1.5.dp.toPx()
+                            )
                         }
                     }
                 }
