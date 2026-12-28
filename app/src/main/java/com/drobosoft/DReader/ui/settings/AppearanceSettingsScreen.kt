@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.drobosoft.DReader.data.UserSettings
 import com.drobosoft.DReader.ui.utils.EInkManager
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,30 +218,30 @@ fun AppearanceSettingsScreen(
                         step = 1,
                         defaultDisplayValue = "0%"
                     )
+                    SettingsRowDivider()
+                    SliderWithDefaultTick(
+                        label = "Line",
+                        value = settings.lineSpacing,
+                        onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(lineSpacing = v) } },
+                        valueRange = 0.8f..3.0f,
+                        displayValue = "${(settings.lineSpacing * 100f).roundToInt()}%",
+                        defaultValue = 1.2f,
+                        steps = 43,
+                        stepSize = 0.05f,
+                        defaultDisplayValue = "120%"
+                    )
+                    SettingsRowDivider()
+                    IntSliderWithDefaultTick(
+                        label = "Paragraph",
+                        value = settings.paragraphSpacing,
+                        valueRange = 0f..24f,
+                        onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(paragraphSpacing = v) } },
+                        displayValue = "${settings.paragraphSpacing} px",
+                        defaultValue = 8,
+                        step = 2,
+                        defaultDisplayValue = "8 px"
+                    )
                 }
-                SettingsRowDivider()
-                SliderWithDefaultTick(
-                    label = "Line",
-                    value = settings.lineSpacing,
-                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(lineSpacing = v) } },
-                    valueRange = 0.8f..3.0f,
-                    displayValue = "%.1f".format(settings.lineSpacing),
-                    defaultValue = 1.2f,
-                    steps = 21,
-                    stepSize = 0.1f,
-                    defaultDisplayValue = "1.2"
-                )
-                SettingsRowDivider()
-                IntSliderWithDefaultTick(
-                    label = "Paragraph",
-                    value = settings.paragraphSpacing,
-                    valueRange = 0f..24f,
-                    onValueChange = { v -> viewModel.updateSettingsFromSlider { it.copy(paragraphSpacing = v) } },
-                    displayValue = "${settings.paragraphSpacing} px",
-                    defaultValue = 8,
-                    step = 2,
-                    defaultDisplayValue = "8 px"
-                )
             }
         }
 
